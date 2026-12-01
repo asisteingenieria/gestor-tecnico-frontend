@@ -84,7 +84,7 @@ function isoDow(iso) {
 const GestionHorarios = () => {
     // Quien ve todas las campañas (Director de Tecnología, backend asistencia.md §68/§74) entra con su equipo
     // y con el filtro consulta los horarios de otra campaña o de todas, en solo lectura.
-    const { verTodas, campanias, alcance, cambiarAlcance } = useAlcanceEquipo();
+    const { verTodas, incluirTodas, campanias, alcance, cambiarAlcance } = useAlcanceEquipo();
     const soloLectura = alcance !== '';
     const [plantillas, setPlantillas] = useState([]);
     const [equipo, setEquipo] = useState([]);
@@ -415,7 +415,7 @@ const GestionHorarios = () => {
                 titulo={soloLectura ? 'Horarios' : 'Horarios del equipo'}
                 subtitulo={soloLectura ? `${primeraMayuscula(nombreAlcance)} · ${equipo.length} persona${equipo.length === 1 ? '' : 's'} · solo consulta` : 'Plantillas de turno y asignación semanal'}
             >
-                {verTodas && <FiltroCampaniaEquipo alcance={alcance} campanias={campanias} onChange={cambiarAlcance} />}
+                {verTodas && <FiltroCampaniaEquipo alcance={alcance} campanias={campanias} onChange={cambiarAlcance} incluirTodas={incluirTodas} />}
                 {!soloLectura && (<>
                     <button type="button" className="ai-monitor-btn" onClick={abrirNuevaPlantilla}>
                         <Plus size={15} strokeWidth={2} /> Nueva plantilla

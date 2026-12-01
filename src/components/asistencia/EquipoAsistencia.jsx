@@ -149,7 +149,7 @@ const EquipoAsistencia = ({ financiera = false }) => {
     const pausadoRef = useRef(false);
     const { totalDe, enEstadoDe, acumuladoDe } = useTiemposEnVivo(cargadoEn);
     // Director de Tecnología (§68): entra con su equipo y el filtro cambia a todas o a una campaña.
-    const { verTodas, campanias: campaniasEquipo, alcance, cambiarAlcance } = useAlcanceEquipo();
+    const { verTodas, incluirTodas, campanias: campaniasEquipo, alcance, cambiarAlcance } = useAlcanceEquipo();
     const otroAlcance = !financiera && Boolean(alcance);
 
     const cargar = useCallback(async (silencioso = false) => {
@@ -311,7 +311,7 @@ const EquipoAsistencia = ({ financiera = false }) => {
             >
                 {!financiera && <SelectorVistaEquipo />}
                 {!financiera && verTodas && (
-                    <FiltroCampaniaEquipo alcance={alcance} campanias={campaniasEquipo} onChange={cambiarAlcanceEquipo} />
+                    <FiltroCampaniaEquipo alcance={alcance} campanias={campaniasEquipo} onChange={cambiarAlcanceEquipo} incluirTodas={incluirTodas} />
                 )}
                 <button type="button" className="ai-monitor-btn" onClick={() => cargar(true)}>
                     <RefreshCw size={15} strokeWidth={2} className={actualizando ? 'animate-spin' : ''} /> Actualizar

@@ -6,11 +6,14 @@ import { asistenciaService } from '../services/api';
 // (Director de Tecnología) entra viendo su equipo y con el filtro cambia a "Todas las campañas" o a
 // una. El alcance vive en la URL (?campania=todas | <id>) para que se conserve al pasar de Hoy a
 // Histórico y al volver de la trazabilidad. Sin el parámetro, su equipo.
+// El coordinador (§98) también tiene el filtro, solo con su campaña: para cubrir el equipo de un coordinador que
+// faltó. Para él no existe "Todas las campañas" (`incluirTodas` = false).
 export const TODAS = 'todas';
 
 export function useAlcanceEquipo() {
     const [searchParams, setSearchParams] = useSearchParams();
     const [verTodas, setVerTodas] = useState(false);
+    const [incluirTodas, setIncluirTodas] = useState(false);
     const [campanias, setCampanias] = useState([]);
     const alcance = searchParams.get('campania') || '';
 
@@ -18,8 +21,9 @@ export function useAlcanceEquipo() {
         let vigente = true;
         asistenciaService.getPermisosEquipo()
             .then(({ data }) => {
-                if (!vigente || !data.ver_todas_campanias) return null;
+                if (!vigente || !(data.ver_todas_campanias || data.ver_campania)) return null;
                 setVerTodas(true);
+                setIncluirTodas(Boolean(data.ver_todas_campanias));
                 return asistenciaService.getCampaniasEquipo().then((r) => { if (vigente) setCampanias(r.data); });
             })
             .catch(() => {});
@@ -34,7 +38,7 @@ export function useAlcanceEquipo() {
         });
     }, [setSearchParams]);
 
-    return { verTodas, campanias, alcance, cambiarAlcance };
+    return { verTodas, incluirTodas, campanias, alcance, cambiarAlcance };
 }
 
 // Parámetros de la API para un alcance. `permitirTodas` = false en el histórico, que va campaña por campaña.
