@@ -448,6 +448,19 @@ export const financieraService = {
     getTrazabilidad: (empleadoId, fecha) => api.get(`/asistencia/financiera/empleados/${empleadoId}/jornada/${fecha}/trazabilidad`)
 };
 
+// Horarios de Workforce (backend claude/modulo recursoshumanos.md §67): por campaña y centro de costo, con quién y
+// cuándo los asignó; asigna a mano o con la malla en Excel y edita, de hoy en adelante.
+const archivoForm = (archivo) => { const f = new FormData(); f.append('archivo', archivo); return f; };
+export const workforceHorarioService = {
+    getHorarios: (params) => api.get('/asistencia/workforce/horarios', { params }),
+    getCentros: (campaniaId) => api.get('/asistencia/workforce/horarios/centros', { params: campaniaId ? { campania_id: campaniaId } : {} }),
+    asignar: (data) => api.post('/asistencia/workforce/horarios', data),
+    actualizar: (id, data) => api.put(`/asistencia/workforce/horarios/${id}`, data),
+    descargarPlantillaMalla: (params = {}) => api.get('/asistencia/workforce/horarios/malla/plantilla', { params, responseType: 'blob', timeout: 120000 }),
+    previsualizarMalla: (archivo) => api.post('/asistencia/workforce/horarios/malla/previsualizar', archivoForm(archivo), { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 }),
+    aplicarMalla: (archivo) => api.post('/asistencia/workforce/horarios/malla/aplicar', archivoForm(archivo), { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180000 })
+};
+
 // Red Maestra (RM) de Claro: solo el admin (backend claude/modulo recursoshumanos.md §52).
 export const redMaestraService = {
     listar: () => api.get('/red-maestra'),

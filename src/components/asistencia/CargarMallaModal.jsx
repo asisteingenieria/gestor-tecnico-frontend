@@ -65,7 +65,30 @@ const Kpi = ({ label, valor, tono }) => (
     </div>
 );
 
-const CargarMallaModal = ({ onClose, onAplicada }) => {
+// Textos del jefe (su equipo directo). Workforce (recursoshumanos §67) pasa los suyos: la plantilla sale de la campaña
+// y el centro de costo que eligió y la malla cubre a cualquier empleado vigente.
+const TEXTOS_JEFE = {
+    subtitulo: 'El Excel de la malla tal como lo exportas. Se aplica de hoy en adelante, solo a tu equipo directo, y reemplaza el turno que ya tuvieran esos días.',
+    paso1: '1. Descarga la plantilla de tu equipo',
+    paso1Detalle: 'Trae la cédula, el nombre, el cargo y el centro de costo de cada persona de tu equipo directo, una fila por día.',
+    equipo: 'Tu equipo',
+    deEquipo: 'de tu equipo',
+    sinDias: 'Ninguna persona de tu equipo directo tiene días de hoy en adelante en este archivo.',
+    todosDelEquipo: 'Todas las personas del archivo son de tu equipo.',
+    omitidos: 'Estas personas están en el archivo pero no se les asigna nada: no son de tu equipo directo o no tienen ficha en RRHH.',
+    noACargo: 'No está a tu cargo',
+    notaPlantillas: 'Los turnos que no tengan plantilla se guardan como plantillas tuyas.'
+};
+
+// Servicios del jefe; Workforce pasa los de /asistencia/workforce/horarios.
+const SERVICIO_JEFE = {
+    descargarPlantilla: (params) => asistenciaService.descargarPlantillaMalla(params),
+    previsualizar: (archivo) => asistenciaService.previsualizarMalla(archivo),
+    aplicar: (archivo) => asistenciaService.aplicarMalla(archivo)
+};
+
+const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, textos: textosPropios = null }) => {
+    const textos = { ...TEXTOS_JEFE, ...(textosPropios || {}) };
     const [archivo, setArchivo] = useState(null);
     const [vista, setVista] = useState(null);
     const [cargando, setCargando] = useState(false);
@@ -84,7 +107,7 @@ const CargarMallaModal = ({ onClose, onAplicada }) => {
         setError(null);
         setAvisoPlantilla(null);
         try {
-            const response = await asistenciaService.descargarPlantillaMalla({ desde, hasta });
+            const response = await servicio.descargarPlantilla({ desde, hasta });
             const disposicion = response.headers?.['content-disposition'] || '';
             const nombre = disposicion.match(/filename="?([^"]+)"?/)?.[1] || `plantilla_malla_${desde}_a_${hasta}.xlsx`;
             const url = URL.createObjectURL(response.data);
@@ -112,7 +135,7 @@ const CargarMallaModal = ({ onClose, onAplicada }) => {
         if (!file) return;
         setCargando(true);
         try {
-            const { data } = await asistenciaService.previsualizarMalla(file);
+            const { data } = await servicio.previsualizar(file);
             setVista(data);
             // Si alguna persona no cuadra las 42 h o el descanso (§90), eso es lo primero que hay que ver.
             setTab(data.desajustes_semana?.length > 0 ? 'semanas'
@@ -128,7 +151,7 @@ const CargarMallaModal = ({ onClose, onAplicada }) => {
         setAplicando(true);
         setError(null);
         try {
-            const { data } = await asistenciaService.aplicarMalla(archivo);
+            const { data } = await servicio.aplicar(archivo);
             onAplicada?.(data);
         } catch (err) {
             setError(err.response?.data?.message || 'No se pudo aplicar la malla');
@@ -149,7 +172,7 @@ const CargarMallaModal = ({ onClose, onAplicada }) => {
     const puedeAplicar = vista?.puede_aplicar !== false;
     const TABS = vista ? [
         ...(desajustes.length > 0 ? [{ id: 'semanas', label: 'No cuadran 42 h / descanso', total: desajustes.length }] : []),
-        { id: 'aplicar', label: 'Tu equipo', total: personas.length },
+        { id: 'aplicar', label: textos.equipo, total: personas.length },
         { id: 'omitidos', label: 'Omitidos', total: vista.omitidos.length },
         { id: 'errores', label: 'Con errores', total: r.errores },
         ...(sinValidar.length > 0 ? [{ id: 'sin_validar', label: 'Semanas sin validar', total: sinValidar.length }] : [])
@@ -163,7 +186,7 @@ const CargarMallaModal = ({ onClose, onAplicada }) => {
                     <div>
                         <h3 className="ai-modal-title">Cargar malla de horarios</h3>
                         <p className="ai-modal-sub">
-                            El Excel de la malla tal como lo exportas. Se aplica de hoy en adelante, solo a tu equipo directo, y reemplaza el turno que ya tuvieran esos días.
+                            {textos.subtitulo}
                         </p>
                     </div>
                     <button type="button" className="ai-icon-btn" onClick={onClose} disabled={aplicando} aria-label="Cerrar"><X size={18} strokeWidth={1.75} /></button>
@@ -172,9 +195,9 @@ const CargarMallaModal = ({ onClose, onAplicada }) => {
                 <div className="ai-modal-body ai-stack" style={{ maxHeight: '65vh', overflowY: 'auto' }}>
                     {!vista && (
                         <div style={{ padding: '12px 14px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)' }}>
-                            <div style={{ fontWeight: 600, fontSize: 14 }}>1. Descarga la plantilla de tu equipo</div>
+                            <div style={{ fontWeight: 600, fontSize: 14 }}>{textos.paso1}</div>
                             <p className="ai-muted" style={{ fontSize: 12, margin: '4px 0 10px' }}>
-                                Trae la cédula, el nombre, el cargo y el centro de costo de cada persona de tu equipo directo, una fila por día.
+                                {textos.paso1Detalle}
                                 Solo llenas Entrada, Salida, Almuerzo y el Modelo Trabajo (Presencial o Trabajo en casa). Si ya tenían horario, viene precargado.
                             </p>
                             <div className="ai-row" style={{ gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
@@ -205,7 +228,7 @@ const CargarMallaModal = ({ onClose, onAplicada }) => {
                             <span style={{ fontSize: 12 }}>
                                 La plantilla de arriba, o la 01_Mallas_Operacion: Fecha, Cédula, Entrada, Salida, Almuerzo y Modelo Trabajo (las demás columnas son informativas).
                                 Para un descanso deja Entrada y Salida vacías y pon en Novedad DESCANSO (o INC, VACACIONES, RETIRO, SUSPENSION, LNR o LR si es otra ausencia).
-                                Las filas sin horario ni novedad no se cargan. Los turnos que no tengan plantilla se guardan como plantillas tuyas.
+                                Las filas sin horario ni novedad no se cargan.{textos.notaPlantillas ? ` ${textos.notaPlantillas}` : ''}
                             </span>
                         )}
                         <input
@@ -244,7 +267,7 @@ const CargarMallaModal = ({ onClose, onAplicada }) => {
                                 <div className="ai-row" style={{ gap: 10, alignItems: 'flex-start', padding: '10px 12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--danger)', background: 'color-mix(in srgb, var(--danger) 8%, transparent)', fontSize: 13 }}>
                                     <AlertTriangle size={18} style={{ color: 'var(--danger)', flexShrink: 0, marginTop: 1 }} />
                                     <div>
-                                        <strong>No se puede cargar la malla.</strong> {new Set(desajustes.map((d) => d.users_company_id)).size} de tu equipo no
+                                        <strong>No se puede cargar la malla.</strong> {new Set(desajustes.map((d) => d.users_company_id)).size} {textos.deEquipo} no
                                         {new Set(desajustes.map((d) => d.users_company_id)).size === 1 ? ' cumple' : ' cumplen'} las 42 horas semanales o el día de descanso.
                                         Cada persona debe sumar exactamente 42 h por semana (lunes a domingo, sin el almuerzo) y tener al menos un descanso.
                                         Corrige las filas de la pestaña "No cuadran" y vuelve a subir el archivo. No se cargó nada.
@@ -272,7 +295,7 @@ const CargarMallaModal = ({ onClose, onAplicada }) => {
 
                             {tab === 'aplicar' && (
                                 personas.length === 0 ? (
-                                    <p className="ai-muted" style={{ fontSize: 13 }}>Ninguna persona de tu equipo directo tiene días de hoy en adelante en este archivo.</p>
+                                    <p className="ai-muted" style={{ fontSize: 13 }}>{textos.sinDias}</p>
                                 ) : (
                                     <table className="ai-table ai-table--dense">
                                         <thead>
@@ -368,11 +391,11 @@ const CargarMallaModal = ({ onClose, onAplicada }) => {
 
                             {tab === 'omitidos' && (
                                 vista.omitidos.length === 0 ? (
-                                    <p className="ai-muted" style={{ fontSize: 13 }}>Todas las personas del archivo son de tu equipo.</p>
+                                    <p className="ai-muted" style={{ fontSize: 13 }}>{textos.todosDelEquipo}</p>
                                 ) : (
                                     <>
                                         <p className="ai-muted" style={{ fontSize: 13, margin: 0 }}>
-                                            Estas personas están en el archivo pero no se les asigna nada: no son de tu equipo directo o no tienen ficha en RRHH.
+                                            {textos.omitidos}
                                         </p>
                                         <table className="ai-table ai-table--dense">
                                             <thead><tr><th>Persona</th><th>Cédula</th><th>Motivo</th><th>Días en el archivo</th></tr></thead>
@@ -381,7 +404,7 @@ const CargarMallaModal = ({ onClose, onAplicada }) => {
                                                     <tr key={o.cedula}>
                                                         <td>{o.nombre || '—'}</td>
                                                         <td className="ai-num">{o.cedula}</td>
-                                                        <td><span className={`ai-badge ${o.estado === 'no_encontrado' || o.estado === 'retirado' ? 'ai-badge--warning' : 'ai-badge--neutral'}`}>{OMITIDO_TEXTO[o.estado]}</span></td>
+                                                        <td><span className={`ai-badge ${o.estado === 'no_encontrado' || o.estado === 'retirado' ? 'ai-badge--warning' : 'ai-badge--neutral'}`}>{o.estado === 'no_a_cargo' ? textos.noACargo : OMITIDO_TEXTO[o.estado]}</span></td>
                                                         <td className="ai-num ai-muted">{o.dias}</td>
                                                     </tr>
                                                 ))}
