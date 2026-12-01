@@ -1,13 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarClock, ChevronLeft, ChevronRight, X, FileSpreadsheet, Users, CalendarCheck, Moon, CalendarX, CalendarDays, Loader2, History } from 'lucide-react';
+import { CalendarClock, ChevronLeft, ChevronRight, X, FileSpreadsheet, Users, CalendarCheck, Moon, CalendarX, CalendarDays, Loader2, History, Download } from 'lucide-react';
 import { financieraService, workforceHorarioService } from '../../services/api';
 import CargarMallaModal from '../asistencia/CargarMallaModal';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
+import { guardarRespuesta, mensajeDeErrorBlob } from '../../utils/descargaExcel';
 import { EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, CampoBusqueda, PanelVista, Pastilla, CargandoVista, TONO } from '../ui';
 
 // Horarios de Workforce (backend claude/modulo recursoshumanos.md §67): la semana de los empleados de una campaña y
 // centro de costo, con quién asignó cada horario y cuándo; asigna a mano (varias personas y días) o con la malla en
 // Excel, y edita un horario ya asignado. Solo de hoy en adelante; no borra.
+// Rendimiento (§68): se carga una campaña a la vez —la primera al entrar— y se pasa con Anterior / Siguiente; el Excel
+// sí puede traer todas las campañas.
 
 const DIAS_SEMANA = [
     { valor: 1, label: 'L' }, { valor: 2, label: 'M' }, { valor: 3, label: 'X' },
@@ -96,17 +99,37 @@ const HorariosWorkforce = () => {
     const [asignacion, setAsignacion] = useState({ empleados: [], desde: '', hasta: '', dias_semana: [1, 2, 3, 4, 5, 6, 7], ...TURNO_VACIO });
     const [buscarEmpleado, setBuscarEmpleado] = useState('');
     const [modalMalla, setModalMalla] = useState(false);
+    const [modalExcel, setModalExcel] = useState(false);
+    const [excel, setExcel] = useState({ desde: '', hasta: '', todas: false });
+    const [descargando, setDescargando] = useState(false);
 
     const dias = useMemo(() => Array.from({ length: 7 }, (_, i) => sumarDias(semana, i)), [semana]);
     const hoy = datos?.hoy || hoyBogota();
 
-    useEffect(() => { financieraService.getCampanias().then(({ data }) => setCampanias(data)).catch(() => setCampanias([])); }, []);
+    // Al entrar se abre la primera campaña (orden alfabético, como llegan del servidor).
+    useEffect(() => {
+        financieraService.getCampanias()
+            .then(({ data }) => {
+                const lista = data.filter((c) => c.idcampania != null);
+                setCampanias(lista);
+                if (lista.length) setCampaniaId(String(lista[0].idcampania)); else setLoading(false);
+            })
+            .catch(() => { setCampanias([]); setLoading(false); });
+    }, []);
     useEffect(() => {
         setCentroId('');
-        workforceHorarioService.getCentros(campaniaId || undefined).then(({ data }) => setCentros(data)).catch(() => setCentros([]));
+        setBusqueda('');
+        if (!campaniaId) return;
+        workforceHorarioService.getCentros(campaniaId).then(({ data }) => setCentros(data)).catch(() => setCentros([]));
     }, [campaniaId]);
+    const indiceCampania = campanias.findIndex((c) => String(c.idcampania) === campaniaId);
+    const irACampania = (delta) => {
+        const siguiente = campanias[indiceCampania + delta];
+        if (siguiente) setCampaniaId(String(siguiente.idcampania));
+    };
 
     const cargar = useCallback(async () => {
+        if (!campaniaId) return;
         setLoading(true);
         try {
             const { data } = await workforceHorarioService.getHorarios({
@@ -227,11 +250,37 @@ const HorariosWorkforce = () => {
     const alcanceTexto = `${nombreCampania ? primeraMayuscula(nombreCampania) : 'todas las campañas'}${centroId !== '' ? ` · ${centros.find((c) => String(c.idcentro_costo) === centroId)?.nombre || ''}` : ''}`;
     const editable = celda && celda.fecha >= hoy;
 
+    const abrirExcel = () => {
+        setExcel({ desde: dias[0], hasta: dias[6], todas: false });
+        setErrorModal(null);
+        setModalExcel(true);
+    };
+    const descargarExcel = async (ev) => {
+        ev.preventDefault();
+        setDescargando(true);
+        setErrorModal(null);
+        try {
+            const respuesta = await workforceHorarioService.descargarExcel({
+                desde: excel.desde, hasta: excel.hasta,
+                ...(excel.todas ? {} : { campania_id: campaniaId, ...(centroId !== '' ? { centro_costo_id: centroId } : {}) })
+            });
+            guardarRespuesta(respuesta, `horarios_${excel.desde}_a_${excel.hasta}.xlsx`);
+            setModalExcel(false);
+        } catch (err) {
+            setErrorModal(await mensajeDeErrorBlob(err, 'No se pudo descargar el Excel de horarios'));
+        } finally {
+            setDescargando(false);
+        }
+    };
+
     return (
         <div className="ai-scope">
             <div className="ai-content">
                 <EncabezadoVista icono={CalendarClock} titulo="Horarios" subtitulo={`${primeraMayuscula(alcanceTexto)} · asigna y edita de hoy en adelante`}>
-                    <button type="button" className="ai-monitor-btn" onClick={() => setModalMalla(true)}>
+                    <button type="button" className="ai-monitor-btn" onClick={abrirExcel} disabled={!campaniaId}>
+                        <Download size={15} strokeWidth={2} /> Descargar Excel
+                    </button>
+                    <button type="button" className="ai-monitor-btn" onClick={() => setModalMalla(true)} disabled={!campaniaId}>
                         <FileSpreadsheet size={15} strokeWidth={2} /> Cargar malla (Excel)
                     </button>
                     <button type="button" className="ai-monitor-btn ai-monitor-btn--primario" onClick={abrirAsignar} disabled={!datos?.empleados?.length}>
@@ -254,10 +303,18 @@ const HorariosWorkforce = () => {
                         <b>{DIAS_LABEL[0]} {dias[0].slice(8, 10)}/{dias[0].slice(5, 7)} – {DIAS_LABEL[6]} {dias[6].slice(8, 10)}/{dias[6].slice(5, 7)} {dias[6].slice(0, 4)}</b>
                         <button type="button" className="ai-icon-btn" onClick={() => setSemana((s) => sumarDias(s, 7))} aria-label="Semana siguiente"><ChevronRight size={16} strokeWidth={1.75} /></button>
                     </div>
-                    <select className="ai-input ai-monitor-select" value={campaniaId} onChange={(e) => setCampaniaId(e.target.value)} aria-label="Campaña">
-                        <option value="">Todas las campañas</option>
-                        {campanias.map((c) => <option key={c.idcampania} value={c.idcampania}>{primeraMayuscula(c.nombre)} ({c.empleados})</option>)}
-                    </select>
+                    <div className="ai-row" style={{ gap: 6, alignItems: 'center' }}>
+                        <button type="button" className="ai-btn ai-btn--secondary ai-btn--sm" onClick={() => irACampania(-1)} disabled={loading || indiceCampania <= 0} aria-label="Campaña anterior">
+                            <ChevronLeft size={15} strokeWidth={2} /> Anterior
+                        </button>
+                        <select className="ai-input ai-monitor-select" value={campaniaId} onChange={(e) => setCampaniaId(e.target.value)} aria-label="Campaña">
+                            {campanias.map((c) => <option key={c.idcampania} value={c.idcampania}>{primeraMayuscula(c.nombre)} ({c.empleados})</option>)}
+                        </select>
+                        <button type="button" className="ai-btn ai-btn--secondary ai-btn--sm" onClick={() => irACampania(1)} disabled={loading || indiceCampania < 0 || indiceCampania >= campanias.length - 1} aria-label="Campaña siguiente">
+                            Siguiente <ChevronRight size={15} strokeWidth={2} />
+                        </button>
+                        {campanias.length > 0 && <span className="ai-muted" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>Campaña {indiceCampania + 1} de {campanias.length}</span>}
+                    </div>
                     <select className="ai-input ai-monitor-select" value={centroId} onChange={(e) => setCentroId(e.target.value)} aria-label="Centro de costo">
                         <option value="">Todos los centros de costo</option>
                         {centros.filter((c) => c.idcentro_costo != null).map((c) => <option key={c.idcentro_costo} value={c.idcentro_costo}>{c.nombre} ({c.empleados})</option>)}
@@ -265,7 +322,7 @@ const HorariosWorkforce = () => {
                     <CampoBusqueda value={busqueda} onChange={setBusqueda} placeholder="Buscar por nombre o cédula..." />
                 </BarraFiltros>
 
-                {loading && !datos ? <CargandoVista /> : (
+                {loading ? <CargandoVista /> : !campaniaId ? null : (
                     <PanelVista icono={CalendarDays} titulo="Semana" extra={<span style={{ fontSize: 12, color: 'var(--mon-head-ink)', opacity: 0.85 }}>Clic en un día: quién lo asignó, cuándo, y editar</span>}>
                         <div className="ai-panel-body" style={{ overflowX: 'auto', paddingTop: 0 }}>
                             <table className="ai-week">
@@ -415,6 +472,50 @@ const HorariosWorkforce = () => {
                                     <button type="button" className="ai-btn ai-btn--secondary" onClick={() => setModalAsignar(false)} disabled={guardando}>Cancelar</button>
                                     <button type="submit" className="ai-btn ai-btn--primary" disabled={guardando || asignacion.empleados.length === 0}>
                                         {guardando ? <Loader2 size={16} className="animate-spin" /> : null} Asignar
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )}
+
+                {modalExcel && (
+                    <div className="ai-overlay" onClick={() => !descargando && setModalExcel(false)}>
+                        <div className="ai-modal ai-modal--sm" onClick={(ev) => ev.stopPropagation()}>
+                            <div className="ai-modal-head">
+                                <span className="ai-modal-icon"><Download size={20} strokeWidth={1.75} /></span>
+                                <div>
+                                    <h3 className="ai-modal-title">Descargar horarios en Excel</h3>
+                                    <p className="ai-modal-sub">Una fila por persona y día, con quién asignó y editó cada día y cuándo. Máximo 31 días.</p>
+                                </div>
+                                <button type="button" className="ai-icon-btn" onClick={() => setModalExcel(false)} disabled={descargando} aria-label="Cerrar"><X size={18} strokeWidth={1.75} /></button>
+                            </div>
+                            <form onSubmit={descargarExcel}>
+                                <div className="ai-modal-body ai-stack">
+                                    <div className="ai-form-grid">
+                                        <div className="ai-field">
+                                            <label className="ai-label">Desde <em>*</em></label>
+                                            <input type="date" required className="ai-input" value={excel.desde} onChange={(e) => setExcel({ ...excel, desde: e.target.value })} />
+                                        </div>
+                                        <div className="ai-field">
+                                            <label className="ai-label">Hasta <em>*</em></label>
+                                            <input type="date" required className="ai-input" value={excel.hasta} min={excel.desde} max={excel.desde ? sumarDias(excel.desde, 30) : undefined} onChange={(e) => setExcel({ ...excel, hasta: e.target.value })} />
+                                        </div>
+                                    </div>
+                                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+                                        <input type="radio" name="alcance-excel" checked={!excel.todas} onChange={() => setExcel({ ...excel, todas: false })} />
+                                        {primeraMayuscula(alcanceTexto)}
+                                    </label>
+                                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+                                        <input type="radio" name="alcance-excel" checked={excel.todas} onChange={() => setExcel({ ...excel, todas: true })} />
+                                        Todas las campañas
+                                    </label>
+                                    {errorModal && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{errorModal}</p>}
+                                </div>
+                                <div className="ai-modal-foot">
+                                    <button type="button" className="ai-btn ai-btn--secondary" onClick={() => setModalExcel(false)} disabled={descargando}>Cancelar</button>
+                                    <button type="submit" className="ai-btn ai-btn--primary" disabled={descargando}>
+                                        {descargando ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} {descargando ? 'Generando…' : 'Descargar'}
                                     </button>
                                 </div>
                             </form>

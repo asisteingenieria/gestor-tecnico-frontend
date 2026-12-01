@@ -453,6 +453,8 @@ export const financieraService = {
 const archivoForm = (archivo) => { const f = new FormData(); f.append('archivo', archivo); return f; };
 export const workforceHorarioService = {
     getHorarios: (params) => api.get('/asistencia/workforce/horarios', { params }),
+    // Excel de los horarios (§68): sin campania_id, todas las campañas. Máximo 31 días.
+    descargarExcel: (params) => api.get('/asistencia/workforce/horarios/excel', { params, responseType: 'blob', timeout: 180000 }),
     getCentros: (campaniaId) => api.get('/asistencia/workforce/horarios/centros', { params: campaniaId ? { campania_id: campaniaId } : {} }),
     asignar: (data) => api.post('/asistencia/workforce/horarios', data),
     actualizar: (id, data) => api.put(`/asistencia/workforce/horarios/${id}`, data),
