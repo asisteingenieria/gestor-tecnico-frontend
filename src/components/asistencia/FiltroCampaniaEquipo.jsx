@@ -3,7 +3,7 @@ import { primeraMayuscula } from '../../utils/formatoRRHH';
 import { TODAS } from '../../hooks/useAlcanceEquipo';
 
 // Filtro de campaña de "Equipo" para quien ve todas las campañas (backend asistencia.md §68).
-// La primera opción es su equipo, que es lo que ve al entrar.
+// La primera opción es su equipo, que es lo que ve al entrar. El coordinador (§98) ve solo su campaña, sin "Todas".
 const FiltroCampaniaEquipo = ({ alcance, campanias, onChange, incluirTodas = true }) => (
     <select
         className="ai-input" style={{ width: 'auto', maxWidth: 260 }}

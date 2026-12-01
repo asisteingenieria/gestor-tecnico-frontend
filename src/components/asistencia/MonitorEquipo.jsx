@@ -6,8 +6,11 @@ import {
     CalendarDays, Activity, Timer, ClipboardList, Moon
 } from 'lucide-react';
 import { asistenciaService } from '../../services/api';
+import { primeraMayuscula } from '../../utils/formatoRRHH';
 import { escucharAsistencia } from '../../utils/socketAsistencia';
 import SelectorVistaEquipo from './SelectorVistaEquipo';
+import FiltroCampaniaEquipo from './FiltroCampaniaEquipo';
+import { useAlcanceEquipo, paramsAlcance, sufijoAlcance } from '../../hooks/useAlcanceEquipo';
 import NovedadChip from './NovedadChip';
 import { CeldaLogin, CeldaTiempoTotal, CeldasEstado } from './CeldasMonitor';
 import { SelectoresCentroCargo } from './FiltroCentroCargo';
@@ -72,11 +75,14 @@ const MonitorEquipo = () => {
     const [orden, setOrden] = useState({ col: 'nombre', asc: true });
     const pausadoRef = useRef(false);
     const { totalDe, enEstadoDe, acumuladoDe } = useTiemposEnVivo(cargadoEn);
+    // El coordinador puede cambiar a toda su campaña, en solo consulta, para cubrir a un compañero que faltó (§98).
+    const { verTodas, incluirTodas, campanias, alcance, cambiarAlcance } = useAlcanceEquipo();
+    const nombreCampania = alcance ? campanias.find((c) => String(c.idcampania) === alcance)?.nombre : null;
 
     const cargar = useCallback(async (silencioso = false) => {
         if (silencioso) setActualizando(true);
         try {
-            const { data } = await asistenciaService.getEquipo();
+            const { data } = await asistenciaService.getEquipo(paramsAlcance(alcance, incluirTodas));
             setEquipo(data);
             setCargadoEn(Date.now());
             setError(null);
@@ -86,7 +92,7 @@ const MonitorEquipo = () => {
             setLoading(false);
             setActualizando(false);
         }
-    }, []);
+    }, [alcance, incluirTodas]);
 
     useEffect(() => {
         cargar();
@@ -140,10 +146,13 @@ const MonitorEquipo = () => {
             <EncabezadoVista
                 icono={Users}
                 titulo="Equipo"
-                subtitulo={`${equipo.length} persona${equipo.length === 1 ? '' : 's'} a tu cargo`}
+                subtitulo={alcance
+                    ? `${equipo.length} persona${equipo.length === 1 ? '' : 's'} de ${nombreCampania ? primeraMayuscula(nombreCampania) : 'la campaña'} · solo consulta`
+                    : `${equipo.length} persona${equipo.length === 1 ? '' : 's'} a tu cargo`}
                 enVivo
             >
                 <SelectorVistaEquipo />
+                {verTodas && <FiltroCampaniaEquipo alcance={alcance} campanias={campanias} onChange={cambiarAlcance} incluirTodas={incluirTodas} />}
                 <button type="button" className="ai-monitor-btn" onClick={() => cargar(true)}>
                     <RefreshCw size={15} strokeWidth={2} className={actualizando ? 'animate-spin' : ''} /> Actualizar
                 </button>
@@ -187,7 +196,7 @@ const MonitorEquipo = () => {
                         return (
                             <tr
                                 key={emp.users_company_id}
-                                onClick={() => navigate(`/asistencia/equipo/${emp.users_company_id}/trazabilidad`)}
+                                onClick={() => navigate(`/asistencia/equipo/${emp.users_company_id}/trazabilidad${sufijoAlcance(alcance)}`)}
                                 title={`${emp.nombre} · CC ${emp.cedula} — ver el detalle de hoy`}
                             >
                                 <CeldaLogin emp={emp} />
