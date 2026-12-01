@@ -5,6 +5,7 @@ import NovedadForm from './NovedadForm';
 import Pagination from './Pagination';
 import { nombrePropio, claseCampania, primeraMayuscula } from '../utils/formatoRRHH';
 import NovedadDetalleModal from './NovedadDetalleModal';
+import SelectorConsultaRrhh from './SelectorConsultaRrhh';
 import FiltroChip from './FiltroChip';
 import { esVacaciones, detalleVacaciones } from '../utils/camposNovedad';
 import { ClipboardList, Plus, Edit3, Trash2, AlertCircle, FileCheck, FileText, Eye, Download, Loader2, FileWarning, CalendarDays, CheckCircle2 } from 'lucide-react';
@@ -68,8 +69,10 @@ async function mensajeDeError(err) {
     return data?.message || 'No se pudo descargar el Excel de novedades';
 }
 
-const NovedadesRRHH = () => {
-    const { isRecursosHumanos } = useAuth();
+// `soloLectura`: consulta de la Directora de Gestión Humana desde su portal (recursoshumanos §64): ve, filtra y
+// descarga, sin crear, editar ni eliminar.
+const NovedadesRRHH = ({ soloLectura = false }) => {
+    const { isRecursosHumanos, canConsultarRrhh } = useAuth();
     const [novedades, setNovedades] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -229,7 +232,7 @@ const NovedadesRRHH = () => {
     const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
 
 
-    if (!isRecursosHumanos) {
+    if (!isRecursosHumanos && !(soloLectura && canConsultarRrhh)) {
         return (
             <div className="ai-scope">
                 <div className="ai-content" style={{ alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
@@ -251,6 +254,7 @@ const NovedadesRRHH = () => {
                     titulo="Consolidado de novedades"
                     subtitulo="Incapacidades, licencias y demás novedades de RRHH por empleado"
                 >
+                    {soloLectura && <SelectorConsultaRrhh />}
                     <button
                         type="button"
                         onClick={descargarExcel}
@@ -261,9 +265,11 @@ const NovedadesRRHH = () => {
                         {descargando ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} strokeWidth={2} />}
                         {descargando ? 'Descargando…' : 'Descargar Excel'}
                     </button>
-                    <button type="button" onClick={handleCreate} className="ai-monitor-btn ai-monitor-btn--primario">
-                        <Plus size={15} strokeWidth={2} /> Nueva novedad
-                    </button>
+                    {!soloLectura && (
+                        <button type="button" onClick={handleCreate} className="ai-monitor-btn ai-monitor-btn--primario">
+                            <Plus size={15} strokeWidth={2} /> Nueva novedad
+                        </button>
+                    )}
                 </EncabezadoVista>
 
                 {error && <div style={{ marginBottom: 12 }}><Pastilla color={TONO.peligro} punto>{error}</Pastilla></div>}
@@ -396,12 +402,16 @@ const NovedadesRRHH = () => {
                                                         <button onClick={() => setDetalle(n)} className="ai-icon-btn" aria-label="Ver detalle" title="Ver detalle">
                                                             <Eye size={16} />
                                                         </button>
-                                                        <button onClick={() => handleEdit(n)} className="ai-icon-btn" aria-label="Editar">
-                                                            <Edit3 size={16} />
-                                                        </button>
-                                                        <button onClick={() => handleDelete(n.idnovedad_rrhh)} className="ai-icon-btn ai-icon-btn--danger" aria-label="Eliminar">
-                                                            <Trash2 size={16} />
-                                                        </button>
+                                                        {!soloLectura && (
+                                                            <>
+                                                                <button onClick={() => handleEdit(n)} className="ai-icon-btn" aria-label="Editar">
+                                                                    <Edit3 size={16} />
+                                                                </button>
+                                                                <button onClick={() => handleDelete(n.idnovedad_rrhh)} className="ai-icon-btn ai-icon-btn--danger" aria-label="Eliminar">
+                                                                    <Trash2 size={16} />
+                                                                </button>
+                                                            </>
+                                                        )}
                                                     </div>
                                                 </td>
                                             </tr>

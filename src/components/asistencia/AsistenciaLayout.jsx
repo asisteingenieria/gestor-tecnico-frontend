@@ -8,8 +8,9 @@ import { nombrePropio } from '../../utils/formatoRRHH';
 import CampanaAlertas from './CampanaAlertas';
 import {
     Clock, Calendar, History, BarChart3, Users, CalendarClock, Clock3, FileSpreadsheet, Repeat,
-    ChevronDown, Moon, Sun, LogOut, Menu, X, AlertTriangle
+    ChevronDown, Moon, Sun, LogOut, Menu, X, AlertTriangle, Contact
 } from 'lucide-react';
+import { RUTA_CONSULTA_RRHH } from '../SelectorConsultaRrhh';
 import asisteMarkWhite from '../../assets/asiste-ui/asiste-mark-white.png';
 
 const iniciales = (nombre = '') => nombre
@@ -27,7 +28,7 @@ const ROL_LABEL = {
 };
 
 const AsistenciaLayout = () => {
-    const { user, logout, isDirectorOperaciones, isRecursosHumanos } = useAuth();
+    const { user, logout, isDirectorOperaciones, isRecursosHumanos, canConsultarRrhh } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
     const [menuOpen, setMenuOpen] = useState(false);
@@ -61,7 +62,9 @@ const AsistenciaLayout = () => {
         { to: `${base}/estadisticas`, label: 'Estadísticas', icon: BarChart3 },
         ...(!isDirectorOperaciones ? [{ to: `${base}/horas-extra`, label: 'Horas extra', icon: Clock3 }] : []),
         ...(!isDirectorOperaciones && permisosCambioTurno.puede_solicitar ? [{ to: `${base}/cambios-turno`, label: 'Turnos y libres', icon: Repeat }] : []),
-        ...(isRecursosHumanos ? [{ to: '/recursos-humanos', label: 'Recursos Humanos', icon: Users, end: true }] : [])
+        ...(isRecursosHumanos ? [{ to: '/recursos-humanos', label: 'Recursos Humanos', icon: Users, end: true }] : []),
+        // Directora de Gestión Humana (recursoshumanos §64): empleados, novedades, traspasos y pasivo en solo lectura.
+        ...(canConsultarRrhh && !isRecursosHumanos ? [{ to: RUTA_CONSULTA_RRHH, label: 'Gestión Humana', icon: Contact }] : [])
     ];
 
     const navEquipo = isDirectorOperaciones ? [
