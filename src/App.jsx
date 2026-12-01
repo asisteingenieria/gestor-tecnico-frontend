@@ -647,6 +647,8 @@ function App() {
               <Route path="workforce/novedades" element={<WorkforceRoute><NovedadesRRHH workforce /></WorkforceRoute>} />
               <Route path="workforce/traspasos" element={<WorkforceRoute><Traspasos workforce /></WorkforceRoute>} />
               <Route path="workforce/vacaciones" element={<WorkforceRoute><PasivoVacacional workforce /></WorkforceRoute>} />
+              <Route path="workforce/asistencia" element={<WorkforceRoute><AsistenciaMensualFinanciera /></WorkforceRoute>} />
+              <Route path="workforce/asistencia/trazabilidad/:empleadoId" element={<WorkforceRoute><TrazabilidadEmpleado financiera /></WorkforceRoute>} />
               <Route path="workforce/horas-extra" element={<WorkforceRoute><ReportesHorasExtra /></WorkforceRoute>} />
               <Route path="workforce/novedades-asistencia" element={<WorkforceRoute><CambiosTurno financiera /></WorkforceRoute>} />
 

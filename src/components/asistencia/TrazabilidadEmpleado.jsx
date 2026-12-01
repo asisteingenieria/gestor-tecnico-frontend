@@ -9,6 +9,7 @@ import { descargarCsv } from '../../utils/csv';
 import { escucharCambiosEmpleados } from '../../utils/socketAsistencia';
 import TrazabilidadView from './TrazabilidadView';
 import { EncabezadoVista } from '../ui';
+import { useAuth } from '../../context/AuthContext';
 
 function hoyIso() {
     return new Date().toISOString().slice(0, 10);
@@ -31,6 +32,8 @@ const ETIQUETAS_EVENTO = {
 // `financiera`: la ve el rol financiera desde la trazabilidad por campaña (asistencia.md §32), con
 // su propio endpoint, que trae también el empleado y su horario y no exige que sea de su equipo.
 const TrazabilidadEmpleado = ({ financiera = false }) => {
+    // Workforce (recursoshumanos §66) entra a la misma trazabilidad desde su histórico de asistencia.
+    const { isWorkforce } = useAuth();
     const baseEquipo = useBaseEquipo();
     const { empleadoId } = useParams();
     const [searchParams] = useSearchParams();
@@ -123,7 +126,7 @@ const TrazabilidadEmpleado = ({ financiera = false }) => {
                 </Link>
             ) : (
                 <Link
-                    to={financiera ? `/recursos-humanos/asistencia-mensual?periodo=${fecha.slice(0, 7)}${empleado?.idcampania ? `&campania=${empleado.idcampania}` : ''}` : `${baseEquipo}/equipo${searchParams.get('campania') ? `?campania=${encodeURIComponent(searchParams.get('campania'))}` : ''}`}
+                    to={financiera ? `${isWorkforce ? '/workforce/asistencia' : '/recursos-humanos/asistencia-mensual'}?periodo=${fecha.slice(0, 7)}${empleado?.idcampania ? `&campania=${empleado.idcampania}` : ''}` : `${baseEquipo}/equipo${searchParams.get('campania') ? `?campania=${encodeURIComponent(searchParams.get('campania'))}` : ''}`}
                     className="ai-link"
                 >
                     <ArrowLeft size={14} strokeWidth={1.75} /> {financiera ? 'Volver al reporte' : 'Volver al equipo'}
