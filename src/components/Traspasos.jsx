@@ -5,6 +5,7 @@ import TraspasoForm from './TraspasoForm';
 import Pagination from './Pagination';
 import { nombrePropio } from '../utils/formatoRRHH';
 import { SoportesResumen } from './SoportesDocumentales';
+import SelectorConsultaRrhh from './SelectorConsultaRrhh';
 import { ArrowLeftRight, Plus, Edit3, Trash2, AlertCircle, ChevronDown, ChevronUp, FileCheck, BellRing, FileWarning, Bell } from 'lucide-react';
 import { EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, CampoBusqueda, PanelVista, Pastilla, AvatarVista, CargandoVista, VistaVacia, COLOR_ALERTA_TRASPASO, TONO } from './ui';
 
@@ -31,8 +32,9 @@ const ESTADO_ALERTA = {
     leida: { label: 'Leída', color: COLOR_ALERTA_TRASPASO.leida }
 };
 
-const Traspasos = () => {
-    const { isRecursosHumanos } = useAuth();
+// `soloLectura`: consulta de la Directora de Gestión Humana desde su portal (recursoshumanos §64).
+const Traspasos = ({ soloLectura = false }) => {
+    const { isRecursosHumanos, canConsultarRrhh } = useAuth();
     const [traspasos, setTraspasos] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -123,7 +125,7 @@ const Traspasos = () => {
         });
     };
 
-    if (!isRecursosHumanos) {
+    if (!isRecursosHumanos && !(soloLectura && canConsultarRrhh)) {
         return (
             <div className="ai-scope">
                 <div className="ai-content" style={{ alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
@@ -145,9 +147,11 @@ const Traspasos = () => {
                     titulo="Traspasos"
                     subtitulo="Encargos, ratificaciones, trabajo en casa y cambios de cargo o salario"
                 >
-                    <button type="button" onClick={handleCreate} className="ai-monitor-btn ai-monitor-btn--primario">
-                        <Plus size={15} strokeWidth={2} /> Nuevo traspaso
-                    </button>
+                    {soloLectura ? <SelectorConsultaRrhh /> : (
+                        <button type="button" onClick={handleCreate} className="ai-monitor-btn ai-monitor-btn--primario">
+                            <Plus size={15} strokeWidth={2} /> Nuevo traspaso
+                        </button>
+                    )}
                 </EncabezadoVista>
 
                 {error && <div style={{ marginBottom: 12 }}><Pastilla color={TONO.peligro} punto>{error}</Pastilla></div>}
@@ -256,12 +260,16 @@ const Traspasos = () => {
                                                 </td>
                                                 <td className="ai-td-actions" onClick={(ev) => ev.stopPropagation()}>
                                                     <div className="ai-row-actions">
-                                                        <button onClick={() => handleEdit(t)} className="ai-icon-btn" aria-label="Editar">
-                                                            <Edit3 size={16} />
-                                                        </button>
-                                                        <button onClick={() => handleDelete(t.idtraspaso)} className="ai-icon-btn ai-icon-btn--danger" aria-label="Eliminar">
-                                                            <Trash2 size={16} />
-                                                        </button>
+                                                        {!soloLectura && (
+                                                            <>
+                                                                <button onClick={() => handleEdit(t)} className="ai-icon-btn" aria-label="Editar">
+                                                                    <Edit3 size={16} />
+                                                                </button>
+                                                                <button onClick={() => handleDelete(t.idtraspaso)} className="ai-icon-btn ai-icon-btn--danger" aria-label="Eliminar">
+                                                                    <Trash2 size={16} />
+                                                                </button>
+                                                            </>
+                                                        )}
                                                     </div>
                                                 </td>
                                             </tr>

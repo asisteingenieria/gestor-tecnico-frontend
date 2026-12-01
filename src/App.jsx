@@ -318,6 +318,31 @@ const EmpleadosConsultaRoute = ({ children }) => {
   return children;
 };
 
+// Consulta de RRHH de la Directora de Gestión Humana (recursoshumanos §64): sale de su cargo, no del rol.
+// Entra con su cédula, así que estas pantallas usan el layout del portal de asistencia.
+const ConsultaRrhhRoute = ({ children }) => {
+  const { canConsultarRrhh, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600"></div>
+      </div>
+    );
+  }
+
+  if (!canConsultarRrhh) {
+    return (
+      <div className="text-center py-12">
+        <h1 className="text-2xl font-bold text-gray-900 mb-4">Acceso Denegado</h1>
+        <p className="text-gray-600">No tienes permiso para ver esta sección.</p>
+      </div>
+    );
+  }
+
+  return children;
+};
+
 // Componente para rutas que requieren rol de gestorActivos
 const GestorActivosRoute = ({ children }) => {
   const { isGestorActivos, loading } = useAuth();
@@ -567,6 +592,11 @@ function App() {
               <Route path="asset-history" element={<AdminRoute><AssetComponentHistory /></AdminRoute>} />
               {/* Consulta de empleados de RRHH para el admin (solo lectura: ficha + documentos). */}
               <Route path="empleados-consulta" element={<EmpleadosConsultaRoute><AgentManagement soloLectura /></EmpleadosConsultaRoute>} />
+              {/* Directora de Gestión Humana: RRHH en solo lectura desde su portal (recursoshumanos §64) */}
+              <Route path="gestion-humana" element={<ConsultaRrhhRoute><AgentManagement soloLectura consultaRrhh /></ConsultaRrhhRoute>} />
+              <Route path="gestion-humana/novedades" element={<ConsultaRrhhRoute><NovedadesRRHH soloLectura /></ConsultaRrhhRoute>} />
+              <Route path="gestion-humana/traspasos" element={<ConsultaRrhhRoute><Traspasos soloLectura /></ConsultaRrhhRoute>} />
+              <Route path="gestion-humana/vacaciones" element={<ConsultaRrhhRoute><PasivoVacacional consultaRrhh /></ConsultaRrhhRoute>} />
               {/* Red Maestra de Claro: solo el admin. */}
               <Route path="red-maestra" element={<AdminRoute><RedMaestra /></AdminRoute>} />
 

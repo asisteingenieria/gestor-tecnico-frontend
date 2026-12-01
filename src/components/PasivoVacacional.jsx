@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { pasivoVacacionalService, asistenciaService } from '../services/api';
+import SelectorConsultaRrhh from './SelectorConsultaRrhh';
 import SelectorVistaEquipo from './asistencia/SelectorVistaEquipo';
 import Pagination from './Pagination';
 import FiltroChip from './FiltroChip';
@@ -73,8 +74,9 @@ async function mensajeDeError(err, porDefecto) {
 
 // `vistaEquipo`: la pestaña "Vacaciones" del Equipo de jefes, coordinadores y directores (§58.6). Solo su gente,
 // solo en días, sin descarga, sin ajuste y sin la marca "con observación", que es de RRHH y financiera.
-const PasivoVacacional = ({ vistaEquipo = false }) => {
-    const { isRecursosHumanos } = useAuth();
+// `consultaRrhh`: la Directora de Gestión Humana desde su portal (recursoshumanos §64), en días como RRHH.
+const PasivoVacacional = ({ vistaEquipo = false, consultaRrhh = false }) => {
+    const { isRecursosHumanos, canConsultarRrhh } = useAuth();
     const [fecha, setFecha] = useState(hoyBogota());
     // `conValores`: el servidor solo manda salario y valores en pesos a financiera; RRHH ve el pasivo en días.
     const [datos, setDatos] = useState({ filas: [], totales: null, conValores: false });
@@ -160,7 +162,7 @@ const PasivoVacacional = ({ vistaEquipo = false }) => {
         }
     };
 
-    if (!isRecursosHumanos && !vistaEquipo) {
+    if (!isRecursosHumanos && !vistaEquipo && !(consultaRrhh && canConsultarRrhh)) {
         return (
             <div className="ai-scope">
                 <div className="ai-content" style={{ alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
@@ -185,6 +187,7 @@ const PasivoVacacional = ({ vistaEquipo = false }) => {
                         : `${conValores ? 'Días y valor' : 'Días'} de vacaciones pendientes por empleado, con la fórmula del Excel de Gestión Humana`}
                 >
                     {vistaEquipo && <SelectorVistaEquipo />}
+                    {consultaRrhh && <SelectorConsultaRrhh />}
                     <input type="date" className="ai-monitor-btn ai-monitor-mes" value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)} aria-label="Calcular al" title="Calcular al" />
                     <button type="button" className="ai-monitor-btn" onClick={() => setFecha(finDeMes(-1))}>Cierre mes anterior</button>
                     <button type="button" className="ai-monitor-btn" onClick={() => setFecha(finDeMes(0))}>Cierre de este mes</button>

@@ -8,6 +8,7 @@ import TraspasoForm from './TraspasoForm';
 import ConfirmarEliminarModal from './ConfirmarEliminarModal';
 import ImportEmpleadosModal from './ImportEmpleadosModal';
 import DescargarEmpleadosModal from './DescargarEmpleadosModal';
+import SelectorConsultaRrhh from './SelectorConsultaRrhh';
 import Pagination from './Pagination';
 import FiltroChip from './FiltroChip';
 import { nombrePropio, iniciales, claseCampania, formatearTelefono, primeraMayuscula } from '../utils/formatoRRHH';
@@ -84,8 +85,11 @@ const fechaRegistro = (e) => {
 
 // `soloLectura`: vista de consulta para el admin (Hanny Admin). Ve la lista, la ficha completa y
 // los documentos (ver/descargar), sin crear, editar, eliminar, importar, retirar ni traspasar.
-const AgentManagement = ({ soloLectura = false }) => {
-    const { user, isRecursosHumanos, isFinanciera, isAdmin, canVerEmpleadosRrhh } = useAuth();
+// `consultaRrhh` (con soloLectura): la Directora de Gestión Humana desde su portal (recursoshumanos §64); además
+// descarga el Excel de empleados y pasa a Novedades, Traspasos y Pasivo vacacional con el selector.
+const AgentManagement = ({ soloLectura = false, consultaRrhh = false }) => {
+    const { user, isRecursosHumanos, isFinanciera, isAdmin, canVerEmpleadosRrhh, canConsultarRrhh } = useAuth();
+    const puedeDescargarEmpleados = !soloLectura || (consultaRrhh && canConsultarRrhh);
     // RRHH y financiera ya no descargan jefaturas: descargan el Excel de empleados (§56). Solo la vista de
     // solo lectura (admin / ver_empleados_rrhh) conserva el de jefaturas.
     const puedeDescargarJefaturas = !['recursosHumanos', 'financiera'].includes(user?.role);
@@ -361,7 +365,7 @@ const AgentManagement = ({ soloLectura = false }) => {
     const hayFiltrosFecha = fIngreso || fRegistro || fRetiro;
     const hayFiltrosActivos = searchTerm || filtroCampanias.size > 0 || filtroEstados.size > 0 || filtroCargos.size > 0 || filtroAnalistas.size > 0 || filtroDocumentos.size > 0 || hayFiltrosFecha || hayRango;
 
-    if (!isRecursosHumanos && !(soloLectura && canVerEmpleadosRrhh)) {
+    if (!isRecursosHumanos && !(soloLectura && (canVerEmpleadosRrhh || (consultaRrhh && canConsultarRrhh)))) {
         return (
             <div className="ai-scope" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <div className="ai-card" style={{ padding: 32, textAlign: 'center' }}>
@@ -389,7 +393,8 @@ const AgentManagement = ({ soloLectura = false }) => {
                             <LayoutGrid size={14} strokeWidth={1.75} /> Tarjetas
                         </span>
                     </div>
-                    {!soloLectura && (
+                    {consultaRrhh && <SelectorConsultaRrhh />}
+                    {puedeDescargarEmpleados && (
                         <button type="button" onClick={() => setShowDescargarEmpleados(true)} className="ai-monitor-btn" title="Excel con toda la información de los empleados, por estado y rango de fechas">
                             <Download size={15} strokeWidth={2} /> Descargar empleados
                         </button>
@@ -689,7 +694,7 @@ const AgentManagement = ({ soloLectura = false }) => {
                 />
             )}
 
-            {showDescargarEmpleados && !soloLectura && (
+            {showDescargarEmpleados && puedeDescargarEmpleados && (
                 <DescargarEmpleadosModal
                     isOpen={showDescargarEmpleados}
                     onClose={() => setShowDescargarEmpleados(false)}

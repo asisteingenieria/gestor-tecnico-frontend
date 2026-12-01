@@ -125,6 +125,9 @@ export const AuthProvider = ({ children }) => {
         // o cualquier usuario con el permiso ver_empleados_rrhh (migración 095). Llega como
         // verEmpleadosRrhh del login o ver_empleados_rrhh de /auth/me.
         canVerEmpleadosRrhh: user?.role === 'admin' || Boolean(user?.verEmpleadosRrhh || user?.ver_empleados_rrhh),
+        // Consulta de RRHH por cargo (Director de Gestión Humana, recursoshumanos §64): empleados, novedades,
+        // traspasos y pasivo vacacional en solo lectura desde su portal. consultaRrhh del login o consulta_rrhh de /auth/me.
+        canConsultarRrhh: Boolean(user?.consultaRrhh || user?.consulta_rrhh),
         isCoordinador: user?.role === 'coordinador',
         isJefeOperaciones: user?.role === 'jefe_operaciones',
         isAdministrativo: user?.role === 'administrativo',
