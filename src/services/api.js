@@ -173,6 +173,9 @@ export const userCompanyService = {
     // Excel de empleados con toda su información; params: estados ('activo,retirado'), campoFecha
     // (ingreso | retiro | registro), desde y hasta (AAAA-MM-DD). Solo RRHH y financiera (§56).
     exportarEmpleados: (params) => api.get('/users-company/export/empleados', { params, responseType: 'blob', timeout: 120000 }),
+    // Personal con solo información laboral (Workforce, recursoshumanos §65); mismos params que exportarEmpleados.
+    getPersonalLaboral: (params = {}) => api.get('/users-company/laboral', { params, timeout: 120000 }),
+    exportarPersonalLaboral: (params = {}) => api.get('/users-company/laboral/export', { params, responseType: 'blob', timeout: 120000 }),
     getActivos: (id) => api.get(`/users-company/${id}/activos`),
     assignActivo: (id, activoId) => api.put(`/users-company/${id}/activos/${activoId}`),
     unassignActivo: (id, activoId) => api.delete(`/users-company/${id}/activos/${activoId}`),
@@ -230,6 +233,8 @@ export const novedadRrhhService = {
 // === SERVICIOS DE TRASPASOS ===
 export const traspasoService = {
     getAll: (params = {}) => api.get('/users-company/traspasos', { params }),
+    // Excel con la búsqueda (q) y el rango por fecha de inicio (desde/hasta); Workforce sin salarios (§65).
+    exportar: (params = {}) => api.get('/users-company/traspasos/export', { params, responseType: 'blob', timeout: 120000 }),
     getById: (id) => api.get(`/users-company/traspasos/${id}`),
     create: (data) => api.post('/users-company/traspasos', data),
     update: (id, data) => api.put(`/users-company/traspasos/${id}`, data),
@@ -415,13 +420,16 @@ export const cambioTurnoService = {
     getBandeja: (params = {}) => api.get('/asistencia/cambios-turno/bandeja', { params }),
     aprobar: (id, data = {}) => api.put(`/asistencia/cambios-turno/${id}/aprobar`, data),
     rechazar: (id, data) => api.put(`/asistencia/cambios-turno/${id}/rechazar`, data),
-    getTodas: (params = {}) => api.get('/asistencia/financiera/cambios-turno', { params })
+    getTodas: (params = {}) => api.get('/asistencia/financiera/cambios-turno', { params }),
+    exportarTodas: (params = {}) => api.get('/asistencia/financiera/cambios-turno/excel', { params, responseType: 'blob', timeout: 120000 })
 };
 
 // Rol financiera (asistencia.md §32): reporte de horas extras con dinero (en vivo) y trazabilidad
 // de todos los empleados por campaña.
 export const financieraService = {
     getReporteHorasExtra: (periodo, campaniaId) => api.get('/asistencia/financiera/reporte-horas-extra', { params: { periodo, ...(campaniaId ? { campania_id: campaniaId } : {}) } }),
+    // El mismo reporte en Excel; Workforce lo recibe sin dinero (§65).
+    exportarReporteHorasExtra: (periodo, campaniaId) => api.get('/asistencia/financiera/reporte-horas-extra/excel', { params: { periodo, ...(campaniaId ? { campania_id: campaniaId } : {}) }, responseType: 'blob', timeout: 120000 }),
     getHome: (periodo) => api.get('/asistencia/financiera/home', { params: { periodo } }),
     getResumenMensual: (periodo, campaniaId) => api.get('/asistencia/financiera/resumen-mensual', { params: { periodo, ...(campaniaId ? { campania_id: campaniaId } : {}) } }),
     getCampanias: () => api.get('/asistencia/financiera/campanias'),

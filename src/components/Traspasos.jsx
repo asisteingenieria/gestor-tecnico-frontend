@@ -6,7 +6,8 @@ import Pagination from './Pagination';
 import { nombrePropio } from '../utils/formatoRRHH';
 import { SoportesResumen } from './SoportesDocumentales';
 import SelectorConsultaRrhh from './SelectorConsultaRrhh';
-import { ArrowLeftRight, Plus, Edit3, Trash2, AlertCircle, ChevronDown, ChevronUp, FileCheck, BellRing, FileWarning, Bell } from 'lucide-react';
+import { ArrowLeftRight, Plus, Edit3, Trash2, AlertCircle, ChevronDown, ChevronUp, FileCheck, BellRing, FileWarning, Bell, Download, Loader2 } from 'lucide-react';
+import { guardarRespuesta, mensajeDeErrorBlob } from '../utils/descargaExcel';
 import { EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, CampoBusqueda, PanelVista, Pastilla, AvatarVista, CargandoVista, VistaVacia, COLOR_ALERTA_TRASPASO, TONO } from './ui';
 
 const PAGE_SIZE = 10;
@@ -33,8 +34,12 @@ const ESTADO_ALERTA = {
 };
 
 // `soloLectura`: consulta de la Directora de Gestión Humana desde su portal (recursoshumanos §64).
-const Traspasos = ({ soloLectura = false }) => {
-    const { isRecursosHumanos, canConsultarRrhh } = useAuth();
+// `workforce` (recursoshumanos §65): solo lectura sin salarios, bonos ni documentos.
+const Traspasos = ({ soloLectura = false, workforce = false }) => {
+    const { isRecursosHumanos, canConsultarRrhh, isWorkforce } = useAuth();
+    const sinEscritura = soloLectura || workforce;
+    const [descargando, setDescargando] = useState(false);
+    const [avisoDescarga, setAvisoDescarga] = useState('');
     const [traspasos, setTraspasos] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -100,6 +105,24 @@ const Traspasos = ({ soloLectura = false }) => {
         }
     };
 
+    // Excel con la búsqueda que se ve en la tabla.
+    const descargarExcel = async () => {
+        setDescargando(true);
+        setError('');
+        setAvisoDescarga('');
+        try {
+            const response = await traspasoService.exportar(searchTerm.trim() ? { q: searchTerm.trim() } : {});
+            guardarRespuesta(response, 'traspasos.xlsx');
+            const total = response.headers?.['x-total-traspasos'];
+            setAvisoDescarga(total != null ? `Se descargaron ${total} traspaso${total === '1' ? '' : 's'}.` : 'Descarga lista.');
+        } catch (err) {
+            console.error('Error al descargar traspasos:', err);
+            setError(await mensajeDeErrorBlob(err, 'No se pudo descargar el Excel de traspasos'));
+        } finally {
+            setDescargando(false);
+        }
+    };
+
     const filtered = traspasos.filter(t =>
         (t.empleado_nombre || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         (t.empleado_identificacion || '').includes(searchTerm) ||
@@ -125,7 +148,7 @@ const Traspasos = ({ soloLectura = false }) => {
         });
     };
 
-    if (!isRecursosHumanos && !(soloLectura && canConsultarRrhh)) {
+    if (!isRecursosHumanos && !(soloLectura && canConsultarRrhh) && !(workforce && isWorkforce)) {
         return (
             <div className="ai-scope">
                 <div className="ai-content" style={{ alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
@@ -147,7 +170,13 @@ const Traspasos = ({ soloLectura = false }) => {
                     titulo="Traspasos"
                     subtitulo="Encargos, ratificaciones, trabajo en casa y cambios de cargo o salario"
                 >
-                    {soloLectura ? <SelectorConsultaRrhh /> : (
+                    {soloLectura && !workforce && <SelectorConsultaRrhh />}
+                    <button type="button" onClick={descargarExcel} className="ai-monitor-btn" disabled={descargando || loading}
+                        title="Excel con los traspasos que se ven en la tabla, con la búsqueda aplicada">
+                        {descargando ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} strokeWidth={2} />}
+                        {descargando ? 'Descargando…' : 'Descargar Excel'}
+                    </button>
+                    {!sinEscritura && (
                         <button type="button" onClick={handleCreate} className="ai-monitor-btn ai-monitor-btn--primario">
                             <Plus size={15} strokeWidth={2} /> Nuevo traspaso
                         </button>
@@ -155,6 +184,7 @@ const Traspasos = ({ soloLectura = false }) => {
                 </EncabezadoVista>
 
                 {error && <div style={{ marginBottom: 12 }}><Pastilla color={TONO.peligro} punto>{error}</Pastilla></div>}
+                {avisoDescarga && <div style={{ marginBottom: 12 }}><Pastilla color={TONO.exito} punto>{avisoDescarga}</Pastilla></div>}
 
                 <Mosaicos>
                     <Mosaico color={TONO.info} icono={ArrowLeftRight} valor={filtered.length} label="Traspasos"
@@ -207,7 +237,7 @@ const Traspasos = ({ soloLectura = false }) => {
                                     <th>Fecha inicio</th>
                                     <th>Área → Nueva</th>
                                     <th>Cargo → Nuevo</th>
-                                    <th>Salario → Nuevo</th>
+                                    {!workforce && <th>Salario → Nuevo</th>}
                                     <th>Documentos</th>
                                     <th></th>
                                 </tr>
@@ -250,9 +280,11 @@ const Traspasos = ({ soloLectura = false }) => {
                                                 <td className="ai-muted">
                                                     {t.cargo_anterior_nombre || '—'} → <span style={{ fontWeight: 500, color: 'var(--ink)' }}>{t.cargo_nuevo_nombre || '—'}</span>
                                                 </td>
-                                                <td className="ai-muted">
-                                                    {fmtMoneda(t.salario_anterior)} → <span style={{ fontWeight: 500, color: 'var(--ink)' }}>{fmtMoneda(t.salario_nuevo)}</span>
-                                                </td>
+                                                {!workforce && (
+                                                    <td className="ai-muted">
+                                                        {fmtMoneda(t.salario_anterior)} → <span style={{ fontWeight: 500, color: 'var(--ink)' }}>{fmtMoneda(t.salario_nuevo)}</span>
+                                                    </td>
+                                                )}
                                                 <td>
                                                     <Pastilla color={requeridos === 0 ? TONO.suave : documentos >= requeridos ? TONO.exito : documentos > 0 ? TONO.alerta : TONO.peligro}>
                                                         <FileCheck size={12} /> {requeridos > 0 ? `${documentos}/${requeridos}` : '—'}
@@ -260,7 +292,7 @@ const Traspasos = ({ soloLectura = false }) => {
                                                 </td>
                                                 <td className="ai-td-actions" onClick={(ev) => ev.stopPropagation()}>
                                                     <div className="ai-row-actions">
-                                                        {!soloLectura && (
+                                                        {!sinEscritura && (
                                                             <>
                                                                 <button onClick={() => handleEdit(t)} className="ai-icon-btn" aria-label="Editar">
                                                                     <Edit3 size={16} />
@@ -275,7 +307,7 @@ const Traspasos = ({ soloLectura = false }) => {
                                             </tr>
                                             {isExpanded && (
                                                 <tr>
-                                                    <td colSpan={9} style={{ background: 'var(--surface-0)', padding: 16 }}>
+                                                    <td colSpan={workforce ? 8 : 9} style={{ background: 'var(--surface-0)', padding: 16 }}>
                                                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 16, marginBottom: 20 }}>
                                                             <DetailField label="Tipo de contrato" value={t.tipo_contrato_anterior_nombre} />
                                                             <DetailField label="Ciudad donde labora" value={t.ciudad_anterior_nombre} />
@@ -303,19 +335,23 @@ const Traspasos = ({ soloLectura = false }) => {
                                                                     <CompareRow label="Modalidad" before={t.modalidad_anterior_nombre} after={t.modalidad_nombre} />
                                                                     <CompareRow label="Cargo SSFF" before={t.cargo_ssff_anterior} after={t.cargo_ssff_nuevo} />
                                                                     <CompareRow label="Usuario SSFF" before={t.usuario_ssff_anterior} after={t.usuario_ssff_nuevo} />
-                                                                    <CompareRow label="BNP (bono no prestacional)" before={fmtMoneda(t.bono_no_prestacional_anterior)} after={fmtMoneda(t.bono_no_prestacional_nuevo)} />
+                                                                    {!workforce && <CompareRow label="BNP (bono no prestacional)" before={fmtMoneda(t.bono_no_prestacional_anterior)} after={fmtMoneda(t.bono_no_prestacional_nuevo)} />}
                                                                     <CompareRow label="Jefe de área" before={t.jefe_area_anterior_nombre} after={t.jefe_area_nuevo_nombre} />
                                                                     <CompareRow label="Jefe inmediato" before={t.jefe_inmediato_anterior_nombre} after={t.jefe_inmediato_nuevo_nombre} />
                                                                 </tbody>
                                                             </table>
                                                         </div>
 
-                                                        <p className="ai-overline" style={{ margin: '16px 0 8px' }}>Documentos</p>
-                                                        <SoportesResumen
-                                                            cargar={() => traspasoService.getSoportes(t.idtraspaso)}
-                                                            descargar={(tipoSoporteId) => traspasoService.descargarSoporte(t.idtraspaso, tipoSoporteId)}
-                                                            textoSinSoportes={t.tipo_nombre ? 'Este tipo de traspaso no requiere documentos.' : 'Traspaso sin tipo (registrado antes de la hoja TRASPASOS).'}
-                                                        />
+                                                        {!workforce && (
+                                                            <>
+                                                                <p className="ai-overline" style={{ margin: '16px 0 8px' }}>Documentos</p>
+                                                                <SoportesResumen
+                                                                    cargar={() => traspasoService.getSoportes(t.idtraspaso)}
+                                                                    descargar={(tipoSoporteId) => traspasoService.descargarSoporte(t.idtraspaso, tipoSoporteId)}
+                                                                    textoSinSoportes={t.tipo_nombre ? 'Este tipo de traspaso no requiere documentos.' : 'Traspaso sin tipo (registrado antes de la hoja TRASPASOS).'}
+                                                                />
+                                                            </>
+                                                        )}
 
                                                         {t.observaciones && (
                                                             <div style={{ marginTop: 16 }}>

@@ -143,6 +143,8 @@ export const AuthProvider = ({ children }) => {
         isFinanciera: user?.role === 'financiera',
         // SST (migración 089): recibe los candidatos de Hydra y marca los exámenes médicos.
         isSst: user?.role === 'sst',
+        // Workforce (migración 114, recursoshumanos §65): consulta de RRHH y asistencia en solo lectura.
+        isWorkforce: user?.role === 'workforce',
         isEmpleado: user?.role === 'empleado',
         // Gestión de equipo: el rol director_operaciones, o un empleado cuya ficha es jefe de
         // área de alguien (esJefeEquipo del login / es_jefe_equipo de /auth/me). Ver asistencia.md §23.

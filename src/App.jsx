@@ -38,6 +38,7 @@ import NovedadesRRHH from './components/NovedadesRRHH';
 import Traspasos from './components/Traspasos';
 import CatalogoCargos from './components/CatalogoCargos';
 import PasivoVacacional from './components/PasivoVacacional';
+import PersonalLaboral from './components/PersonalLaboral';
 import ContratacionHydra from './components/contratacionHydra/ContratacionHydra';
 import LoteHydra from './components/contratacionHydra/LoteHydra';
 import AsistenciaLayout from './components/asistencia/AsistenciaLayout';
@@ -61,7 +62,8 @@ import HomeFinanciera from './components/financiera/HomeFinanciera';
 
 // Financiera entra por las mismas pantallas y layout que RRHH (asistencia.md §32).
 // SST usa el mismo layout que RRHH, con su propio menú (Contratación Hydra y su asistencia).
-const esRRHH = (role) => role === 'recursosHumanos' || role === 'financiera' || role === 'sst';
+// Workforce (migración 114, recursoshumanos §65) también, con su menú de consulta.
+const esRRHH = (role) => role === 'recursosHumanos' || role === 'financiera' || role === 'sst' || role === 'workforce';
 
 // Componente para determinar el layout según el rol
 const LayoutWrapper = ({ children }) => {
@@ -156,6 +158,10 @@ const RedirectByRole = () => {
     return <Navigate to="/recursos-humanos/contratacion-hydra" replace />;
   }
 
+  if (user?.role === 'workforce') {
+    return <Navigate to="/workforce" replace />;
+  }
+
   if (esRRHH(user?.role)) {
     return <Navigate to="/recursos-humanos" replace />;
   }
@@ -210,6 +216,10 @@ const DashboardRoute = () => {
 
   if (user?.role === 'sst') {
     return <Navigate to="/recursos-humanos/contratacion-hydra" replace />;
+  }
+
+  if (user?.role === 'workforce') {
+    return <Navigate to="/workforce" replace />;
   }
 
   if (esRRHH(user?.role)) {
@@ -463,6 +473,14 @@ const HomeFinancieraRoute = ({ children }) => {
   return children;
 };
 
+// Workforce (migración 114, recursoshumanos §65): consulta en solo lectura.
+const WorkforceRoute = ({ children }) => {
+  const { isWorkforce, loading } = useAuth();
+  if (loading) return null;
+  if (!isWorkforce) return <Navigate to="/" replace />;
+  return children;
+};
+
 // Componente para rutas que requieren rol de financiera
 const FinancieraRoute = ({ children }) => {
   const { isFinanciera, loading } = useAuth();
@@ -623,6 +641,14 @@ function App() {
               {/* La trazabilidad por campaña quedó dentro del reporte de asistencia. */}
               <Route path="recursos-humanos/trazabilidad" element={<Navigate to="/recursos-humanos/asistencia-mensual" replace />} />
               <Route path="recursos-humanos/trazabilidad/:empleadoId" element={<FinancieraRoute><TrazabilidadEmpleado financiera /></FinancieraRoute>} />
+
+              {/* Workforce: personal laboral, novedades, traspasos, pasivo, horas extra y novedades de asistencia, en solo lectura (§65) */}
+              <Route path="workforce" element={<WorkforceRoute><PersonalLaboral /></WorkforceRoute>} />
+              <Route path="workforce/novedades" element={<WorkforceRoute><NovedadesRRHH workforce /></WorkforceRoute>} />
+              <Route path="workforce/traspasos" element={<WorkforceRoute><Traspasos workforce /></WorkforceRoute>} />
+              <Route path="workforce/vacaciones" element={<WorkforceRoute><PasivoVacacional workforce /></WorkforceRoute>} />
+              <Route path="workforce/horas-extra" element={<WorkforceRoute><ReportesHorasExtra /></WorkforceRoute>} />
+              <Route path="workforce/novedades-asistencia" element={<WorkforceRoute><CambiosTurno financiera /></WorkforceRoute>} />
 
               {/* Rutas de técnico de inventario */}
               <Route path="inventario-tecnico" element={<TecnicoInventarioRoute><TecnicoInventarioEdicion /></TecnicoInventarioRoute>} />
