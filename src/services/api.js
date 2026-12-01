@@ -439,6 +439,8 @@ export const financieraService = {
     exportarReporteHorasExtra: (periodo, campaniaId) => api.get('/asistencia/financiera/reporte-horas-extra/excel', { params: { periodo, ...(campaniaId ? { campania_id: campaniaId } : {}) }, responseType: 'blob', timeout: 120000 }),
     getHome: (periodo) => api.get('/asistencia/financiera/home', { params: { periodo } }),
     getResumenMensual: (periodo, campaniaId) => api.get('/asistencia/financiera/resumen-mensual', { params: { periodo, ...(campaniaId ? { campania_id: campaniaId } : {}) } }),
+    // Excel del histórico de asistencia del mes: campañas, empleados y días (financiera y Workforce, recursoshumanos §66).
+    exportarResumenMensual: (periodo, campaniaId) => api.get('/asistencia/financiera/resumen-mensual/excel', { params: { periodo, ...(campaniaId ? { campania_id: campaniaId } : {}) }, responseType: 'blob', timeout: 180000 }),
     getCampanias: () => api.get('/asistencia/financiera/campanias'),
     getEmpleados: (campaniaId) => api.get('/asistencia/financiera/empleados', { params: campaniaId ? { campania_id: campaniaId } : {} }),
     // Asistencia en vivo de hoy de todos o de una campaña (asistencia.md §47).

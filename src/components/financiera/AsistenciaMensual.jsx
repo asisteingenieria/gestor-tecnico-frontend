@@ -7,6 +7,11 @@ import { nombrePropio, primeraMayuscula, iniciales } from '../../utils/formatoRR
 import { SelectoresCentroCargo } from '../asistencia/FiltroCentroCargo';
 import { useFiltroCentroCargo } from '../../hooks/useFiltroCentroCargo';
 import { descargarCsv } from '../../utils/csv';
+import { guardarRespuesta, mensajeDeErrorBlob } from '../../utils/descargaExcel';
+import { useAuth } from '../../context/AuthContext';
+
+// Workforce consulta el mismo histórico desde su menú (recursoshumanos §66).
+const useRutaTrazabilidad = () => (useAuth().isWorkforce ? '/workforce/asistencia/trazabilidad' : '/recursos-humanos/trazabilidad');
 import { periodoActual, nombrePeriodo } from '../../utils/reporteHorasExtra';
 import { escucharCambiosEmpleados } from '../../utils/socketAsistencia';
 import NovedadChip from '../asistencia/NovedadChip';
@@ -135,16 +140,18 @@ const AsistenciaMensual = () => {
     const campania = datos?.campania && String(datos.campania.idcampania) === campaniaId ? datos.campania : null;
     const filaCampania = porCampania.find((c) => String(c.idcampania) === campaniaId);
 
-    const exportarComparativo = () => {
-        const cuerpo = porCampania.map((c) => [
-            primeraMayuscula(c.campania), c.totales.empleados, c.totales.dias_trabajados, c.totales.ausencias, c.totales.dias_novedad || 0,
-            c.totales.dias_tarde, c.totales.porcentaje_puntualidad ?? '', hFmt(c.totales.minutos_trabajados), hFmt(c.totales.minutos_extra)
-        ]);
-        descargarCsv(
-            `asistencia_campanias_${periodo}.csv`,
-            ['Campaña', 'Empleados', 'Días trab.', 'Ausencias', 'Días con novedad', 'Días tarde', 'Puntualidad %', 'H. trabajadas', 'H. extra'],
-            cuerpo
-        );
+    const [descargando, setDescargando] = useState(false);
+    // Excel del servidor: comparativo por campaña, todos los empleados y cada día (de la campaña abierta, o de todas).
+    const descargarExcel = async () => {
+        setDescargando(true);
+        try {
+            const respuesta = await financieraService.exportarResumenMensual(periodo, campaniaId || undefined);
+            guardarRespuesta(respuesta, `asistencia_${periodo}.xlsx`);
+        } catch (err) {
+            window.alert(await mensajeDeErrorBlob(err, 'No se pudo descargar el Excel de asistencia'));
+        } finally {
+            setDescargando(false);
+        }
     };
 
     return (
@@ -163,8 +170,9 @@ const AsistenciaMensual = () => {
                     type="month" className="ai-monitor-btn ai-monitor-mes" value={periodo} max={periodoActual()}
                     onChange={(e) => e.target.value && cambiar('periodo', e.target.value)} aria-label="Mes"
                 />
-                <button type="button" className="ai-monitor-btn" onClick={exportarComparativo} disabled={porCampania.length === 0}>
-                    <Download size={15} strokeWidth={2} /> Exportar
+                <button type="button" className="ai-monitor-btn" onClick={descargarExcel} disabled={descargando || porCampania.length === 0}
+                    title={campaniaId ? 'Campaña abierta: resumen, empleados y cada día del mes' : 'Todas las campañas: resumen, empleados y cada día del mes'}>
+                    <Download size={15} strokeWidth={2} /> {descargando ? 'Descargando…' : 'Descargar Excel'}
                 </button>
             </EncabezadoVista>
 
@@ -273,6 +281,7 @@ const SIN_EMPLEADOS = [];
 
 // Ventana con el detalle completo de una campaña en el mes.
 const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania, loading, onClose }) => {
+    const rutaTrazabilidad = useRutaTrazabilidad();
     const [busqueda, setBusqueda] = useState('');
     const dias = useMemo(() => diasDelMes(periodo), [periodo]);
 
@@ -408,7 +417,7 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
                                                             const titulo = (celda ? `${d.fecha} · ${cfg?.label}${celda.minutos_tarde > 0 ? ` (+${tardeExacto(celda.segundos_tarde, celda.minutos_tarde)})` : ''}${celda.novedad ? ` · ${celda.novedad.tipo}` : ''}` : `${d.fecha} · sin jornada`) + textoTurnoDia;
                                                             return (
                                                                 <td key={d.d} style={{ padding: 0 }}>
-                                                                    <Link to={`/recursos-humanos/trazabilidad/${e.users_company_id}?fecha=${d.fecha}`} title={titulo} aria-label={titulo}
+                                                                    <Link to={`${rutaTrazabilidad}/${e.users_company_id}?fecha=${d.fecha}`} title={titulo} aria-label={titulo}
                                                                         style={{ display: 'block', width: 18, height: 18, borderRadius: 3, background: cfg ? cfg.bg : 'transparent', border: cfg ? 'none' : '1px dashed var(--border)', margin: '0 auto' }} />
                                                                 </td>
                                                             );
@@ -485,7 +494,7 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
                                                     <td className="ai-num ai-muted">{hFmt(e.minutos_capacitacion)}</td>
                                                     <td className="ai-num">
                                                         <Link
-                                                            to={`/recursos-humanos/trazabilidad/${e.users_company_id}`}
+                                                            to={`${rutaTrazabilidad}/${e.users_company_id}`}
                                                             className="ai-icon-btn" title="Ver trazabilidad diaria" aria-label={`Ver trazabilidad de ${e.nombre}`}
                                                         >
                                                             <History size={16} strokeWidth={1.75} />
