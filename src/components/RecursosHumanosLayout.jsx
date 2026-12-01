@@ -7,7 +7,7 @@ import CampanaAlertas from './asistencia/CampanaAlertas';
 import {
     Users, ClipboardList, ArrowLeftRight, CalendarDays, UserPlus, Clock, FileSpreadsheet,
     BarChart3, LayoutDashboard, Activity, Search, Repeat, ChevronDown, User, Moon, Sun, LogOut, Menu, X, Briefcase
-, CalendarRange
+, CalendarRange, CalendarClock
 } from 'lucide-react';
 import asisteMarkWhite from '../assets/asiste-ui/asiste-mark-white.png';
 
@@ -46,6 +46,7 @@ const NAV_WORKFORCE = [
     { to: `${RUTA_WORKFORCE}/traspasos`, label: 'Traspasos', icon: ArrowLeftRight },
     { to: `${RUTA_WORKFORCE}/vacaciones`, label: 'Pasivo vacacional', icon: CalendarDays },
     { to: `${RUTA_WORKFORCE}/asistencia`, label: 'Asistencia', icon: CalendarRange },
+    { to: `${RUTA_WORKFORCE}/horarios`, label: 'Horarios', icon: CalendarClock },
     { to: `${RUTA_WORKFORCE}/horas-extra`, label: 'Horas extra', icon: FileSpreadsheet },
     { to: `${RUTA_WORKFORCE}/novedades-asistencia`, label: 'Novedades de asistencia', icon: Repeat }
 ];
