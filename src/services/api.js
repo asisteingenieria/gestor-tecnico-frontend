@@ -447,6 +447,8 @@ const archivoForm = (archivo) => { const f = new FormData(); f.append('archivo',
 export const workforceHorarioService = {
     getHorarios: (params) => api.get('/asistencia/workforce/horarios', { params }),
     // Excel de los horarios (§68): sin campania_id, todas las campañas. Máximo 31 días.
+    // Quién no tiene horario (§70): por campaña, centro de costo y persona. Sin campania_id, todas. Máximo 31 días.
+    getSinHorario: (params) => api.get('/asistencia/workforce/horarios/sin-horario', { params }),
     descargarExcel: (params) => api.get('/asistencia/workforce/horarios/excel', { params, responseType: 'blob', timeout: 180000 }),
     getCentros: (campaniaId) => api.get('/asistencia/workforce/horarios/centros', { params: campaniaId ? { campania_id: campaniaId } : {} }),
     asignar: (data) => api.post('/asistencia/workforce/horarios', data),

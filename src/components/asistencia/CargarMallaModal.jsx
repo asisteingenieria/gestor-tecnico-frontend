@@ -87,7 +87,8 @@ const SERVICIO_JEFE = {
     aplicar: (archivo) => asistenciaService.aplicarMalla(archivo)
 };
 
-const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, textos: textosPropios = null }) => {
+// `filtroPlantilla`: controles extra del paso 1 (Workforce elige ahí el centro de costo y ve a quiénes trae la plantilla, §69).
+const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, textos: textosPropios = null, filtroPlantilla = null }) => {
     const textos = { ...TEXTOS_JEFE, ...(textosPropios || {}) };
     const [archivo, setArchivo] = useState(null);
     const [vista, setVista] = useState(null);
@@ -200,6 +201,7 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
                                 {textos.paso1Detalle}
                                 Solo llenas Entrada, Salida, Almuerzo y el Modelo Trabajo (Presencial o Trabajo en casa). Si ya tenían horario, viene precargado.
                             </p>
+                            {filtroPlantilla}
                             <div className="ai-row" style={{ gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
                                 <div>
                                     <label className="ai-overline" style={{ display: 'block', marginBottom: 4 }}>Desde</label>
