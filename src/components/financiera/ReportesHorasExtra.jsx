@@ -1,15 +1,17 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FileSpreadsheet, Download, DollarSign, Clock, Users, Building2, ListOrdered } from 'lucide-react';
+import { FileSpreadsheet, Download, DollarSign, Clock, Users, Building2, ListOrdered, Loader2 } from 'lucide-react';
 import { financieraService } from '../../services/api';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
-import { descargarCsv } from '../../utils/csv';
+import { guardarRespuesta, mensajeDeErrorBlob } from '../../utils/descargaExcel';
 import { CLASES_HORAS, formatearHoras, formatearPesos, periodoActual, nombrePeriodo } from '../../utils/reporteHorasExtra';
 import { EncabezadoVista, Mosaicos, Mosaico, PanelVista, AvatarVista, CargandoVista, VistaVacia, TONO } from '../ui';
 
 // Reporte de horas extras para financiera (asistencia.md §32). Es el mismo reporte que ve el jefe
 // pero de todos los empleados (o de una campaña), con el valor en dinero de cada hora, en vivo a
 // medida que se aprueban. Se muestra el resumen por campaña y el detalle por empleado.
+// Workforce (recursoshumanos §65) ve el mismo reporte solo en horas: el servidor no le manda dinero ni
+// salario (`con_dinero: false`) y su Excel tampoco los trae.
 
 const ReportesHorasExtra = () => {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -21,6 +23,7 @@ const ReportesHorasExtra = () => {
     const [campanias, setCampanias] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [descargando, setDescargando] = useState(false);
 
     useEffect(() => {
         financieraService.getCampanias().then(({ data }) => setCampanias(data)).catch(() => setCampanias([]));
@@ -50,22 +53,20 @@ const ReportesHorasExtra = () => {
 
     const filas = datos?.filas ?? [];
     const totales = datos?.totales;
+    // Financiera recibe el dinero; Workforce no (el servidor decide por el rol).
+    const conDinero = datos?.con_dinero !== false;
 
-    const exportar = () => {
-        const cuerpo = filas.map((f, i) => [
-            i + 1, f.documento, nombrePropio(f.nombre), f.campania || '', f.centro_costo || '', f.cargo || '',
-            ...CLASES_HORAS.map((c) => f[c.campo]), f.total_horas, f.valor_hora,
-            ...CLASES_HORAS.map((c) => f[`${c.campo}_dinero`]), f.total_dinero, f.aclaraciones || ''
-        ]);
-        descargarCsv(
-            `horas_extra_dinero_${periodo}.csv`,
-            [
-                'N°', 'Documento', 'Nombre', 'Campaña', 'Centro de costo', 'Cargo',
-                ...CLASES_HORAS.map((c) => `${c.label} (h)`), 'Total horas', 'Valor hora',
-                ...CLASES_HORAS.map((c) => `${c.label} ($)`), 'Total $', 'Aclaraciones'
-            ],
-            cuerpo
-        );
+    // El Excel lo arma el servidor con los mismos filtros (mes y campaña).
+    const exportar = async () => {
+        setDescargando(true);
+        try {
+            const response = await financieraService.exportarReporteHorasExtra(periodo, campaniaId || undefined);
+            guardarRespuesta(response, `horas_extra_${periodo}.xlsx`);
+        } catch (err) {
+            setError(await mensajeDeErrorBlob(err, 'No se pudo descargar el reporte'));
+        } finally {
+            setDescargando(false);
+        }
     };
 
     return (
@@ -73,7 +74,7 @@ const ReportesHorasExtra = () => {
             <EncabezadoVista
                 icono={FileSpreadsheet}
                 titulo="Reporte de horas extras"
-                subtitulo={`${nombrePeriodo(periodo)} · horas y costo en dinero, en tiempo real`}
+                subtitulo={`${nombrePeriodo(periodo)} · ${conDinero ? 'horas y costo en dinero' : 'horas por clase'}, en tiempo real`}
             >
                 <select className="ai-monitor-btn ai-monitor-select" value={campaniaId} onChange={(e) => cambiar('campania', e.target.value)} aria-label="Campaña">
                     <option value="">Todas las campañas</option>
@@ -83,8 +84,9 @@ const ReportesHorasExtra = () => {
                     type="month" className="ai-monitor-btn ai-monitor-mes" value={periodo} max={periodoActual()}
                     onChange={(e) => e.target.value && cambiar('periodo', e.target.value)} aria-label="Mes"
                 />
-                <button type="button" className="ai-monitor-btn" onClick={exportar} disabled={filas.length === 0}>
-                    <Download size={15} strokeWidth={2} /> Exportar
+                <button type="button" className="ai-monitor-btn" onClick={exportar} disabled={filas.length === 0 || descargando}>
+                    {descargando ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} strokeWidth={2} />}
+                    {descargando ? 'Descargando…' : 'Descargar Excel'}
                 </button>
             </EncabezadoVista>
 
@@ -95,7 +97,7 @@ const ReportesHorasExtra = () => {
             ) : (
                 <>
                     <Mosaicos>
-                        <Mosaico color={TONO.exito} icono={DollarSign} valor={formatearPesos(totales?.total_dinero)} label="Costo total" detalle="horas extra del mes" />
+                        {conDinero && <Mosaico color={TONO.exito} icono={DollarSign} valor={formatearPesos(totales?.total_dinero)} label="Costo total" detalle="horas extra del mes" />}
                         <Mosaico color={TONO.acento} icono={Clock} valor={formatearHoras(totales?.total_horas)} label="Horas" />
                         <Mosaico color={TONO.info} icono={Users} valor={totales?.empleados ?? 0} label="Empleados" />
                     </Mosaicos>
@@ -104,7 +106,7 @@ const ReportesHorasExtra = () => {
                         <PanelVista icono={Building2} titulo="Por campaña">
                             <table className="ai-monitor-tabla ai-monitor-tabla--simple">
                                 <thead>
-                                    <tr><th>Campaña</th><th className="ai-num">Empleados</th><th className="ai-num">Horas</th><th className="ai-num">Costo</th></tr>
+                                    <tr><th>Campaña</th><th className="ai-num">Empleados</th><th className="ai-num">Horas</th>{conDinero && <th className="ai-num">Costo</th>}</tr>
                                 </thead>
                                 <tbody>
                                     {datos.por_campania.map((g) => (
@@ -112,7 +114,7 @@ const ReportesHorasExtra = () => {
                                             <td style={{ fontWeight: 600 }}>{primeraMayuscula(g.campania)}</td>
                                             <td className="ai-num">{g.totales.empleados}</td>
                                             <td className="ai-num">{formatearHoras(g.totales.total_horas)}</td>
-                                            <td className="ai-num" style={{ fontWeight: 600 }}>{formatearPesos(g.totales.total_dinero)}</td>
+                                            {conDinero && <td className="ai-num" style={{ fontWeight: 600 }}>{formatearPesos(g.totales.total_dinero)}</td>}
                                         </tr>
                                     ))}
                                 </tbody>
@@ -122,7 +124,7 @@ const ReportesHorasExtra = () => {
                                             <td>Total</td>
                                             <td className="ai-num">{totales.empleados}</td>
                                             <td className="ai-num">{formatearHoras(totales.total_horas)}</td>
-                                            <td className="ai-num">{formatearPesos(totales.total_dinero)}</td>
+                                            {conDinero && <td className="ai-num">{formatearPesos(totales.total_dinero)}</td>}
                                         </tr>
                                     </tfoot>
                                 )}
@@ -146,8 +148,8 @@ const ReportesHorasExtra = () => {
                                             <th>Campaña · Cargo</th>
                                             {CLASES_HORAS.map((c) => <th key={c.campo} className="ai-num" title={`${c.label} (horas)`}>{c.corto}</th>)}
                                             <th className="ai-num">Total h</th>
-                                            <th className="ai-num">Valor hora</th>
-                                            <th className="ai-num">Costo</th>
+                                            {conDinero && <th className="ai-num">Valor hora</th>}
+                                            {conDinero && <th className="ai-num">Costo</th>}
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -171,8 +173,8 @@ const ReportesHorasExtra = () => {
                                                     </td>
                                                 ))}
                                                 <td className="ai-num" style={{ fontWeight: 600 }}>{formatearHoras(f.total_horas)}</td>
-                                                <td className="ai-num ai-muted">{f.valor_hora ? formatearPesos(f.valor_hora) : '—'}</td>
-                                                <td className="ai-num" style={{ fontWeight: 600 }}>{formatearPesos(f.total_dinero)}</td>
+                                                {conDinero && <td className="ai-num ai-muted">{f.valor_hora ? formatearPesos(f.valor_hora) : '—'}</td>}
+                                                {conDinero && <td className="ai-num" style={{ fontWeight: 600 }}>{formatearPesos(f.total_dinero)}</td>}
                                             </tr>
                                         ))}
                                     </tbody>
@@ -182,15 +184,15 @@ const ReportesHorasExtra = () => {
                                                 <td colSpan={2}>Total</td>
                                                 {CLASES_HORAS.map((c) => <td key={c.campo} className="ai-num">{formatearHoras(totales[c.campo])}</td>)}
                                                 <td className="ai-num">{formatearHoras(totales.total_horas)}</td>
-                                                <td />
-                                                <td className="ai-num">{formatearPesos(totales.total_dinero)}</td>
+                                                {conDinero && <td />}
+                                                {conDinero && <td className="ai-num">{formatearPesos(totales.total_dinero)}</td>}
                                             </tr>
                                         </tfoot>
                                     )}
                                 </table>
                             </div>
                     )}
-                    {filas.some((f) => !f.valor_hora) && (
+                    {conDinero && filas.some((f) => !f.valor_hora) && (
                         <p className="ai-muted" style={{ fontSize: 12, margin: 0 }}>
                             Los empleados sin salario registrado aparecen con costo $0: hay que cargarles el salario en su ficha para que el dinero cuadre.
                         </p>

@@ -36,8 +36,20 @@ const NAV_FINANCIERA = [
     { to: '/recursos-humanos/cambios-turno', label: 'Turnos y libres', icon: Repeat }
 ];
 
+// Workforce (migración 114, recursoshumanos §65): solo consulta, con descarga en Excel. Sin datos personales,
+// documentos, salarios ni pesos; el servidor recorta lo que no le corresponde.
+export const RUTA_WORKFORCE = '/workforce';
+const NAV_WORKFORCE = [
+    { to: RUTA_WORKFORCE, label: 'Personal', icon: Users, end: true },
+    { to: `${RUTA_WORKFORCE}/novedades`, label: 'Novedades', icon: ClipboardList },
+    { to: `${RUTA_WORKFORCE}/traspasos`, label: 'Traspasos', icon: ArrowLeftRight },
+    { to: `${RUTA_WORKFORCE}/vacaciones`, label: 'Pasivo vacacional', icon: CalendarDays },
+    { to: `${RUTA_WORKFORCE}/horas-extra`, label: 'Horas extra', icon: FileSpreadsheet },
+    { to: `${RUTA_WORKFORCE}/novedades-asistencia`, label: 'Novedades de asistencia', icon: Repeat }
+];
+
 const RecursosHumanosLayout = () => {
-    const { user, logout, isFinanciera, isSst } = useAuth();
+    const { user, logout, isFinanciera, isSst, isWorkforce } = useAuth();
     const navigate = useNavigate();
     const [menuOpen, setMenuOpen] = useState(false);
     const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -48,6 +60,7 @@ const RecursosHumanosLayout = () => {
     const menuRef = useRef(null);
 
     useEffect(() => {
+        if (isWorkforce) return; // sin contadores: no ve Contratación Hydra
         if (!isSst) {
             novedadRrhhService.getAll()
                 .then(({ data }) => setTotalNovedades(data.novedades?.length ?? null))
@@ -59,11 +72,13 @@ const RecursosHumanosLayout = () => {
                 ? data.lotes.filter(l => l.examenes_pendientes > 0).length
                 : data.lotes.filter(l => l.estado === 'abierto' || l.estado === 'listo').length))
             .catch(() => setLotesAbiertos(null));
-    }, [isSst]);
+    }, [isSst, isWorkforce]);
 
     const contadores = { novedades: totalNovedades, contratacion: lotesAbiertos || null };
     // SST (migración 089): solo Contratación Hydra (exámenes médicos) y su propia asistencia.
-    const navItems = isSst
+    const navItems = isWorkforce
+        ? NAV_WORKFORCE
+        : isSst
         ? NAV_ITEMS.filter(i => i.countKey === 'contratacion' || i.to === '/asistencia')
         : isFinanciera
             ? [NAV_FINANCIERA[0], ...NAV_ITEMS.slice(0, -1).filter(i => !i.soloRrhh), ...NAV_FINANCIERA.slice(1), NAV_ITEMS[NAV_ITEMS.length - 1]]
@@ -114,7 +129,7 @@ const RecursosHumanosLayout = () => {
     return (
         <div className="ai-scope" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
             <nav className="ai-topnav">
-                <NavLink to="/recursos-humanos" className="ai-brand" style={{ textDecoration: 'none' }}>
+                <NavLink to={isWorkforce ? RUTA_WORKFORCE : '/recursos-humanos'} className="ai-brand" style={{ textDecoration: 'none' }}>
                     <img src={asisteMarkWhite} alt="" style={{ width: 30, height: 'auto', display: 'block' }} />
                     <div>
                         <div className="ai-brand-name">ASISTE ING</div>
@@ -144,7 +159,7 @@ const RecursosHumanosLayout = () => {
                         <Search size={18} strokeWidth={1.75} />
                     </button>
                     {/* Campana del portal (traspasos y cambios de turno, asistencia.md §50). */}
-                    <CampanaAlertas rutaCambiosTurno={isFinanciera ? '/recursos-humanos/cambios-turno' : null} />
+                    {!isWorkforce && <CampanaAlertas rutaCambiosTurno={isFinanciera ? '/recursos-humanos/cambios-turno' : null} />}
 
                     <div style={{ position: 'relative' }} ref={menuRef}>
                         <button
@@ -158,7 +173,7 @@ const RecursosHumanosLayout = () => {
                             <span className="ai-avatar ai-avatar--brand ai-avatar--sm">{iniciales(nombreUsuario)}</span>
                             <span style={{ textAlign: 'left', lineHeight: 1.2 }}>
                                 <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#fff' }}>{nombreUsuario}</span>
-                                <span style={{ display: 'block', fontSize: 11, color: '#8fa9cc' }}>{isFinanciera ? 'Financiera' : isSst ? 'SST' : 'Recursos Humanos'}</span>
+                                <span style={{ display: 'block', fontSize: 11, color: '#8fa9cc' }}>{isFinanciera ? 'Financiera' : isSst ? 'SST' : isWorkforce ? 'Workforce' : 'Recursos Humanos'}</span>
                             </span>
                             <ChevronDown size={16} strokeWidth={1.75} style={{ color: '#8fa9cc' }} />
                         </button>

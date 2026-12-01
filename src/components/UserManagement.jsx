@@ -79,6 +79,7 @@ const UserManagement = () => {
         { value: 'recursosHumanos', label: 'Recursos Humanos', color: 'bg-pink-100 text-pink-800' },
         { value: 'financiera', label: 'Financiera', color: 'bg-emerald-100 text-emerald-800' },
         { value: 'sst', label: 'SST', color: 'bg-rose-100 text-rose-800' },
+        { value: 'workforce', label: 'Workforce', color: 'bg-cyan-100 text-cyan-800' },
         // Ya no se crean (asistencia.md §26): los jefes gestionan su equipo con su cuenta por
         // cédula. Se deja para mostrar y editar las cuentas que ya existen.
         { value: 'director_operaciones', label: 'Director de Operaciones', color: 'bg-cyan-100 text-cyan-800', obsoleto: true },
@@ -329,7 +330,7 @@ const UserManagement = () => {
             }
 
             // Para gestores de activos y técnicos de inventario, no asignar sede ni departamento
-            if (submitData.role === 'gestorActivos' || submitData.role === 'tecnicoInventario' || submitData.role === 'disenador' || submitData.role === 'recursosHumanos' || submitData.role === 'financiera' || submitData.role === 'sst') {
+            if (submitData.role === 'gestorActivos' || submitData.role === 'tecnicoInventario' || submitData.role === 'disenador' || submitData.role === 'recursosHumanos' || submitData.role === 'financiera' || submitData.role === 'sst' || submitData.role === 'workforce') {
                 submitData.sede = null;
                 submitData.departamento = null;
             }
@@ -488,6 +489,7 @@ const UserManagement = () => {
                             <option value="recursosHumanos">Recursos Humanos</option>
                             <option value="financiera">Financiera</option>
                             <option value="sst">SST</option>
+                            <option value="workforce">Workforce</option>
                             <option value="director_operaciones">Directores de Operaciones</option>
                             <option value="empleado">Empleados</option>
                         </select>
@@ -562,8 +564,8 @@ const UserManagement = () => {
                                                 <div className="flex items-center">
                                                     <MapPin className="h-4 w-4 mr-1" />
                                                     <span>
-                                                        {(user.role === 'gestorActivos' || user.role === 'tecnicoInventario' || user.role === 'disenador' || user.role === 'recursosHumanos' || user.role === 'financiera' || user.role === 'sst')
-                                                            ? (user.role === 'gestorActivos' ? 'Gestión de Activos - Sin sede específica' : user.role === 'disenador' ? 'Diseñador - Sin sede específica' : user.role === 'recursosHumanos' ? 'Recursos Humanos - Sin sede específica' : user.role === 'financiera' ? 'Financiera - Sin sede específica' : user.role === 'sst' ? 'SST - Sin sede específica' : 'Técnico Inventario - Sin sede específica')
+                                                        {(user.role === 'gestorActivos' || user.role === 'tecnicoInventario' || user.role === 'disenador' || user.role === 'recursosHumanos' || user.role === 'financiera' || user.role === 'sst' || user.role === 'workforce')
+                                                            ? (user.role === 'gestorActivos' ? 'Gestión de Activos - Sin sede específica' : user.role === 'disenador' ? 'Diseñador - Sin sede específica' : user.role === 'recursosHumanos' ? 'Recursos Humanos - Sin sede específica' : user.role === 'financiera' ? 'Financiera - Sin sede específica' : user.role === 'sst' ? 'SST - Sin sede específica' : user.role === 'workforce' ? 'Workforce - Sin sede específica' : 'Técnico Inventario - Sin sede específica')
                                                             : `${sedes.find(s => s.value === user.sede)?.label || user.sede}${user.departamento ? ` - ${departamentos.find(d => d.value === user.departamento)?.label || user.departamento}` : ''}`
                                                         }
                                                     </span>
@@ -793,7 +795,7 @@ const UserManagement = () => {
                                 )}
 
                                 {/* Sede - Solo mostrar si NO es gestorActivos */}
-                                {formData.role !== 'gestorActivos' && formData.role !== 'tecnicoInventario' && formData.role !== 'disenador' && formData.role !== 'recursosHumanos' && formData.role !== 'financiera' && formData.role !== 'sst' && (
+                                {formData.role !== 'gestorActivos' && formData.role !== 'tecnicoInventario' && formData.role !== 'disenador' && formData.role !== 'recursosHumanos' && formData.role !== 'financiera' && formData.role !== 'sst' && formData.role !== 'workforce' && (
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
                                             Sede *
@@ -879,6 +881,17 @@ const UserManagement = () => {
                                         <p className="text-sm text-rose-700">
                                             <strong>Nota:</strong> SST recibe los candidatos que envía Hydra a contratación y marca si asistieron
                                             a los exámenes médicos y si los aprobaron. RRHH solo registra a los aprobados. No requiere sede ni departamento.
+                                        </p>
+                                    </div>
+                                )}
+
+                                {/* Mensaje informativo para Workforce (migración 114) */}
+                                {formData.role === 'workforce' && (
+                                    <div className="bg-cyan-50 border border-cyan-200 rounded-md p-3">
+                                        <p className="text-sm text-cyan-700">
+                                            <strong>Nota:</strong> Workforce consulta en solo lectura, con descarga en Excel: personal (solo información
+                                            laboral, sin datos personales, salario ni documentos), novedades, traspasos, pasivo vacacional en días,
+                                            horas extra en horas y novedades de asistencia. No requiere sede ni departamento.
                                         </p>
                                     </div>
                                 )}

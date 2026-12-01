@@ -71,8 +71,9 @@ async function mensajeDeError(err) {
 
 // `soloLectura`: consulta de la Directora de Gestión Humana desde su portal (recursoshumanos §64): ve, filtra y
 // descarga, sin crear, editar ni eliminar.
-const NovedadesRRHH = ({ soloLectura = false }) => {
-    const { isRecursosHumanos, canConsultarRrhh } = useAuth();
+// `workforce` (recursoshumanos §65): misma consulta en solo lectura, sin diagnóstico ni documentos.
+const NovedadesRRHH = ({ soloLectura = false, workforce = false }) => {
+    const { isRecursosHumanos, canConsultarRrhh, isWorkforce } = useAuth();
     const [novedades, setNovedades] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -232,7 +233,7 @@ const NovedadesRRHH = ({ soloLectura = false }) => {
     const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
 
 
-    if (!isRecursosHumanos && !(soloLectura && canConsultarRrhh)) {
+    if (!isRecursosHumanos && !(soloLectura && canConsultarRrhh) && !(workforce && isWorkforce)) {
         return (
             <div className="ai-scope">
                 <div className="ai-content" style={{ alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
@@ -254,7 +255,7 @@ const NovedadesRRHH = ({ soloLectura = false }) => {
                     titulo="Consolidado de novedades"
                     subtitulo="Incapacidades, licencias y demás novedades de RRHH por empleado"
                 >
-                    {soloLectura && <SelectorConsultaRrhh />}
+                    {soloLectura && !workforce && <SelectorConsultaRrhh />}
                     <button
                         type="button"
                         onClick={descargarExcel}
@@ -265,7 +266,7 @@ const NovedadesRRHH = ({ soloLectura = false }) => {
                         {descargando ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} strokeWidth={2} />}
                         {descargando ? 'Descargando…' : 'Descargar Excel'}
                     </button>
-                    {!soloLectura && (
+                    {!soloLectura && !workforce && (
                         <button type="button" onClick={handleCreate} className="ai-monitor-btn ai-monitor-btn--primario">
                             <Plus size={15} strokeWidth={2} /> Nueva novedad
                         </button>
@@ -402,7 +403,7 @@ const NovedadesRRHH = ({ soloLectura = false }) => {
                                                         <button onClick={() => setDetalle(n)} className="ai-icon-btn" aria-label="Ver detalle" title="Ver detalle">
                                                             <Eye size={16} />
                                                         </button>
-                                                        {!soloLectura && (
+                                                        {!soloLectura && !workforce && (
                                                             <>
                                                                 <button onClick={() => handleEdit(n)} className="ai-icon-btn" aria-label="Editar">
                                                                     <Edit3 size={16} />
@@ -434,7 +435,7 @@ const NovedadesRRHH = ({ soloLectura = false }) => {
                 </div>
             </div>
 
-            {detalle && <NovedadDetalleModal novedad={detalle} onClose={() => setDetalle(null)} />}
+            {detalle && <NovedadDetalleModal novedad={detalle} onClose={() => setDetalle(null)} sinDocumentos={workforce} />}
             {showCreateForm && (
                 <NovedadForm isOpen={showCreateForm} onClose={() => setShowCreateForm(false)} novedad={null} onSuccess={handleFormSuccess} />
             )}

@@ -75,8 +75,9 @@ async function mensajeDeError(err, porDefecto) {
 // `vistaEquipo`: la pestaña "Vacaciones" del Equipo de jefes, coordinadores y directores (§58.6). Solo su gente,
 // solo en días, sin descarga, sin ajuste y sin la marca "con observación", que es de RRHH y financiera.
 // `consultaRrhh`: la Directora de Gestión Humana desde su portal (recursoshumanos §64), en días como RRHH.
-const PasivoVacacional = ({ vistaEquipo = false, consultaRrhh = false }) => {
-    const { isRecursosHumanos, canConsultarRrhh } = useAuth();
+// `workforce` (recursoshumanos §65): en días, como RRHH, y con la descarga en Excel (también en días).
+const PasivoVacacional = ({ vistaEquipo = false, consultaRrhh = false, workforce = false }) => {
+    const { isRecursosHumanos, canConsultarRrhh, isWorkforce } = useAuth();
     const [fecha, setFecha] = useState(hoyBogota());
     // `conValores`: el servidor solo manda salario y valores en pesos a financiera; RRHH ve el pasivo en días.
     const [datos, setDatos] = useState({ filas: [], totales: null, conValores: false });
@@ -162,7 +163,7 @@ const PasivoVacacional = ({ vistaEquipo = false, consultaRrhh = false }) => {
         }
     };
 
-    if (!isRecursosHumanos && !vistaEquipo && !(consultaRrhh && canConsultarRrhh)) {
+    if (!isRecursosHumanos && !vistaEquipo && !(consultaRrhh && canConsultarRrhh) && !(workforce && isWorkforce)) {
         return (
             <div className="ai-scope">
                 <div className="ai-content" style={{ alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
@@ -192,8 +193,8 @@ const PasivoVacacional = ({ vistaEquipo = false, consultaRrhh = false }) => {
                     <button type="button" className="ai-monitor-btn" onClick={() => setFecha(finDeMes(-1))}>Cierre mes anterior</button>
                     <button type="button" className="ai-monitor-btn" onClick={() => setFecha(finDeMes(0))}>Cierre de este mes</button>
                     <button type="button" className="ai-monitor-btn" onClick={() => setFecha(hoyBogota())}>Hoy</button>
-                    {/* La descarga es solo de financiera (§58.2); RRHH consulta en pantalla. */}
-                    {conValores && (
+                    {/* La descarga es de financiera (§58.2, con pesos) y de Workforce (§65, en días); RRHH consulta en pantalla. */}
+                    {(conValores || workforce) && (
                         <button type="button" onClick={descargar} className="ai-monitor-btn" disabled={descargando || loading}>
                             {descargando ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} strokeWidth={2} />}
                             {descargando ? 'Descargando…' : 'Descargar Excel'}

@@ -5,8 +5,11 @@ import { seccionesNovedad } from '../utils/camposNovedad';
 import { nombrePropio } from '../utils/formatoRRHH';
 import { ClipboardList, X } from 'lucide-react';
 
-/** Detalle de solo lectura de una novedad: los datos que aplican a su tipo y sus documentos. */
-const NovedadDetalleModal = ({ novedad, onClose }) => {
+/**
+ * Detalle de solo lectura de una novedad: los datos que aplican a su tipo y sus documentos.
+ * `sinDocumentos` (Workforce, recursoshumanos §65): sin diagnóstico ni soportes.
+ */
+const NovedadDetalleModal = ({ novedad, onClose, sinDocumentos = false }) => {
     if (!novedad) return null;
     const n = novedad;
     return (
@@ -23,7 +26,10 @@ const NovedadDetalleModal = ({ novedad, onClose }) => {
 
                 <div className="ai-modal-body">
                     <div className="ai-stack">
-                        {seccionesNovedad(n).map(s => (
+                        {seccionesNovedad(n)
+                            .map(s => (sinDocumentos ? { ...s, campos: s.campos.filter(c => c.label !== 'Diagnóstico') } : s))
+                            .filter(s => s.campos.length > 0)
+                            .map(s => (
                             <div key={s.titulo}>
                                 <p className="ai-overline" style={{ marginBottom: 8 }}>{s.titulo}</p>
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 14 }}>
@@ -37,6 +43,7 @@ const NovedadDetalleModal = ({ novedad, onClose }) => {
                             </div>
                         ))}
 
+                        {!sinDocumentos && (
                         <div>
                             <p className="ai-overline" style={{ marginBottom: 8 }}>Documentos</p>
                             <SoportesResumen
@@ -46,6 +53,7 @@ const NovedadDetalleModal = ({ novedad, onClose }) => {
                                 textoSinSoportes="Este tipo de novedad no requiere soportes."
                             />
                         </div>
+                        )}
                     </div>
                 </div>
 

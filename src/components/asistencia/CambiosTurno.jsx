@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarClock, CalendarOff, ArrowLeftRight, Check, X, Plus, Search, ArrowRight, Clock3, CheckCircle2, XCircle, Inbox, Send, ListChecks } from 'lucide-react';
+import { CalendarClock, CalendarOff, ArrowLeftRight, Check, X, Plus, Search, ArrowRight, Clock3, CheckCircle2, XCircle, Inbox, Send, ListChecks, Download, Loader2 } from 'lucide-react';
+import { guardarRespuesta, mensajeDeErrorBlob } from '../../utils/descargaExcel';
 import { cambioTurnoService } from '../../services/api';
 import { escucharAsistencia } from '../../utils/socketAsistencia';
 import { avisarCambioContadores } from '../../utils/eventosAsistencia';
@@ -15,7 +16,8 @@ import { normalizarNombre } from '../../utils/catalogosRRHH';
 // - quien pide: solo el coordinador, por su gente directa; ve "Mis solicitudes". El agente no pide;
 // - quien aprueba: el jefe de operaciones que gestiona al empleado; no pide.
 //   "Por aprobar": aprueba —el horario se reemplaza solo; el libre deja el día como libre— o rechaza con motivo;
-// - financiera (`financiera`): todas las solicitudes y su estado, solo lectura.
+// - financiera (`financiera`): todas las solicitudes y su estado, solo lectura, con descarga en Excel. Workforce
+//   (recursoshumanos §65) entra por esta misma vista.
 // Cada tarjeta lleva la traza: cuándo se envió y cuándo y quién la resolvió. Se recarga sola con el aviso
 // `asistencia:notificacion` del socket.
 
@@ -448,6 +450,21 @@ const CambiosTurno = ({ financiera = false }) => {
     const [mensaje, setMensaje] = useState(null);
     const [aviso, setAviso] = useState(null);
     const [modal, setModal] = useState(false);
+    const [descargando, setDescargando] = useState(false);
+
+    // Excel de todas las solicitudes (una fila por empleado y día) con el estado elegido en los mosaicos.
+    const descargarExcel = async () => {
+        setDescargando(true);
+        setMensaje(null);
+        try {
+            const response = await cambioTurnoService.exportarTodas(filtro ? { estado: filtro } : {});
+            guardarRespuesta(response, 'novedades_asistencia.xlsx');
+        } catch (err) {
+            setMensaje(await mensajeDeErrorBlob(err, 'No se pudo descargar el Excel'));
+        } finally {
+            setDescargando(false);
+        }
+    };
 
     const cargar = useCallback(async () => {
         try {
@@ -508,6 +525,13 @@ const CambiosTurno = ({ financiera = false }) => {
                     ? 'Cambios de turno y libres: quién los pidió, cuándo y la respuesta de su jefe'
                     : 'Cambio de turno y libre · los pide el coordinador y los aprueba el jefe de operaciones'}
             >
+                {financiera && (
+                    <button type="button" className="ai-monitor-btn" onClick={descargarExcel} disabled={descargando}
+                        title="Excel con todas las solicitudes del estado elegido, una fila por empleado y día">
+                        {descargando ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} strokeWidth={2} />}
+                        {descargando ? 'Descargando…' : 'Descargar Excel'}
+                    </button>
+                )}
                 {permisos?.puede_solicitar && (
                     <button type="button" className="ai-monitor-btn" onClick={() => { setAviso(null); setModal(true); }}>
                         <Plus size={15} strokeWidth={2} /> Nueva novedad
