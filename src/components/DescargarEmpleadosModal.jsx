@@ -18,7 +18,8 @@ const ESTADOS = [
 const CAMPOS_FECHA = [
     { valor: 'ingreso', etiqueta: 'Fecha de ingreso' },
     { valor: 'retiro', etiqueta: 'Fecha de retiro' },
-    { valor: 'registro', etiqueta: 'Fecha de registro en el sistema' }
+    { valor: 'registro', etiqueta: 'Fecha de registro en el sistema' },
+    { valor: 'registro_retiro', etiqueta: 'Registro del retiro en el sistema' }
 ];
 
 const ES_RETIRO = ['retirado', 'inactivo'];

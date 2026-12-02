@@ -27,7 +27,9 @@ const PAGE_SIZES = [20, 25, 50];
 const CAMPOS_RANGO = [
     { valor: 'ingreso', etiqueta: 'Fecha de ingreso' },
     { valor: 'retiro', etiqueta: 'Fecha de retiro' },
-    { valor: 'registro', etiqueta: 'Fecha de registro' }
+    { valor: 'registro', etiqueta: 'Fecha de registro' },
+    // Día en que RRHH registró el retiro en el sistema (retiro.created_at), recursoshumanos §71.
+    { valor: 'registro_retiro', etiqueta: 'Registro del retiro' }
 ];
 const ETIQUETA_CAMPO_RANGO = Object.fromEntries(CAMPOS_RANGO.map(({ valor, etiqueta }) => [valor, etiqueta]));
 const ESTADOS_TEXTO_RETIRO = ['Retirado', 'Inactivo'];
@@ -274,11 +276,16 @@ const AgentManagement = ({ soloLectura = false, consultaRrhh = false }) => {
     const opcionesFechaRetiro = useMemo(() => fechasUnicas(empleados, 'fecha_retiro'), [empleados]);
 
     const hayRango = !soloLectura && Boolean(rangoDesde || rangoHasta);
+    // Al filtrar retirados/inactivos, RRHH y financiera ven el día en que se registró el retiro (§71). En la vista
+    // de solo lectura ya sale en "Fecha de registro"; no se repite si el rango ya va sobre esa fecha.
+    const verRetiroRegistrado = !soloLectura && ESTADOS_TEXTO_RETIRO.some(t => filtroEstados.has(t))
+        && !(hayRango && rangoCampo === 'registro_retiro');
     const rangoInvalido = Boolean(rangoDesde && rangoHasta && rangoDesde > rangoHasta);
     // Día del empleado para el rango: ingreso y retiro son DATE; registro es cuándo se creó la ficha, en Bogotá.
     const fechaDelRango = (e) => {
         if (rangoCampo === 'retiro') return aYMD(e.fecha_retiro);
         if (rangoCampo === 'registro') return diaBogota(e.created_at);
+        if (rangoCampo === 'registro_retiro') return diaBogota(e.retiro_registrado_en);
         return aYMD(e.fecha_ingreso);
     };
 
@@ -557,6 +564,7 @@ const AgentManagement = ({ soloLectura = false, consultaRrhh = false }) => {
                                     <th>Estado</th>
                                     <th>{soloLectura ? 'Fecha de ingreso' : 'Teléfono'}</th>
                                     {soloLectura && <th>Fecha de retiro</th>}
+                                    {verRetiroRegistrado && <th>Retiro registrado</th>}
                                     {hayRango && <th>{ETIQUETA_CAMPO_RANGO[rangoCampo]}</th>}
                                     <th className="ai-td-actions">Acciones</th>
                                 </tr>
@@ -596,6 +604,11 @@ const AgentManagement = ({ soloLectura = false, consultaRrhh = false }) => {
                                             <td><Pastilla color={est.color} punto>{est.texto}</Pastilla></td>
                                             <td className="ai-num">{soloLectura ? (formatearFecha(empleado.fecha_ingreso) || '—') : (empleado.telefono ? formatearTelefono(empleado.telefono) : '—')}</td>
                                             {soloLectura && <td className="ai-num">{formatearFecha(empleado.fecha_retiro) || '—'}</td>}
+                                            {verRetiroRegistrado && (
+                                                <td className="ai-num" title="Día en que RRHH lo pasó a retirado en el sistema">
+                                                    {formatearFecha(diaBogota(empleado.retiro_registrado_en)) || '—'}
+                                                </td>
+                                            )}
                                             {hayRango && <td className="ai-num">{formatearFecha(fechaDelRango(empleado)) || '—'}</td>}
                                             <td className="ai-td-actions" onClick={(ev) => ev.stopPropagation()}>
                                                 <div className="ai-row-actions">
