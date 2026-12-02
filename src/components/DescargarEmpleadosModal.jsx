@@ -24,10 +24,10 @@ const CAMPOS_FECHA = [
 
 const ES_RETIRO = ['retirado', 'inactivo'];
 
-// Si solo se eligen retirados/inactivos el rango va sobre la fecha de retiro; si no, sobre la de ingreso.
+// Si solo se eligen retirados/inactivos el rango va sobre el día en que se registró el retiro (§71); si no, sobre la de ingreso.
 // El usuario puede cambiarlo; una vez lo cambia a mano, ya no se mueve solo.
 const campoSugerido = (estados) =>
-    estados.length > 0 && estados.every((e) => ES_RETIRO.includes(e)) ? 'retiro' : 'ingreso';
+    estados.length > 0 && estados.every((e) => ES_RETIRO.includes(e)) ? 'registro_retiro' : 'ingreso';
 
 // El servidor responde los errores como JSON, pero la petición pide un blob.
 async function mensajeDeError(err) {

@@ -129,7 +129,7 @@ const AgentManagement = ({ soloLectura = false, consultaRrhh = false }) => {
     const [fRetiro, setFRetiro] = useState('');
     const [perfilTabInicial, setPerfilTabInicial] = useState('Información');
     // Rango de fechas de la vista de RRHH/financiera (§56.1). Si solo se filtran retirados/inactivos el rango
-    // va sobre la fecha de retiro, si no sobre la de ingreso, hasta que el usuario elija el tipo a mano.
+    // va sobre el día en que se registró el retiro (§71), si no sobre la de ingreso, hasta que el usuario elija el tipo a mano.
     const [rangoCampo, setRangoCampo] = useState('ingreso');
     const [rangoManual, setRangoManual] = useState(false);
     const [rangoDesde, setRangoDesde] = useState('');
@@ -138,7 +138,7 @@ const AgentManagement = ({ soloLectura = false, consultaRrhh = false }) => {
     useEffect(() => {
         if (rangoManual) return;
         const soloRetiros = filtroEstados.size > 0 && [...filtroEstados].every(t => ESTADOS_TEXTO_RETIRO.includes(t));
-        setRangoCampo(soloRetiros ? 'retiro' : 'ingreso');
+        setRangoCampo(soloRetiros ? 'registro_retiro' : 'ingreso');
     }, [filtroEstados, rangoManual]);
 
     useEffect(() => {
