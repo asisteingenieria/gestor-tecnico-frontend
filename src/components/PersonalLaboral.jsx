@@ -23,7 +23,8 @@ const VALOR_ESTADO = Object.fromEntries(ESTADOS.map(e => [e.etiqueta, e.valor]))
 const CAMPOS_FECHA = [
     { valor: 'ingreso', etiqueta: 'Fecha de ingreso' },
     { valor: 'retiro', etiqueta: 'Fecha de retiro' },
-    { valor: 'registro', etiqueta: 'Fecha de registro' }
+    { valor: 'registro', etiqueta: 'Fecha de registro' },
+    { valor: 'registro_retiro', etiqueta: 'Registro del retiro' }
 ];
 const SEPARADOR = '|';
 const VIGENTES = ['activo', 'periodo_prueba'];
@@ -40,7 +41,8 @@ const SECCIONES = [
         ['piso', 'Piso'], ['modalidad', 'Modalidad'], ['oleada', 'Oleada']]],
     ['Jefaturas', [['director_area', 'Director de área'], ['jefe_area', 'Jefe de área'], ['jefe_inmediato', 'Jefe inmediato'],
         ['gestor_asistencia', 'Gestor de asistencia'], ['analista_encargado', 'Analista encargado']]],
-    ['Retiro', [['fecha_retiro', 'Fecha de retiro', true], ['tipo_retiro', 'Tipo de retiro'], ['motivo_retiro', 'Motivo de retiro']]]
+    ['Retiro', [['fecha_retiro', 'Fecha de retiro', true], ['retiro_registrado_en', 'Retiro registrado en el sistema', true],
+        ['tipo_retiro', 'Tipo de retiro'], ['motivo_retiro', 'Motivo de retiro']]]
 ];
 
 const FichaLaboral = ({ empleado: e, onClose }) => (
@@ -99,6 +101,8 @@ const PersonalLaboral = () => {
     const [detalle, setDetalle] = useState(null);
 
     const rangoInvalido = Boolean(desde && hasta && desde > hasta);
+    // Al filtrar retirados/inactivos se ve el día en que se registró el retiro (§71).
+    const verRetiroRegistrado = filtroEstados.has('Retirado') || filtroEstados.has('Inactivo');
     // Filtros del servidor (los mismos de la descarga de empleados, §56).
     const paramsServidor = useMemo(() => {
         const p = {};
@@ -225,6 +229,7 @@ const PersonalLaboral = () => {
                                     <th>Estado</th>
                                     <th>Ingreso</th>
                                     <th>Jefe inmediato</th>
+                                    {verRetiroRegistrado && <th>Retiro registrado</th>}
                                 </tr>
                             </thead>
                             <tbody>
@@ -245,6 +250,7 @@ const PersonalLaboral = () => {
                                         <td><Pastilla color={COLOR_EMPLEADO[e.estado_contrato] || COLOR_EMPLEADO.sin_contrato} punto>{e.estado}</Pastilla></td>
                                         <td className="ai-muted">{fmtFecha(e.fecha_ingreso)}</td>
                                         <td className="ai-muted">{e.jefe_inmediato ? nombrePropio(e.jefe_inmediato) : '—'}</td>
+                                        {verRetiroRegistrado && <td className="ai-muted" title="Día en que RRHH lo pasó a retirado en el sistema">{fmtFecha(e.retiro_registrado_en)}</td>}
                                     </tr>
                                 ))}
                             </tbody>
