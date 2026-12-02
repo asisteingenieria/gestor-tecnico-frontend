@@ -94,6 +94,7 @@ const PersonalLaboral = () => {
     const [filtroEstados, setFiltroEstados] = useState(new Set(['Activo', 'Periodo de prueba']));
     const [filtroCampanias, setFiltroCampanias] = useState(new Set());
     const [campoFecha, setCampoFecha] = useState('ingreso');
+    const [campoManual, setCampoManual] = useState(false);
     const [desde, setDesde] = useState('');
     const [hasta, setHasta] = useState('');
     const [page, setPage] = useState(1);
@@ -101,6 +102,13 @@ const PersonalLaboral = () => {
     const [detalle, setDetalle] = useState(null);
 
     const rangoInvalido = Boolean(desde && hasta && desde > hasta);
+    // Si solo se filtran retirados/inactivos, el rango va sobre el día en que se registró el retiro (§71), hasta
+    // que el usuario elija el tipo de fecha a mano.
+    useEffect(() => {
+        if (campoManual) return;
+        const soloRetiros = filtroEstados.size > 0 && [...filtroEstados].every(t => t === 'Retirado' || t === 'Inactivo');
+        setCampoFecha(soloRetiros ? 'registro_retiro' : 'ingreso');
+    }, [filtroEstados, campoManual]);
     // Al filtrar retirados/inactivos se ve el día en que se registró el retiro (§71).
     const verRetiroRegistrado = filtroEstados.has('Retirado') || filtroEstados.has('Inactivo');
     // Filtros del servidor (los mismos de la descarga de empleados, §56).
@@ -195,7 +203,7 @@ const PersonalLaboral = () => {
                 <BarraFiltros>
                     <label className="ai-row" style={{ gap: 8, fontSize: 13, fontWeight: 600, color: 'var(--ink-muted)' }}>
                         Rango sobre
-                        <select className="ai-input" style={{ width: 'auto', flex: 'none' }} value={campoFecha} onChange={(e) => setCampoFecha(e.target.value)}>
+                        <select className="ai-input" style={{ width: 'auto', flex: 'none' }} value={campoFecha} onChange={(e) => { setCampoFecha(e.target.value); setCampoManual(true); }}>
                             {CAMPOS_FECHA.map(({ valor, etiqueta }) => <option key={valor} value={valor}>{etiqueta}</option>)}
                         </select>
                     </label>
