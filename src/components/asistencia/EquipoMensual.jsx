@@ -15,7 +15,7 @@ import { CELDA, claseDia, tardeExacto } from '../../utils/llegadaAsistencia';
 import FiltroCampaniaEquipo from './FiltroCampaniaEquipo';
 import GraficasEquipoMes from './GraficasEquipoMes';
 import NovedadChip from './NovedadChip';
-import { etiquetaNovedad } from '../../utils/novedadesAsistencia';
+import { etiquetaNovedad, textoNovedadAprobada, COLOR_CAMBIO_TURNO } from '../../utils/novedadesAsistencia';
 import { useAlcanceEquipo, paramsAlcance, sufijoAlcance, TODAS } from '../../hooks/useAlcanceEquipo';
 import {
     EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, CampoBusqueda, Leyenda,
@@ -27,7 +27,7 @@ import {
 // Es la segunda vista de "Equipo"; la primera es hoy en vivo (EquipoAsistencia).
 
 const AZUL = 'var(--primary)';
-const LEYENDA = ['puntual', 'tarde', 'ausente', 'novedad', 'descanso', 'libre', 'curso_puntual', 'curso_tarde', 'pendiente'];
+const LEYENDA = ['puntual', 'tarde', 'ausente', 'novedad', 'descanso', 'libre', 'programado', 'curso_puntual', 'curso_tarde', 'pendiente'];
 
 // Tipos de novedad de RRHH que tuvo la persona en el mes (para el distintivo y su title, §71).
 const tiposNovedad = (e) => [...new Set((e.dias || []).filter((d) => d.novedad).map((d) => d.novedad.tipo))];
@@ -248,7 +248,7 @@ const EquipoMensual = () => {
                     <PanelVista
                         icono={CalendarDays}
                         titulo="Calendario del mes"
-                        extra={<Leyenda enPanel ariaLabel="Colores del calendario" items={LEYENDA.map((k) => ({ id: k, fondo: CELDA[k].bg, label: CELDA[k].label }))} />}
+                        extra={<Leyenda enPanel ariaLabel="Colores del calendario" items={[...LEYENDA.map((k) => ({ id: k, fondo: CELDA[k].bg, label: CELDA[k].label })), { id: 'punto', fondo: `radial-gradient(circle at 75% 25%, ${COLOR_CAMBIO_TURNO} 0 3px, var(--border) 3.5px)`, label: 'Trabajado con cambio de turno' }]} />}
                     >
                         {empleados.length === 0 ? (
                             <div className="ai-empty"><p>Nadie coincide con los filtros.</p></div>
@@ -299,21 +299,27 @@ const EquipoMensual = () => {
                                                                 const clase = claseDia(celda);
                                                                 const cfg = clase ? CELDA[clase] : null;
                                                                 const titulo = celda
-                                                                    ? `${d.fecha} · ${cfg?.label}${celda.minutos_tarde > 0 ? ` (+${tardeExacto(celda.segundos_tarde, celda.minutos_tarde)})` : ''}${celda.novedad ? ` · ${celda.novedad.tipo}` : ''}`
+                                                                    ? `${d.fecha} · ${cfg?.label}${celda.minutos_tarde > 0 ? ` (+${tardeExacto(celda.segundos_tarde, celda.minutos_tarde)})` : ''}${celda.novedad ? ` · ${celda.novedad.tipo}` : ''}${celda.novedad_asistencia && clase !== 'programado' ? ` · ${textoNovedadAprobada(celda.novedad_asistencia)}` : ''}${clase === 'programado' ? ` · #${celda.novedad_asistencia.id} · ${celda.novedad_asistencia.hora_entrada}–${celda.novedad_asistencia.hora_salida}` : ''}`
                                                                     : `${d.fecha} · sin jornada`;
+                                                                // Punto azul: día con jornada cuyo turno salió de un cambio de turno aprobado (§103.2).
+                                                                const conCambio = celda?.novedad_asistencia?.tipo === 'cambio_turno' && clase !== 'programado';
                                                                 return (
                                                                     <td key={d.d} style={{ padding: 0 }}>
                                                                         <Link
                                                                             to={`${baseEquipo}/equipo/${e.users_company_id}/trazabilidad?fecha=${d.fecha}${sufijoAlcance(alcance, '&')}`}
                                                                             title={titulo}
                                                                             style={{
-                                                                                display: 'block', width: 18, height: 18, borderRadius: 4,
+                                                                                display: 'block', width: 18, height: 18, borderRadius: 4, position: 'relative',
                                                                                 background: cfg ? cfg.bg : 'transparent',
                                                                                 border: cfg ? 'none' : '1px dashed var(--border)', margin: '0 auto',
                                                                                 boxShadow: d.fecha === hoy ? `0 0 0 1.5px ${AZUL}` : undefined
                                                                             }}
                                                                             aria-label={titulo}
-                                                                        />
+                                                                        >
+                                                                            {conCambio && (
+                                                                                <span aria-hidden="true" style={{ position: 'absolute', top: -2, right: -2, width: 7, height: 7, borderRadius: '50%', background: COLOR_CAMBIO_TURNO, boxShadow: '0 0 0 1.5px var(--surface-100)' }} />
+                                                                            )}
+                                                                        </Link>
                                                                     </td>
                                                                 );
                                                             })}

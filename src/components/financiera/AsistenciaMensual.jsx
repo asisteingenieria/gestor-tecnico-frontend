@@ -15,7 +15,7 @@ const useRutaTrazabilidad = () => (useAuth().isWorkforce ? '/workforce/asistenci
 import { periodoActual, nombrePeriodo } from '../../utils/reporteHorasExtra';
 import { escucharCambiosEmpleados } from '../../utils/socketAsistencia';
 import NovedadChip from '../asistencia/NovedadChip';
-import { etiquetaNovedad } from '../../utils/novedadesAsistencia';
+import { etiquetaNovedad, textoNovedadAprobada, COLOR_CAMBIO_TURNO } from '../../utils/novedadesAsistencia';
 import { tardeExacto } from '../../utils/llegadaAsistencia';
 
 // Reporte de asistencia para financiera/admin (asistencia.md §35-§36): estadísticas comparativas por
@@ -34,6 +34,8 @@ const CELDA = {
     descanso: { bg: 'repeating-linear-gradient(135deg, #06b6d4 0 3px, #cffafe 3px 6px)', label: 'Descanso' },
     // Libre aprobado (novedad de asistencia, §86), como en el histórico de los jefes.
     libre: { bg: 'repeating-linear-gradient(135deg, #7c3aed 0 3px, #ede9fe 3px 6px)', label: 'Libre' },
+    // Cambio de turno aprobado de un día que todavía no llega (§103.2), como en el histórico de los jefes.
+    programado: { bg: 'repeating-linear-gradient(135deg, #2563eb 0 3px, #dbeafe 3px 6px)', label: 'Cambio de turno aprobado' },
     curso: { bg: 'var(--primary)', label: 'En curso' },
     pendiente: { bg: 'var(--border)', label: 'Pendiente' }
 };
@@ -41,6 +43,7 @@ const CELDA = {
 function claseDia(dia) {
     if (!dia) return null;
     if (dia.estado === 'novedad') return 'novedad';
+    if (dia.estado === 'programado') return 'programado';
     if (dia.estado === 'descanso') return dia.libre ? 'libre' : 'descanso';
     if (dia.estado === 'ausente') return 'ausente';
     if (dia.estado === 'pendiente') return 'pendiente';
@@ -386,11 +389,14 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
                                 <div className="ai-panel-head">
                                     <h3 className="ai-panel-title">Calendario diario <span className="ai-muted" style={{ fontWeight: 400, fontSize: 13 }}>· clic en un día para ver su trazabilidad</span></h3>
                                     <div className="ai-row" style={{ gap: 12, flexWrap: 'wrap' }}>
-                                        {['puntual', 'tarde', 'ausente', 'novedad', 'descanso', 'libre', 'curso', 'pendiente'].map((k) => (
+                                        {['puntual', 'tarde', 'ausente', 'novedad', 'descanso', 'libre', 'programado', 'curso', 'pendiente'].map((k) => (
                                             <span key={k} className="ai-row" style={{ gap: 5, fontSize: 12, color: 'var(--ink-muted)' }}>
                                                 <i style={{ width: 12, height: 12, borderRadius: 3, background: CELDA[k].bg, display: 'inline-block' }} />{CELDA[k].label}
                                             </span>
                                         ))}
+                                        <span className="ai-row" style={{ gap: 5, fontSize: 12, color: 'var(--ink-muted)' }}>
+                                            <i style={{ width: 8, height: 8, borderRadius: '50%', background: COLOR_CAMBIO_TURNO, display: 'inline-block' }} />Trabajado con cambio de turno
+                                        </span>
                                     </div>
                                 </div>
                                 <div style={{ overflowX: 'auto' }}>
@@ -414,11 +420,14 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
                                                             const celda = mapa[d.fecha];
                                                             const turno = turnos[d.fecha];
                                                             const textoTurnoDia = turno ? ` · turno ${turno.es_libre ? 'libre' : turno.es_descanso ? 'descanso' : textoTurno(turno)}` : ' · sin horario';
-                                                            const titulo = (celda ? `${d.fecha} · ${cfg?.label}${celda.minutos_tarde > 0 ? ` (+${tardeExacto(celda.segundos_tarde, celda.minutos_tarde)})` : ''}${celda.novedad ? ` · ${celda.novedad.tipo}` : ''}` : `${d.fecha} · sin jornada`) + textoTurnoDia;
+                                                            const titulo = (celda ? `${d.fecha} · ${cfg?.label}${celda.minutos_tarde > 0 ? ` (+${tardeExacto(celda.segundos_tarde, celda.minutos_tarde)})` : ''}${celda.novedad ? ` · ${celda.novedad.tipo}` : ''}${celda.novedad_asistencia ? ` · ${textoNovedadAprobada(celda.novedad_asistencia)}` : ''}` : `${d.fecha} · sin jornada`) + textoTurnoDia;
+                                                            const conCambio = celda?.novedad_asistencia?.tipo === 'cambio_turno' && clase !== 'programado';
                                                             return (
                                                                 <td key={d.d} style={{ padding: 0 }}>
                                                                     <Link to={`${rutaTrazabilidad}/${e.users_company_id}?fecha=${d.fecha}`} title={titulo} aria-label={titulo}
-                                                                        style={{ display: 'block', width: 18, height: 18, borderRadius: 3, background: cfg ? cfg.bg : 'transparent', border: cfg ? 'none' : '1px dashed var(--border)', margin: '0 auto' }} />
+                                                                        style={{ display: 'block', width: 18, height: 18, borderRadius: 3, background: cfg ? cfg.bg : 'transparent', border: cfg ? 'none' : '1px dashed var(--border)', margin: '0 auto', position: 'relative' }}>
+                                                                        {conCambio && <span aria-hidden="true" style={{ position: 'absolute', top: -2, right: -2, width: 7, height: 7, borderRadius: '50%', background: COLOR_CAMBIO_TURNO, boxShadow: '0 0 0 1.5px var(--surface-100)' }} />}
+                                                                    </Link>
                                                                 </td>
                                                             );
                                                         })}
