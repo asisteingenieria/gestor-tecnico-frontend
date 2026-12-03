@@ -215,6 +215,7 @@ const ModalSolicitud = ({ onCerrar, onEnviada }) => {
     }, []);
 
     const emp1 = empleados?.find((e) => e.users_company_id === form.empleado) || null;
+    // El jefe que gestiona a la persona registra también de los últimos días (queda aprobada y el día se recalcula, §103).
     // Los dos son de su equipo: el segundo puede ser cualquiera menos el primero.
     const candidatos2 = useMemo(
         // Si el primero lo gestiona él (§102), el segundo también; si no, ninguno de los suyos: un intercambio va completo
