@@ -17,6 +17,15 @@ import {
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
 // 'YYYY-MM-DD' → '3 nov 2026', sin pasar por Date para no correr el día por la zona horaria.
+// Cuándo la registró RRHH, en hora de Bogotá: el mismo formato de la columna "Registrada" de financiera.
+const fmtRegistro = (v) => {
+    if (!v) return '—';
+    const d = new Date(v);
+    return isNaN(d) ? '—' : d.toLocaleString('es-CO', {
+        timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+};
+
 const fechaCorta = (f) => {
     if (!f) return '—';
     const [a, m, d] = f.split('-');
@@ -96,10 +105,10 @@ const NovedadesEquipo = ({ vistaEquipo = false }) => {
     const exportar = () => {
         descargarCsv(
             'novedades_equipo.csv',
-            ['Cédula', 'Empleado', 'Estado contrato', 'Cargo', 'Campaña', 'Centro de costo', 'Jefe inmediato',
+            ['Registrada', 'Cédula', 'Empleado', 'Estado contrato', 'Cargo', 'Campaña', 'Centro de costo', 'Jefe inmediato',
                 'Novedad', 'Origen', 'Desde', 'Hasta', 'Retorno', 'Días', 'Estado', 'Soportes', 'Observaciones'],
             filtradas.map((n) => [
-                n.cedula, nombrePropio(n.empleado), n.contrato_vigente ? 'Activo' : 'Retirado', n.cargo || '',
+                fmtRegistro(n.registrada_en), n.cedula, nombrePropio(n.empleado), n.contrato_vigente ? 'Activo' : 'Retirado', n.cargo || '',
                 n.campania || '', n.centro_costo || '', nombrePropio(n.jefe_inmediato || ''), n.tipo_novedad,
                 n.origen || '', n.fecha_inicial, n.fecha_final || '', n.fecha_retorno || '', n.total_dias ?? '',
                 ESTADOS[n.estado]?.label || n.estado, SOPORTES[n.soportes]?.label || n.soportes, n.observaciones || ''
@@ -169,6 +178,7 @@ const NovedadesEquipo = ({ vistaEquipo = false }) => {
                             <table className="ai-monitor-tabla ai-monitor-tabla--simple">
                                 <thead>
                                     <tr>
+                                        <th title="Fecha y hora en que RRHH registró la novedad">Registrada</th>
                                         <th>Empleado</th>
                                         <th>Campaña · C. costo · Cargo</th>
                                         <th>Novedad</th>
@@ -181,6 +191,7 @@ const NovedadesEquipo = ({ vistaEquipo = false }) => {
                                 <tbody>
                                     {filtradas.map((n) => (
                                         <tr key={n.id}>
+                                            <td className="ai-muted ai-num" style={{ whiteSpace: 'nowrap' }}>{fmtRegistro(n.registrada_en)}</td>
                                             <td>
                                                 <div style={{ fontWeight: 700 }}>
                                                     {nombrePropio(n.empleado)}

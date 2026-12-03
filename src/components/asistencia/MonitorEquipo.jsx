@@ -76,7 +76,7 @@ const MonitorEquipo = () => {
     const pausadoRef = useRef(false);
     const { totalDe, enEstadoDe, acumuladoDe } = useTiemposEnVivo(cargadoEn);
     // El coordinador puede cambiar a todo su centro de costo, en solo consulta, para cubrir a un compañero que faltó (§98, §101).
-    const { verTodas, incluirTodas, campanias, alcance, cambiarAlcance } = useAlcanceEquipo();
+    const { verTodas, incluirTodas, campanias, alcance, cambiarAlcance, centroCoordinador } = useAlcanceEquipo();
     const nombreCampania = alcance ? campanias.find((c) => String(c.idcampania) === alcance)?.nombre : null;
 
     const cargar = useCallback(async (silencioso = false) => {
@@ -148,7 +148,9 @@ const MonitorEquipo = () => {
                 titulo="Equipo"
                 subtitulo={alcance
                     ? `${equipo.length} persona${equipo.length === 1 ? '' : 's'} de ${nombreCampania ? primeraMayuscula(nombreCampania) : 'la campaña'} · solo consulta`
-                    : `${equipo.length} persona${equipo.length === 1 ? '' : 's'} a tu cargo`}
+                    : centroCoordinador
+                        ? `${equipo.length} persona${equipo.length === 1 ? '' : 's'} · tu equipo y ${primeraMayuscula(centroCoordinador)}`
+                        : `${equipo.length} persona${equipo.length === 1 ? '' : 's'} a tu cargo`}
                 enVivo
             >
                 <SelectorVistaEquipo />
