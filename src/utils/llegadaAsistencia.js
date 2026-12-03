@@ -37,6 +37,9 @@ export const CELDA = {
     libre: { bg: 'repeating-linear-gradient(135deg, #7c3aed 0 3px, #ede9fe 3px 6px)', label: 'Libre' },
     // Novedad de RRHH que cubre el día (incapacidad, vacaciones, licencia…, §71): no es ausencia.
     novedad: { bg: '#a8338f', label: 'Novedad RRHH' },
+    // Cambio de turno aprobado de un día que todavía no llega (§103.2). Un día ya trabajado con cambio conserva su
+    // color de llegada y lleva el punto azul en la esquina.
+    programado: { bg: 'repeating-linear-gradient(135deg, #2563eb 0 3px, #dbeafe 3px 6px)', label: 'Cambio de turno aprobado' },
     // Sin turno (o en su día de descanso) no hay contra qué medir la llegada: ni puntual ni tarde.
     sin_horario: { bg: GRIS, label: 'Sin horario' },
     curso_sin_horario: { bg: mitades(GRIS), label: 'En turno · sin horario' }
@@ -46,6 +49,7 @@ export const CELDA = {
 export function claseDia(dia) {
     if (!dia) return null;
     if (dia.estado === 'novedad') return 'novedad';
+    if (dia.estado === 'programado') return 'programado';
     if (dia.estado === 'descanso') return dia.libre ? 'libre' : 'descanso';
     if (dia.estado === 'ausente') return 'ausente';
     if (dia.estado === 'pendiente') return 'pendiente';

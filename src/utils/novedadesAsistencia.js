@@ -37,3 +37,20 @@ export function tituloNovedad(novedad) {
 export function noAsistioPorNovedad(emp) {
     return !!emp?.novedad?.cubre_dia && !TRABAJANDO.has(emp.estado);
 }
+
+// Novedad de asistencia aprobada que dejó el horario de un día (backend `novedad_asistencia`, asistencia.md §103.2):
+// { tipo: 'cambio_turno' | 'libre', id, hora_entrada, hora_salida }.
+export const COLOR_CAMBIO_TURNO = '#2563eb';
+
+/** "Cambio de turno #4 aprobado · 10:00–17:30" o "Libre #9 aprobado". */
+export function textoNovedadAprobada(n) {
+    if (!n) return '';
+    if (n.tipo === 'libre') return `Libre #${n.id} aprobado`;
+    return `Cambio de turno #${n.id} aprobado${n.hora_entrada ? ` · ${n.hora_entrada}–${n.hora_salida}` : ''}`;
+}
+
+/** { tipo, id } si las notas del horario son las que deja una novedad aprobada ("Cambio de turno #7", "Libre #12"). */
+export function novedadDelHorario(notas) {
+    const m = /^(Cambio de turno|Libre) #(\d+)/.exec(String(notas || ''));
+    return m ? { tipo: m[1] === 'Libre' ? 'libre' : 'cambio_turno', id: Number(m[2]) } : null;
+}

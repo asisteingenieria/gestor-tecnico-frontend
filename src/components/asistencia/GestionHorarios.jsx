@@ -6,6 +6,7 @@ import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
 import FiltroCampaniaEquipo from './FiltroCampaniaEquipo';
 import { useAlcanceEquipo, paramsAlcance, TODAS } from '../../hooks/useAlcanceEquipo';
 import { EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, CampoBusqueda, Leyenda, PanelVista, Pastilla, CargandoVista, TONO } from '../ui';
+import { novedadDelHorario, textoNovedadAprobada, COLOR_CAMBIO_TURNO } from '../../utils/novedadesAsistencia';
 
 const DIAS_SEMANA = [
     { valor: 1, label: 'L' }, { valor: 2, label: 'M' }, { valor: 3, label: 'X' },
@@ -556,10 +557,17 @@ const GestionHorarios = () => {
                                                     </td>
                                                 );
                                             }
+                                            // Turno o libre que dejó una novedad de asistencia aprobada (§103.2).
+                                            const aprobada = novedadDelHorario(h.notas);
                                             if (h.es_descanso) {
+                                                const libre = aprobada?.tipo === 'libre' || h.es_libre;
                                                 return (
                                                     <td key={fecha} className={esHoy ? 'is-today' : ''}>
-                                                        <button type="button" className="ai-sh ai-sh--off" style={{ cursor: soloLectura ? 'default' : 'pointer', width: '100%' }} onClick={() => abrirCelda(emp, fecha)}>Descanso</button>
+                                                        <button type="button" className="ai-sh ai-sh--off" title={aprobada ? textoNovedadAprobada(aprobada) : undefined}
+                                                            style={{ cursor: soloLectura ? 'default' : 'pointer', width: '100%', ...(libre ? { background: '#ede9fe', color: '#5b21b6' } : {}) }} onClick={() => abrirCelda(emp, fecha)}>
+                                                            {libre ? 'Libre' : 'Descanso'}
+                                                            {aprobada && <small>Aprobado #{aprobada.id}</small>}
+                                                        </button>
                                                     </td>
                                                 );
                                             }
@@ -570,11 +578,13 @@ const GestionHorarios = () => {
                                             return (
                                                 <td key={fecha} className={esHoy ? 'is-today' : ''}>
                                                     <button
-                                                        type="button" className="ai-sh" style={{ cursor: soloLectura ? 'default' : 'pointer', width: '100%', background: c.bg, color: c.ink, border: 0 }}
+                                                        type="button" className="ai-sh" title={aprobada ? textoNovedadAprobada({ ...aprobada, hora_entrada: hhmm(h.hora_entrada), hora_salida: hhmm(h.hora_salida) }) : undefined}
+                                                        style={{ cursor: soloLectura ? 'default' : 'pointer', width: '100%', background: c.bg, color: c.ink, border: 0, ...(aprobada ? { boxShadow: `inset 0 0 0 2px ${COLOR_CAMBIO_TURNO}` } : {}) }}
                                                         onClick={() => abrirCelda(emp, fecha)}
                                                     >
                                                         {nombrePlantilla}
                                                         <small>{hhmm(h.hora_entrada)}–{hhmm(h.hora_salida)}{h.modalidad === 'virtual' ? ' · Virtual' : ''}</small>
+                                                        {aprobada && <small style={{ color: COLOR_CAMBIO_TURNO, fontWeight: 700 }}>Cambio aprobado #{aprobada.id}</small>}
                                                     </button>
                                                 </td>
                                             );
