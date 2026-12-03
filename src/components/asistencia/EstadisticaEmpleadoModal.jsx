@@ -1,164 +1,284 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { Doughnut } from 'react-chartjs-2';
-import { Chart as ChartJS, ArcElement, Tooltip } from 'chart.js';
-import { BarChart3, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
 import { nombrePeriodo } from '../../utils/reporteHorasExtra';
-import { CELDA, claseDia, tardeExacto } from '../../utils/llegadaAsistencia';
+import { tardeExacto } from '../../utils/llegadaAsistencia';
 import { textoNovedadAprobada } from '../../utils/novedadesAsistencia';
-import {
-    semanasDelMes, CATEGORIAS_DIA, estadisticaDias, diasDeSemana, diasConSemanas, horas
-} from '../../utils/historicoSemanas';
+import { semanasDelMes, CATEGORIAS_DIA, estadisticaDias, diasDeSemana, diasConSemanas } from '../../utils/historicoSemanas';
+import { estadoVisual, textoQueCabe, minimoEjePuntualidad } from '../../utils/historicoVisual';
 
-ChartJS.register(ArcElement, Tooltip);
+const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const COLOR = {
+    puntual: 'var(--hist-c-puntual)', tarde: 'var(--hist-c-tarde)', ausente: 'var(--hist-c-ausente)', novedad: 'var(--hist-c-novedad)',
+    descanso: 'var(--hist-c-descanso)', libre: 'var(--hist-c-libre)', pendiente: 'var(--hist-c-pendiente)'
+};
+const ETIQUETA = { puntual: 'Puntual', tarde: 'Tarde', ausente: 'Ausente', novedad: 'Novedad RRHH', descanso: 'Descanso', libre: 'Libre', pendiente: 'Sin cerrar' };
+// Columnas fijas de la tabla semanal (px); los 7 días se reparten el resto. A 1366 px quedan unos 66 px por día.
+const COLUMNAS = [
+    ['Puntual', 54, 'puntual'], ['Tarde', 46, 'tarde'], ['Ausente', 56, 'ausente'], ['Novedad', 58, 'novedad'], ['Descanso', 64, 'descanso'],
+    ['Libre', 42, 'libre'], ['Sin cerrar', 50, 'pendiente']
+];
+const ANCHO_SEMANA = 92;
+const ANCHO_FIJO = ANCHO_SEMANA + COLUMNAS.reduce((a, c) => a + c[1], 0) + 80 + 84 + 56 + 54 + 62;
 
-const DIAS_SEMANA = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const num = (v) => (Number(v) || 0).toLocaleString('es-CO', { maximumFractionDigits: 1 });
+const horasNum = (min) => num((Number(min) || 0) / 60);
+const fechaCorta = (f) => `${Number(f.slice(8))} ${MESES[Number(f.slice(5, 7)) - 1]}`;
+const rango = (s) => (s.lunes.slice(5, 7) === s.domingo.slice(5, 7)
+    ? `${Number(s.lunes.slice(8))}–${fechaCorta(s.domingo)}`
+    : `${fechaCorta(s.lunes)}–${fechaCorta(s.domingo)}`);
+const Cero = ({ v, children }) => <span className={Number(v) ? undefined : 'hist-cero'}>{children ?? v}</span>;
 
-// Estadística de una persona en el histórico (asistencia.md §105): torta del mes hasta hoy y, semana por semana
-// (lunes a domingo, completa aunque cruce de mes), sus días y conteos. Se abre con un clic en su nombre, en el
-// histórico de jefes, directores y coordinadores y en el de financiera y Workforce. `hrefDia(fecha)` = su trazabilidad.
-const EstadisticaEmpleadoModal = ({ empleado, periodo, hoy, hrefDia, onClose }) => {
+// Ancho de un elemento, que se mantiene al día (dona, línea y tabla se adaptan sin scroll horizontal).
+function useAncho(inicial) {
+    const ref = useRef(null);
+    const [ancho, setAncho] = useState(inicial);
+    useLayoutEffect(() => {
+        const el = ref.current;
+        if (!el) return undefined;
+        const medir = () => setAncho(el.clientWidth);
+        medir();
+        const obs = new ResizeObserver(medir);
+        obs.observe(el);
+        return () => obs.disconnect();
+    }, []);
+    return [ref, ancho];
+}
+
+/** Dona en SVG: un arco por estado presente; al centro la puntualidad (puntuales / trabajados). */
+const Dona = ({ conteos, puntualidad }) => {
+    const total = conteos.reduce((a, c) => a + c.n, 0);
+    const r = 56;
+    const largo = 2 * Math.PI * r;
+    let acumulado = 0;
+    return (
+        <svg width="148" height="148" viewBox="0 0 148 148" role="img"
+            aria-label={`Puntualidad ${puntualidad != null ? `${puntualidad} %` : 'sin días trabajados'}. ${conteos.map((c) => `${ETIQUETA[c.id]}: ${c.n}`).join(', ')}`}>
+            <title>{'El centro es la puntualidad: días puntuales / días trabajados. Los arcos reparten todos los días con estado del mes, hasta hoy.'}</title>
+            <circle cx="74" cy="74" r={r} fill="none" stroke="var(--hist-vacio-bg)" strokeWidth="18" />
+            {total > 0 && conteos.map((c) => {
+                const tramo = (c.n / total) * largo;
+                const arco = (
+                    <circle key={c.id} cx="74" cy="74" r={r} fill="none" stroke={COLOR[c.id]} strokeWidth="18"
+                        strokeDasharray={`${tramo} ${largo - tramo}`} strokeDashoffset={-acumulado} transform="rotate(-90 74 74)">
+                        <title>{`${ETIQUETA[c.id]}: ${c.n} día${c.n === 1 ? '' : 's'} (${Math.round((c.n / total) * 100)} %)`}</title>
+                    </circle>
+                );
+                acumulado += tramo;
+                return arco;
+            })}
+            <text x="74" y="76" textAnchor="middle" style={{ fontSize: 26, fontWeight: 700, fill: 'var(--hist-text)' }}>{puntualidad != null ? `${puntualidad} %` : '—'}</text>
+            <text x="74" y="96" textAnchor="middle" style={{ fontSize: 11, fill: 'var(--hist-text-muted)' }}>puntualidad</text>
+        </svg>
+    );
+};
+
+/** Línea de la puntualidad semana a semana. Una semana sin días trabajados es un hueco, no un 0. */
+const LineaSemanal = ({ puntos }) => {
+    const [ref, ancho] = useAncho(900);
+    const alto = 130;
+    const izq = 52;
+    const der = 30;
+    const arriba = 18;
+    const abajo = 24;
+    const minimo = minimoEjePuntualidad(puntos.map((p) => p.valor));
+    const y = (v) => arriba + ((100 - v) / (100 - minimo || 1)) * (alto - arriba - abajo);
+    const x = (i) => izq + (puntos.length === 1 ? 0.5 : i / (puntos.length - 1)) * (ancho - izq - der);
+    const guias = [];
+    for (let v = 100; v >= minimo; v -= 10) guias.push(v);
+    // Tramos continuos entre semanas con dato.
+    const tramos = [];
+    let actual = [];
+    puntos.forEach((p, i) => {
+        if (p.valor == null) { if (actual.length) tramos.push(actual); actual = []; } else actual.push(`${x(i)},${y(p.valor)}`);
+    });
+    if (actual.length) tramos.push(actual);
+    return (
+        <div ref={ref} className="hist-linea-caja">
+            <svg width={ancho - 20} height={alto} role="img" aria-label={`Puntualidad por semana: ${puntos.map((p) => `${p.etiqueta} ${p.valor != null ? `${p.valor} %` : 'sin días trabajados'}`).join('; ')}`}>
+                {guias.map((v) => (
+                    <g key={v}>
+                        <line x1={izq} x2={ancho - der} y1={y(v)} y2={y(v)} stroke="var(--hist-grid-line)" strokeWidth="1" />
+                        <text x={izq - 8} y={y(v) + 4} textAnchor="end" style={{ fontSize: 11, fill: 'var(--hist-text-muted)' }}>{v} %</text>
+                    </g>
+                ))}
+                {puntos.map((p, i) => (
+                    <g key={p.etiqueta}>
+                        <line x1={x(i)} x2={x(i)} y1={arriba} y2={alto - abajo} stroke="var(--hist-grid-line)" strokeDasharray="3 3" />
+                        <text x={x(i)} y={alto - 6} textAnchor="middle" style={{ fontSize: 11, fill: 'var(--hist-text-muted)' }}>{p.etiqueta}</text>
+                    </g>
+                ))}
+                {tramos.map((t) => <polyline key={t[0]} points={t.join(' ')} fill="none" stroke="var(--hist-accent)" strokeWidth="2" />)}
+                {puntos.map((p, i) => p.valor != null && (
+                    <g key={`p${p.etiqueta}`}>
+                        <circle cx={x(i)} cy={y(p.valor)} r="4.5" fill="var(--hist-accent)" stroke="var(--hist-surface)" strokeWidth="1.5">
+                            <title>{`${p.etiqueta}: ${p.valor} % (${p.puntual} de ${p.trabajados} días trabajados)`}</title>
+                        </circle>
+                        <text x={x(i)} y={p.valor >= 95 ? y(p.valor) - 8 : y(p.valor) + 16} textAnchor="middle" style={{ fontSize: 11.5, fontWeight: 700, fill: 'var(--hist-text)' }}>{p.valor} %</text>
+                    </g>
+                ))}
+            </svg>
+        </div>
+    );
+};
+
+// Foco atrapado dentro de la ventana: Tab y Mayús+Tab dan la vuelta.
+const ENFOCABLES = 'a[href], button:not([disabled]), select, input, [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Estadística de una persona en el histórico (asistencia.md §105 y §106): dona del mes hasta hoy, evolución semanal de
+ * la puntualidad y, semana por semana (lunes a domingo, completa aunque cruce de mes), sus días y conteos. Se abre con un
+ * clic en su nombre, en el histórico de jefes, directores y coordinadores y en el de financiera y Workforce.
+ * `hrefDia(fecha)` = su trazabilidad; `origen` = el botón del nombre, que recupera el foco al cerrar.
+ */
+const EstadisticaEmpleadoModal = ({ empleado, periodo, hoy, hrefDia, onClose, origen }) => {
+    const ventana = useRef(null);
     useEffect(() => {
+        const previo = origen || document.activeElement;
+        ventana.current?.querySelector('.hist-modal-cerrar')?.focus();
         // En captura: cierra solo esta ventana, no la de la campaña que pueda haber debajo (financiera).
-        const conEscape = (e) => {
-            if (e.key !== 'Escape') return;
-            e.stopPropagation();
-            onClose();
+        const teclas = (e) => {
+            if (e.key === 'Escape') { e.stopPropagation(); onClose(); return; }
+            if (e.key !== 'Tab' || !ventana.current) return;
+            const lista = [...ventana.current.querySelectorAll(ENFOCABLES)];
+            if (lista.length === 0) return;
+            const [primero, ultimo] = [lista[0], lista[lista.length - 1]];
+            if (e.shiftKey && document.activeElement === primero) { e.preventDefault(); ultimo.focus(); }
+            else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primero.focus(); }
         };
-        window.addEventListener('keydown', conEscape, true);
-        return () => window.removeEventListener('keydown', conEscape, true);
-    }, [onClose]);
+        window.addEventListener('keydown', teclas, true);
+        return () => {
+            window.removeEventListener('keydown', teclas, true);
+            if (previo && document.contains(previo)) previo.focus();
+        };
+    }, [onClose, origen]);
 
     const semanas = useMemo(() => semanasDelMes(periodo), [periodo]);
     const mes = useMemo(() => estadisticaDias(empleado.dias || [], hoy), [empleado, hoy]);
     const porSemana = useMemo(() => semanas.map((s) => ({ semana: s, est: estadisticaDias(diasDeSemana(empleado, s), hoy) })), [semanas, empleado, hoy]);
     const diaDe = useMemo(() => Object.fromEntries(diasConSemanas(empleado).map((d) => [d.fecha, d])), [empleado]);
+    const enCurso = hoy.slice(0, 7) === periodo;
 
-    const conDatos = CATEGORIAS_DIA.filter((c) => mes[c.id] > 0);
-    const totalDias = conDatos.reduce((a, c) => a + mes[c.id], 0);
-    const datosTorta = {
-        labels: conDatos.map((c) => c.label),
-        datasets: [{ data: conDatos.map((c) => mes[c.id]), backgroundColor: conDatos.map((c) => c.color), borderWidth: 2, borderColor: '#fff' }]
-    };
+    const conteos = CATEGORIAS_DIA.map((c) => ({ id: c.id, n: mes[c.id] })).filter((c) => c.n > 0);
+    const totalDias = conteos.reduce((a, c) => a + c.n, 0);
+    const pct = (n) => (totalDias > 0 ? Math.round((n / totalDias) * 100) : 0);
+    const puntosLinea = porSemana.filter(({ semana }) => semana.lunes <= hoy)
+        .map(({ semana, est }) => ({ etiqueta: `S${semana.numero} · ${rango(semana)}`, valor: est.puntualidad, puntual: est.puntual, trabajados: est.dias_trabajados }));
+
+    const [refTabla, anchoTabla] = useAncho(1260);
+    const anchoDia = Math.max(44, Math.floor((anchoTabla - ANCHO_FIJO) / 7));
+
+    const Celda = ({ etiqueta, valor, sub }) => (
+        <div>
+            <div className="hist-rejilla-label">{etiqueta}</div>
+            <div className="hist-rejilla-valor">{valor}{sub != null && <small> {sub}</small>}</div>
+        </div>
+    );
 
     return createPortal(
-        <div className="ai-overlay ai-scope" style={{ zIndex: 60 }} onClick={onClose}>
-            <div className="ai-modal" style={{ maxWidth: 1100 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Estadística de ${nombrePropio(empleado.nombre)}`}>
-                <div className="ai-modal-head">
-                    <span className="ai-modal-icon"><BarChart3 size={20} strokeWidth={1.75} /></span>
+        <div className="hist-modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }} onClick={(e) => e.stopPropagation()}>
+            <div ref={ventana} className="hist-modal" role="dialog" aria-modal="true" aria-label={`Estadística de ${nombrePropio(empleado.nombre)}`}>
+                <div className="hist-modal-head">
                     <div>
-                        <h2 className="ai-modal-title">{nombrePropio(empleado.nombre)}</h2>
-                        <p className="ai-modal-sub">
-                            {[empleado.documento && `CC ${empleado.documento}`, empleado.cargo && primeraMayuscula(empleado.cargo), empleado.centro_costo].filter(Boolean).join(' · ')}
-                            {' · '}{nombrePeriodo(periodo)}, hasta hoy
+                        <h2>{nombrePropio(empleado.nombre)}</h2>
+                        <p>
+                            {[empleado.documento && `CC ${Number(empleado.documento) ? Number(empleado.documento).toLocaleString('es-CO') : empleado.documento}`,
+                                empleado.cargo && primeraMayuscula(empleado.cargo), empleado.centro_costo, `${nombrePeriodo(periodo)}${enCurso ? ', hasta hoy' : ''}`]
+                                .filter(Boolean).join(' · ')}
                         </p>
                     </div>
-                    <button type="button" className="ai-icon-btn" onClick={onClose} aria-label="Cerrar"><X size={18} strokeWidth={1.75} /></button>
+                    <button type="button" className="hist-modal-cerrar" onClick={onClose} aria-label="Cerrar"><X size={20} strokeWidth={2} /></button>
                 </div>
 
-                <div className="ai-modal-body" style={{ maxHeight: '78vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 18 }}>
-                    {/* El mes: torta de cómo fue cada día y los números que la acompañan. */}
-                    <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'center' }}>
-                        <div style={{ width: 220, height: 220, position: 'relative' }}>
-                            {totalDias > 0 ? (
-                                <>
-                                    <Doughnut data={datosTorta} options={{ cutout: '62%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ${ctx.raw} día${ctx.raw === 1 ? '' : 's'}` } } }, maintainAspectRatio: false }} />
-                                    <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none', textAlign: 'center' }}>
-                                        <div>
-                                            <div style={{ fontSize: 26, fontWeight: 800 }}>{mes.puntualidad != null ? `${mes.puntualidad}%` : '—'}</div>
-                                            <div className="ai-muted" style={{ fontSize: 12 }}>puntualidad</div>
-                                        </div>
-                                    </div>
-                                </>
-                            ) : (
-                                <div className="ai-muted" style={{ height: '100%', display: 'grid', placeItems: 'center', textAlign: 'center' }}>Sin días registrados en el mes</div>
-                            )}
+                <div className="hist-modal-body">
+                    <div className="hist-resumen-persona">
+                        <div className="hist-dona-bloque">
+                            <Dona conteos={conteos} puntualidad={mes.puntualidad} />
+                            <div className="hist-dona-leyenda">
+                                {conteos.length === 0
+                                    ? <span style={{ color: 'var(--hist-text-muted)' }}>Sin días con estado</span>
+                                    : conteos.map((c) => <span key={c.id}><i style={{ background: COLOR[c.id] }} />{ETIQUETA[c.id]}</span>)}
+                            </div>
                         </div>
-                        <div style={{ flex: 1, minWidth: 280, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
-                            {CATEGORIAS_DIA.map((c) => (
-                                <div key={c.id} className="ai-panel" style={{ padding: '10px 12px', opacity: mes[c.id] > 0 ? 1 : 0.55 }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }} className="ai-muted">
-                                        <i aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 3, background: c.color, display: 'inline-block' }} />{c.label}
-                                    </div>
-                                    <div style={{ fontSize: 20, fontWeight: 800 }}>
-                                        {mes[c.id]}
-                                        {totalDias > 0 && mes[c.id] > 0 && <span className="ai-muted" style={{ fontSize: 12, fontWeight: 500 }}> · {Math.round((mes[c.id] / totalDias) * 100)}%</span>}
-                                    </div>
-                                </div>
-                            ))}
-                            <div className="ai-panel" style={{ padding: '10px 12px' }}>
-                                <div className="ai-muted" style={{ fontSize: 12 }}>Tiempo tarde</div>
-                                <div style={{ fontSize: 20, fontWeight: 800 }}>{mes.minutos_tarde > 0 ? tardeExacto(mes.segundos_tarde, mes.minutos_tarde) : '0'}</div>
-                            </div>
-                            <div className="ai-panel" style={{ padding: '10px 12px' }}>
-                                <div className="ai-muted" style={{ fontSize: 12 }}>Horas trabajadas · extra</div>
-                                <div style={{ fontSize: 20, fontWeight: 800 }}>{horas(mes.minutos_trabajados)} <span className="ai-muted" style={{ fontSize: 13, fontWeight: 600 }}>· {horas(mes.minutos_extra)}</span></div>
-                            </div>
+                        <div className="hist-rejilla" title="Los % son sobre los días con estado del mes; la puntualidad, sobre los días trabajados">
+                            <Celda etiqueta="Puntual" valor={mes.puntual} sub={`${pct(mes.puntual)} %`} />
+                            <Celda etiqueta="Llegó tarde" valor={mes.tarde} sub={`${pct(mes.tarde)} %`} />
+                            <Celda etiqueta="Ausente" valor={mes.ausente} sub={`${pct(mes.ausente)} %`} />
+                            <Celda etiqueta="Novedad RRHH" valor={mes.novedad} sub={`${pct(mes.novedad)} %`} />
+                            <Celda etiqueta="Descanso" valor={mes.descanso} sub={`${pct(mes.descanso)} %`} />
+                            <Celda etiqueta="Libre · sin cerrar" valor={`${mes.libre} · ${mes.pendiente}`} />
+                            <Celda etiqueta="Tiempo tarde total" valor={mes.minutos_tarde > 0 ? tardeExacto(mes.segundos_tarde, mes.minutos_tarde) : '0'} />
+                            <Celda etiqueta="Horas · extra" valor={`${horasNum(mes.minutos_trabajados)} h`} sub={`${horasNum(mes.minutos_extra)} h extra`} />
                         </div>
                     </div>
 
-                    {/* Semana por semana, de lunes a domingo; la que cruza de mes va completa. */}
-                    <div style={{ overflowX: 'auto' }}>
-                        <table className="ai-table ai-table--dense">
+                    <div>
+                        <h3 className="hist-subtitulo">Evolución semanal de puntualidad</h3>
+                        {puntosLinea.some((p) => p.valor != null)
+                            ? <LineaSemanal puntos={puntosLinea} />
+                            : <p className="hist-nota">Sin días trabajados en el mes.</p>}
+                    </div>
+
+                    <div ref={refTabla}>
+                        <h3 className="hist-subtitulo">Semana por semana</h3>
+                        <table className="hist-semanas">
+                            <colgroup>
+                                <col style={{ width: ANCHO_SEMANA }} />
+                                {DIAS.map((d) => <col key={d} />)}
+                                {COLUMNAS.map(([t, w]) => <col key={t} style={{ width: w }} />)}
+                                <col style={{ width: 80 }} /><col style={{ width: 84 }} /><col style={{ width: 56 }} /><col style={{ width: 54 }} /><col style={{ width: 62 }} />
+                            </colgroup>
                             <thead>
                                 <tr>
-                                    <th>Semana</th>
-                                    <th>Días</th>
-                                    {CATEGORIAS_DIA.map((c) => <th key={c.id} className="ai-num" title={c.label}>{c.label}</th>)}
-                                    <th className="ai-num">Puntualidad</th>
-                                    <th className="ai-num">Tiempo tarde</th>
-                                    <th className="ai-num">H. trabajadas</th>
-                                    <th className="ai-num">H. extra</th>
-                                    <th className="ai-num" title="Días con un cambio de turno aprobado (ya trabajados) · los que vienen">Cambios de turno</th>
+                                    <th style={{ textAlign: 'left', paddingLeft: 8 }}>Semana</th>
+                                    {DIAS.map((d, i) => <th key={d} className={`${i === 0 ? 'hist-borde-dias' : ''}${i === 6 ? ' hist-fin-dias' : ''}`}>{d}</th>)}
+                                    {COLUMNAS.map(([t]) => <th key={t}>{t}</th>)}
+                                    <th>Puntualidad</th>
+                                    <th>Tiempo tarde</th>
+                                    <th>H. trab.</th>
+                                    <th>H. extra</th>
+                                    <th title="Días trabajados con un cambio de turno aprobado · días que vienen con una novedad aprobada">Cambios</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {porSemana.map(({ semana, est }) => {
-                                    const futura = semana.lunes > hoy;
-                                    return (
-                                        <tr key={semana.lunes} style={futura ? { opacity: 0.6 } : undefined}>
-                                            <td style={{ whiteSpace: 'nowrap' }}>
-                                                <div style={{ fontWeight: 700 }}>Semana {semana.numero}</div>
-                                                <div className="ai-muted" style={{ fontSize: 12 }}>{semana.etiqueta}</div>
-                                            </td>
-                                            <td>
-                                                <div style={{ display: 'flex', gap: 3 }}>
-                                                    {semana.fechas.map((f, i) => {
-                                                        const d = diaDe[f];
-                                                        const clase = d ? claseDia(d) : null;
-                                                        const cfg = clase ? CELDA[clase] : null;
-                                                        const titulo = `${f} · ${cfg ? cfg.label : 'sin jornada'}${d?.novedad_asistencia ? ` · ${textoNovedadAprobada(d.novedad_asistencia)}` : ''}`;
-                                                        const fuera = !semana.enMes.includes(f);
-                                                        return (
-                                                            <Link key={f} to={hrefDia(f)} title={titulo} aria-label={titulo}
-                                                                style={{ textDecoration: 'none', textAlign: 'center', opacity: fuera ? 0.75 : 1 }}>
-                                                                <div className="ai-muted" style={{ fontSize: 9, lineHeight: 1.2 }}>{DIAS_SEMANA[i]}</div>
-                                                                <div style={{
-                                                                    width: 16, height: 16, borderRadius: 3, background: cfg ? cfg.bg : 'transparent',
-                                                                    border: cfg ? 'none' : '1px dashed var(--border)', outline: f === hoy ? '1.5px solid var(--primary)' : 'none'
-                                                                }} />
-                                                            </Link>
-                                                        );
-                                                    })}
-                                                </div>
-                                            </td>
-                                            {CATEGORIAS_DIA.map((c) => (
-                                                <td key={c.id} className="ai-num" style={{ fontWeight: est[c.id] > 0 ? 700 : 400, color: est[c.id] > 0 ? c.color : 'var(--ink-subtle)' }}>{est[c.id]}</td>
-                                            ))}
-                                            <td className="ai-num">{est.puntualidad != null ? `${est.puntualidad}%` : '—'}</td>
-                                            <td className="ai-num">{est.minutos_tarde > 0 ? tardeExacto(est.segundos_tarde, est.minutos_tarde) : '—'}</td>
-                                            <td className="ai-num">{horas(est.minutos_trabajados)}</td>
-                                            <td className="ai-num">{horas(est.minutos_extra)}</td>
-                                            <td className="ai-num">{est.cambios_turno}{est.programados > 0 ? ` · ${est.programados} programado${est.programados === 1 ? '' : 's'}` : ''}</td>
-                                        </tr>
-                                    );
-                                })}
+                                {porSemana.map(({ semana, est }) => (
+                                    <tr key={semana.lunes}>
+                                        <td className="hist-sem-nombre">
+                                            <div style={{ fontWeight: 700 }}>S{semana.numero}</div>
+                                            <div style={{ fontSize: 11, color: 'var(--hist-text-muted)' }}>{rango(semana)}</div>
+                                        </td>
+                                        {semana.fechas.map((f, i) => {
+                                            const d = diaDe[f];
+                                            const visual = estadoVisual(d && (d.fecha <= hoy || d.estado === 'programado') ? d : null);
+                                            const fuera = !semana.enMes.includes(f);
+                                            const texto = `${fechaCorta(f)} · ${visual.label}${d?.minutos_tarde > 0 ? ` · +${tardeExacto(d.segundos_tarde, d.minutos_tarde)}` : ''}${d?.novedad_asistencia ? ` · ${textoNovedadAprobada(d.novedad_asistencia)}` : ''}${fuera ? ' · de otro mes: cuenta en la semana, no en el mes' : ''} · clic para ver la trazabilidad`;
+                                            const clases = ['hist-est', 'hist-dia-persona', `hist-est--${visual.estilo}`, visual.conCambio ? 'hist-est--con-cambio' : '',
+                                                visual.estilo === 'turno' && visual.tarde ? 'hist-est--turno-tarde' : '', fuera ? 'hist-est--otro-mes' : ''].filter(Boolean).join(' ');
+                                            return (
+                                                <td key={f} className={`${i === 0 ? 'hist-borde-dias' : ''}${i === 6 ? ' hist-fin-dias' : ''}`}>
+                                                    <Link to={hrefDia(f)} className={clases} title={texto} aria-label={texto} style={f === hoy ? { outline: '2px solid var(--hist-focus)', outlineOffset: -2 } : undefined}>
+                                                        <span className="hist-dia-n">{fuera ? fechaCorta(f) : Number(f.slice(8))}</span>
+                                                        <span>{visual.estilo === 'vacio' ? '—' : textoQueCabe(visual, anchoDia - 8)}</span>
+                                                    </Link>
+                                                </td>
+                                            );
+                                        })}
+                                        {COLUMNAS.map(([t, , id]) => <td key={t}><Cero v={est[id]} /></td>)}
+                                        <td style={{ fontWeight: 700 }}>{est.puntualidad != null ? `${est.puntualidad} %` : <span className="hist-cero">—</span>}</td>
+                                        <td><Cero v={est.minutos_tarde}>{est.minutos_tarde > 0 ? tardeExacto(est.segundos_tarde, est.minutos_tarde) : '0'}</Cero></td>
+                                        <td><Cero v={est.minutos_trabajados}>{horasNum(est.minutos_trabajados)}</Cero></td>
+                                        <td><Cero v={est.minutos_extra}>{horasNum(est.minutos_extra)}</Cero></td>
+                                        <td><Cero v={est.cambios_turno + est.programados}>{`${est.cambios_turno} · ${est.programados}`}</Cero></td>
+                                    </tr>
+                                ))}
                             </tbody>
                         </table>
-                        <p className="ai-muted" style={{ fontSize: 12, margin: '8px 2px 0' }}>
-                            Cada semana va de lunes a domingo, completa aunque empiece o termine en otro mes. Cuenta hasta hoy; clic en un día para ver su trazabilidad.
+                        <p className="hist-nota">
+                            Las semanas van completas de lunes a domingo. Los días con borde punteado son de otro mes: cuentan en la semana,
+                            no en el total de {nombrePeriodo(periodo).split(' ')[0].toLowerCase()}. Todo cuenta hasta hoy. Clic en un día abre su trazabilidad.
                         </p>
                     </div>
                 </div>

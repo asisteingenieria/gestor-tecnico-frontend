@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Users, Clock, CalendarX, Download, BarChart3, Search, X, Timer, ClipboardList, Moon, CalendarRange, Building2, ChevronRight } from 'lucide-react';
+import { Users, Clock, CalendarX, Download, BarChart3, Search, X, Timer, ClipboardList, CalendarRange, Building2, ChevronRight } from 'lucide-react';
 import { EncabezadoVista, Mosaicos, Mosaico, PanelVista, CargandoVista, VistaVacia, TONO } from '../ui';
 import { financieraService } from '../../services/api';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
@@ -14,8 +14,9 @@ import { useAuth } from '../../context/AuthContext';
 const useRutaTrazabilidad = () => (useAuth().isWorkforce ? '/workforce/asistencia/trazabilidad' : '/recursos-humanos/trazabilidad');
 import { periodoActual, nombrePeriodo } from '../../utils/reporteHorasExtra';
 import { escucharCambiosEmpleados } from '../../utils/socketAsistencia';
-import { COLOR_CAMBIO_TURNO } from '../../utils/novedadesAsistencia';
-import { tardeExacto, CELDA } from '../../utils/llegadaAsistencia';
+import { tardeExacto } from '../../utils/llegadaAsistencia';
+import { totalesDeEmpleados } from '../../utils/historicoVisual';
+import { KpisHistorico, SelectorMes } from '../asistencia/KpisHistorico';
 import EstadisticaEmpleadoModal from '../asistencia/EstadisticaEmpleadoModal';
 import EstadisticasCentroCosto from '../asistencia/EstadisticasCentroCosto';
 import GrillaHistorico from '../asistencia/GrillaHistorico';
@@ -133,10 +134,7 @@ const AsistenciaMensual = () => {
                     <option value="">Abrir campaña…</option>
                     {campanias.map((c) => <option key={c.idcampania} value={c.idcampania}>{primeraMayuscula(c.nombre)}</option>)}
                 </select>
-                <input
-                    type="month" className="ai-monitor-btn ai-monitor-mes" value={periodo} max={periodoActual()}
-                    onChange={(e) => e.target.value && cambiar('periodo', e.target.value)} aria-label="Mes"
-                />
+                <SelectorMes periodo={periodo} maximo={periodoActual()} onChange={(valor) => cambiar('periodo', valor)} />
                 <button type="button" className="ai-monitor-btn" onClick={descargarExcel} disabled={descargando || porCampania.length === 0}
                     title={campaniaId ? 'Campaña abierta: resumen, empleados y cada día del mes' : 'Todas las campañas: resumen, empleados y cada día del mes'}>
                     <Download size={15} strokeWidth={2} /> {descargando ? 'Descargando…' : 'Descargar Excel'}
@@ -251,8 +249,9 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
     const rutaTrazabilidad = useRutaTrazabilidad();
     const [busqueda, setBusqueda] = useState('');
     const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
-    // Persona cuya estadística está abierta (clic en su nombre, §105).
+    // Persona cuya estadística está abierta (clic en su nombre, §105) y el botón que la abrió (recupera el foco).
     const [abierto, setAbierto] = useState(null);
+    const abrirEstadistica = useCallback((e, origen) => setAbierto({ e, origen }), []);
     const cerrarEstadistica = useCallback(() => setAbierto(null), []);
 
     // Centro de costo (los horarios se definen por centro, §46) y cargo (§85).
@@ -272,6 +271,8 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
     }, [filtroCC.filtrados, busqueda]);
 
     const t = fila?.totales;
+    // KPIs sobre las personas filtradas (§106), como en el histórico de los jefes.
+    const totalesFiltrados = useMemo(() => totalesDeEmpleados(empleados), [empleados]);
     // Para las estadísticas por centro de costo: búsqueda y cargo aplicados, pero no el centro (un clic en uno lo elige).
     const sinFiltroCentro = useMemo(() => {
         const q = busqueda.trim().toLowerCase();
@@ -318,6 +319,7 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
                         <p className="ai-modal-sub">
                             {nombrePeriodo(periodo)}
                             {campania && ` · ${campania.empleados.length} empleado${campania.empleados.length === 1 ? '' : 's'}`}
+                            {t && ` · puntualidad ${tendenciaTexto(t, fila.anterior, periodoAnterior)}`}
                         </p>
                     </div>
                     <button type="button" className="ai-icon-btn" onClick={onClose} aria-label="Cerrar"><X size={18} strokeWidth={1.75} /></button>
@@ -328,22 +330,7 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
                         <CargandoVista />
                     ) : (
                         <>
-                            {t && (
-                                <Mosaicos>
-                                    <Mosaico
-                                        color={t.porcentaje_puntualidad == null ? TONO.suave : t.porcentaje_puntualidad >= 90 ? TONO.exito : t.porcentaje_puntualidad >= 75 ? TONO.alerta : TONO.peligro}
-                                        icono={Clock} valor={t.porcentaje_puntualidad != null ? `${t.porcentaje_puntualidad}%` : '—'} label="Puntualidad"
-                                        detalle={tendenciaTexto(t, fila.anterior, periodoAnterior)}
-                                    />
-                                    <Mosaico color="conectado" icono={BarChart3} valor={t.dias_trabajados} label="Días trabajados" />
-                                    <Mosaico color={t.ausencias > 0 ? 'no_llego' : TONO.suave} icono={CalendarX} valor={t.ausencias} label="Ausencias" />
-                                    <Mosaico color="novedad" icono={ClipboardList} valor={t.dias_novedad || 0} label="Días con novedad" />
-                                    <Mosaico color="descanso" icono={Moon} valor={t.dias_descanso || 0} label="Días de descanso" />
-                                    <Mosaico color={t.dias_tarde > 0 ? 'almuerzo' : TONO.suave} icono={Timer} valor={t.dias_tarde} label="Días tarde" />
-                                    <Mosaico color={TONO.info} icono={Clock} valor={hFmt(t.minutos_trabajados)} label="Horas trabajadas" />
-                                    <Mosaico color={TONO.acento} icono={Clock} valor={hFmt(t.minutos_extra)} label="Horas extra" />
-                                </Mosaicos>
-                            )}
+                            <KpisHistorico t={totalesFiltrados} enCurso={periodo === periodoActual()} />
 
                             <div className="ai-row" style={{ justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                                 <div className="ai-row" style={{ gap: 12, flex: 1, flexWrap: 'wrap' }}>
@@ -362,32 +349,17 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
                                 </button>
                             </div>
 
-                            <div className="ai-panel">
-                                <div className="ai-panel-head">
-                                    <h3 className="ai-panel-title">Calendario diario <span className="ai-muted" style={{ fontWeight: 400, fontSize: 13 }}>· clic en un día para ver su trazabilidad</span></h3>
-                                    <div className="ai-row" style={{ gap: 12, flexWrap: 'wrap' }}>
-                                        {['puntual', 'tarde', 'ausente', 'novedad', 'descanso', 'libre', 'programado', 'curso_puntual', 'curso_tarde', 'pendiente'].map((k) => (
-                                            <span key={k} className="ai-row" style={{ gap: 5, fontSize: 12, color: 'var(--ink-muted)' }}>
-                                                <i style={{ width: 12, height: 12, borderRadius: 3, background: CELDA[k].bg, display: 'inline-block' }} />{CELDA[k].label}
-                                            </span>
-                                        ))}
-                                        <span className="ai-row" style={{ gap: 5, fontSize: 12, color: 'var(--ink-muted)' }}>
-                                            <i style={{ width: 8, height: 8, borderRadius: '50%', background: COLOR_CAMBIO_TURNO, display: 'inline-block' }} />Trabajado con cambio de turno
-                                        </span>
-                                    </div>
-                                </div>
-                                {/* Misma grilla que el histórico de los jefes (§105.1): semanas desplegables y personal por centro de costo. */}
-                                <GrillaHistorico
-                                    periodo={periodo} hoy={hoy} grupos={gruposCentro}
-                                    subtitulo={(e) => (e.cargo ? primeraMayuscula(e.cargo) : '')}
-                                    onNombre={setAbierto}
-                                    hrefDia={(e, fecha) => `${rutaTrazabilidad}/${e.users_company_id}?fecha=${fecha}`}
-                                    tituloExtra={(e, fecha) => {
-                                        const turno = turnosDe.get(e.users_company_id)?.[fecha];
-                                        return turno ? ` · turno ${turno.es_libre ? 'libre' : turno.es_descanso ? 'descanso' : textoTurno(turno)}` : ' · sin horario';
-                                    }}
-                                />
-                            </div>
+                            {/* Misma grilla que el histórico de los jefes (§105.1): semanas desplegables y personal por centro de costo. */}
+                            <GrillaHistorico
+                                periodo={periodo} hoy={hoy} grupos={gruposCentro} titulo="Calendario diario"
+                                subtitulo={(e) => (e.cargo ? primeraMayuscula(e.cargo) : '')}
+                                onNombre={abrirEstadistica}
+                                hrefDia={(e, fecha) => `${rutaTrazabilidad}/${e.users_company_id}?fecha=${fecha}`}
+                                tituloExtra={(e, fecha) => {
+                                    const turno = turnosDe.get(e.users_company_id)?.[fecha];
+                                    return turno ? ` · turno ${turno.es_libre ? 'libre' : turno.es_descanso ? 'descanso' : textoTurno(turno)}` : ' · sin horario';
+                                }}
+                            />
 
                             {sinFiltroCentro.length > 0 && (
                                 <EstadisticasCentroCosto
@@ -398,8 +370,8 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
 
                             {abierto && (
                                 <EstadisticaEmpleadoModal
-                                    empleado={abierto} periodo={periodo} hoy={hoy} onClose={cerrarEstadistica}
-                                    hrefDia={(fecha) => `${rutaTrazabilidad}/${abierto.users_company_id}?fecha=${fecha}`}
+                                    empleado={abierto.e} origen={abierto.origen} periodo={periodo} hoy={hoy} onClose={cerrarEstadistica}
+                                    hrefDia={(fecha) => `${rutaTrazabilidad}/${abierto.e.users_company_id}?fecha=${fecha}`}
                                 />
                             )}
                         </>

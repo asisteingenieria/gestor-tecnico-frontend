@@ -1,41 +1,100 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, CalendarDays } from 'lucide-react';
 import { nombrePropio } from '../../utils/formatoRRHH';
-import { CELDA, claseDia, tardeExacto } from '../../utils/llegadaAsistencia';
-import { textoNovedadAprobada, COLOR_CAMBIO_TURNO } from '../../utils/novedadesAsistencia';
+import { tardeExacto } from '../../utils/llegadaAsistencia';
+import { textoNovedadAprobada } from '../../utils/novedadesAsistencia';
 import { semanasDelMes, CATEGORIAS_DIA, estadisticaDias, diasDeSemana } from '../../utils/historicoSemanas';
+import { estadoVisual, textoQueCabe, resumenSemanaCerrada, ANCHO_ESTRECHO } from '../../utils/historicoVisual';
 
-const LINEA = '1px solid var(--border)';
-const LINEA_SEMANA = '2px solid var(--ink-subtle)';
-const FONDO = 'var(--surface-100)';
-const FIJA = { position: 'sticky', left: 0, background: FONDO, zIndex: 2 };
+const ANCHO_NOMBRE = 210;
+const ANCHO_CERRADA = 66;
+const ANCHO_RESUMEN = 56;
+const DIA_MINIMO = 38;
+const LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const DIAS_LARGOS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
 // La semana de hoy si hoy es de este mes; en un mes que ya pasó, ninguna (se abren todas).
 const semanaDeHoy = (semanas, hoy) => semanas.find((s) => s.enMes.includes(hoy)) || null;
+const indiceDia = (f) => (new Date(`${f}T00:00:00Z`).getUTCDay() + 6) % 7;
+const fechaLarga = (f) => `${DIAS_LARGOS[indiceDia(f)]} ${Number(f.slice(8))} de ${MESES[Number(f.slice(5, 7)) - 1]}`;
+const rangoSemana = (s) => `${Number(s.lunes.slice(8))}–${Number(s.domingo.slice(8))}`;
 
-// "2026-11-24 · Llegó tarde (+5 min) · Incapacidad · Cambio de turno #4 aprobado · 10:00–17:30"
-function tituloDia(fecha, celda, clase) {
-    if (!celda) return `${fecha} · sin jornada`;
-    const cfg = clase ? CELDA[clase] : null;
-    const partes = [`${fecha} · ${cfg?.label || celda.estado}${celda.minutos_tarde > 0 ? ` (+${tardeExacto(celda.segundos_tarde, celda.minutos_tarde)})` : ''}`];
-    if (celda.novedad) partes.push(celda.novedad.tipo);
-    if (celda.novedad_asistencia) partes.push(textoNovedadAprobada(celda.novedad_asistencia));
-    return partes.join(' · ');
+// "Laura Gómez · jueves 26 de noviembre · Llegó tarde · +5 min 54 s · Cambio de turno #4 aprobado · turno 07:00–16:00"
+function tituloDia(e, fecha, celda, visual, extra) {
+    const partes = [nombrePropio(e.nombre), fechaLarga(fecha), visual.label];
+    if (celda?.minutos_tarde > 0) partes.push(`+${tardeExacto(celda.segundos_tarde, celda.minutos_tarde)}`);
+    if (celda?.novedad && celda.estado !== 'novedad') partes.push(`Novedad RRHH: ${celda.novedad.tipo}`);
+    if (celda?.novedad_asistencia) partes.push(textoNovedadAprobada(celda.novedad_asistencia));
+    return partes.join(' · ') + (extra || '') + ' · clic para ver la trazabilidad';
 }
 
+// Leyenda: los estados frecuentes en el encabezado y el resto en "Leyenda".
+const FRECUENTES = [
+    { estilo: 'puntual', texto: 'Puntual' }, { estilo: 'tarde', texto: 'Tarde' }, { estilo: 'ausente', texto: 'Ausente' },
+    { estilo: 'novedad', texto: 'Incapacidad' }, { estilo: 'descanso', texto: 'Descanso' }, { estilo: 'libre', texto: 'Libre' },
+    { estilo: 'cambio', texto: 'Cambio de turno' }
+];
+const TODOS = [
+    { estilo: 'puntual', texto: 'Puntual', label: 'Llegó a tiempo (sin tolerancia)' },
+    { estilo: 'tarde', texto: 'Tarde', label: 'Llegó tarde; el retraso exacto en el detalle' },
+    { estilo: 'ausente', texto: 'Ausente', label: 'Tenía turno y no vino' },
+    { estilo: 'novedad', texto: 'Incap. / Vac.', label: 'Novedad de RRHH (incapacidad, vacaciones, licencia, suspensión); no es ausencia' },
+    { estilo: 'descanso', texto: 'Descanso', label: 'Descanso de su malla' },
+    { estilo: 'libre', texto: 'Libre', label: 'Libre aprobado (novedad de asistencia)' },
+    { estilo: 'cambio', texto: 'Cambio', label: 'Cambio de turno aprobado para un día que viene' },
+    { estilo: 'puntual', conCambio: true, texto: 'Puntual ⇄', label: 'Trabajado con un cambio de turno aprobado' },
+    { estilo: 'turno', texto: 'En turno', label: 'Hoy, trabajando; la barra dice cómo llegó (verde o ámbar, "▲" si tarde)' },
+    { estilo: 'pendiente', texto: 'Sin cerrar', label: 'Jornada sin cerrar' },
+    { estilo: 'vacio', texto: '—', label: 'Sin jornada' }
+];
+
+const Leyenda = () => {
+    const [abierta, setAbierta] = useState(false);
+    const ref = useRef(null);
+    useEffect(() => {
+        if (!abierta) return undefined;
+        const fuera = (ev) => { if (ref.current && !ref.current.contains(ev.target)) setAbierta(false); };
+        const escape = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); setAbierta(false); } };
+        document.addEventListener('mousedown', fuera);
+        window.addEventListener('keydown', escape, true);
+        return () => { document.removeEventListener('mousedown', fuera); window.removeEventListener('keydown', escape, true); };
+    }, [abierta]);
+    return (
+        <div className="hist-leyenda" ref={ref} aria-label="Colores del calendario">
+            {FRECUENTES.map((l) => <span key={l.estilo} className={`hist-est hist-est--${l.estilo}`}>{l.texto}</span>)}
+            <span style={{ fontSize: 12, color: 'var(--hist-text-muted)' }}>— Sin jornada</span>
+            <button type="button" className="hist-leyenda-mas" aria-expanded={abierta} onClick={() => setAbierta((a) => !a)}>Leyenda</button>
+            {abierta && (
+                <div className="hist-leyenda-pop" role="dialog" aria-label="Leyenda completa">
+                    {TODOS.map((l) => (
+                        <React.Fragment key={l.texto}>
+                            <span className={`hist-est hist-est--${l.estilo}${l.conCambio ? ' hist-est--con-cambio' : ''}`}>{l.texto}</span>
+                            <span>{l.label}</span>
+                        </React.Fragment>
+                    ))}
+                    <span className="hist-est hist-est--ausente" style={{ height: 34 }}><span>2 aus.</span><span>1 tarde</span></span>
+                    <span>Semana cerrada: el color de lo más grave (ausente, tarde, novedad, puntual, descanso). Clic para abrirla</span>
+                </div>
+            )}
+        </div>
+    );
+};
+
 /**
- * Grilla día × persona del histórico de asistencia (asistencia.md §105.1), la misma para jefes, directores y
- * coordinadores (EquipoMensual) y para financiera y Workforce (AsistenciaMensual):
- * - filas y columnas con línea, y una más gruesa entre semanas (lunes a domingo);
- * - la semana de hoy abierta y las demás cerradas en una columna con su resumen (barra por estados); un clic en la
- *   semana la abre o la cierra, y "Ver todas" / "Solo la actual" cambian todas. En un mes ya cerrado se abren todas;
- * - el personal agrupado (por centro de costo o cargo) con cada grupo desplegable.
+ * Grilla día × persona del histórico de asistencia (asistencia.md §105.1 y §106, kit de diseño), la misma para jefes,
+ * directores y coordinadores (EquipoMensual) y para financiera y Workforce (AsistenciaMensual):
+ * - cuadros llenos con texto (completo si cabe, abreviado si no), líneas en filas y columnas y una gruesa por semana;
+ * - la semana de hoy abierta (y centrada) y las demás cerradas en una columna con su resumen; en un mes ya cerrado,
+ *   todas abiertas;
+ * - el personal agrupado (por centro de costo o cargo) con grupos desplegables; encabezados, grupo y nombres fijos;
+ * - columnas finales Punt. % y Aus. del mes hasta hoy.
  * `grupos` = [{ nombre, empleados }] (nombre null = sin encabezado). `hrefDia(e, fecha)` = su trazabilidad,
  * `subtitulo(e)` = la línea bajo el nombre, `tituloExtra(e, fecha)` = texto que se suma al del día (p. ej. el turno),
- * `onNombre(e)` = clic en el nombre (su estadística).
+ * `onNombre(e, boton)` = clic en el nombre (su estadística; el botón recibe el foco al cerrarla).
  */
-const GrillaHistorico = ({ periodo, hoy, grupos, hrefDia, subtitulo, tituloExtra, onNombre, etiquetaGrupo = (n) => n }) => {
+const GrillaHistorico = ({ periodo, hoy, grupos, hrefDia, subtitulo, tituloExtra, onNombre, etiquetaGrupo = (n) => n, titulo = 'Calendario del mes' }) => {
     const semanas = useMemo(() => semanasDelMes(periodo), [periodo]);
     const actual = semanaDeHoy(semanas, hoy);
     const todasAbiertas = useMemo(() => new Set(semanas.map((s) => s.lunes)), [semanas]);
@@ -56,63 +115,97 @@ const GrillaHistorico = ({ periodo, hoy, grupos, hrefDia, subtitulo, tituloExtra
         return siguiente;
     });
 
-    const columnas = 1 + semanas.reduce((a, s) => a + (abiertas.has(s.lunes) ? s.enMes.length : 1), 0);
-    const conGrupos = grupos.some((g) => g.nombre);
-    const porFecha = (e) => Object.fromEntries((e.dias || []).map((d) => [d.fecha, d]));
+    // Ancho de cada columna de día según lo que hay: decide texto completo o abreviado (nunca menos de 38 px).
+    const scrollRef = useRef(null);
+    const [anchoVisible, setAnchoVisible] = useState(1200);
+    useLayoutEffect(() => {
+        const el = scrollRef.current;
+        if (!el) return undefined;
+        const medir = () => setAnchoVisible(el.clientWidth);
+        medir();
+        const obs = new ResizeObserver(medir);
+        obs.observe(el);
+        return () => obs.disconnect();
+    }, []);
+    const diasAbiertos = semanas.reduce((a, s) => a + (abiertas.has(s.lunes) ? s.enMes.length : 0), 0);
+    const cerradas = semanas.filter((s) => !abiertas.has(s.lunes)).length;
+    // Bordes: 1 px por columna, 3 px por semana y por el bloque de resumen, y un margen por redondeos.
+    const bordes = (diasAbiertos + cerradas + 3) * 1 + (semanas.length + 1) * 3 + 12;
+    const anchoDia = diasAbiertos > 0
+        ? Math.max(DIA_MINIMO, Math.floor((anchoVisible - ANCHO_NOMBRE - cerradas * ANCHO_CERRADA - 2 * ANCHO_RESUMEN - bordes) / diasAbiertos))
+        : DIA_MINIMO;
 
-    const boton = { all: 'unset', cursor: 'pointer' };
-    const botonBarra = 'ai-btn ai-btn--secondary ai-btn--sm';
+    // Foco en la semana actual: al abrir el mes, se desplaza para que quede visible y centrada.
+    const thSemana = useRef({});
+    const lunesActual = actual?.lunes;
+    useEffect(() => {
+        const el = scrollRef.current;
+        const th = lunesActual ? thSemana.current[lunesActual] : null;
+        if (!el || !th) return;
+        const visible = el.clientWidth - ANCHO_NOMBRE;
+        el.scrollLeft = Math.max(0, th.offsetLeft - ANCHO_NOMBRE - (visible - th.offsetWidth) / 2);
+    }, [periodo, lunesActual]);
+
+    const columnas = 1 + semanas.reduce((a, s) => a + (abiertas.has(s.lunes) ? s.enMes.length : 1), 0) + 2;
+    const conGrupos = grupos.some((g) => g.nombre);
 
     return (
-        <div style={{ padding: '4px 12px 12px' }}>
-            <div className="ai-row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '6px 0 10px', fontSize: 12 }}>
-                <span className="ai-muted">Semanas:</span>
-                <button type="button" className={botonBarra} onClick={() => fijarAbiertas(todasAbiertas)} disabled={abiertas.size === semanas.length}>Ver todas</button>
-                {actual && <button type="button" className={botonBarra} onClick={() => fijarAbiertas(soloActual)}>Solo la actual</button>}
+        <section className="hist-panel" aria-label={titulo}>
+            <div className="hist-panel-head">
+                <h3 className="hist-panel-title"><CalendarDays size={17} strokeWidth={2} aria-hidden="true" /> {titulo}</h3>
+                <Leyenda />
+            </div>
+            <div className="hist-panel-head" style={{ paddingTop: 8, paddingBottom: 8, gap: 8, fontSize: 12.5 }}>
+                <span style={{ color: 'var(--hist-text-muted)' }}>Semanas</span>
+                <button type="button" className="hist-btn" onClick={() => fijarAbiertas(todasAbiertas)} disabled={abiertas.size === semanas.length}>Ver todas</button>
+                {actual && <button type="button" className="hist-btn" onClick={() => fijarAbiertas(soloActual)} disabled={abiertas.size === 1 && abiertas.has(actual.lunes)}>Solo la actual</button>}
                 {conGrupos && (
                     <>
-                        <span className="ai-muted" style={{ marginLeft: 12 }}>Grupos:</span>
-                        <button type="button" className={botonBarra} onClick={() => setCerrados(new Set())} disabled={cerrados.size === 0}>Desplegar todos</button>
-                        <button type="button" className={botonBarra} onClick={() => setCerrados(new Set(grupos.map((g) => g.nombre)))}>Contraer todos</button>
+                        <span style={{ color: 'var(--hist-text-muted)', marginLeft: 10 }}>Grupos</span>
+                        <button type="button" className="hist-btn" onClick={() => setCerrados(new Set())} disabled={cerrados.size === 0}>Desplegar todos</button>
+                        <button type="button" className="hist-btn" onClick={() => setCerrados(new Set(grupos.map((g) => g.nombre)))} disabled={cerrados.size === grupos.length}>Contraer todos</button>
                     </>
                 )}
-                <span className="ai-muted" style={{ marginLeft: 'auto' }}>Clic en una semana para abrirla o cerrarla · en un nombre, su estadística</span>
+                <span style={{ marginLeft: 'auto', color: 'var(--hist-text-muted)' }}>Clic en una semana la abre o la cierra · en un nombre, su estadística · en un día, su trazabilidad</span>
             </div>
 
-            <div style={{ overflowX: 'auto' }}>
-                <table style={{ borderCollapse: 'collapse', fontSize: 11, width: '100%', border: LINEA }}>
+            <div className="hist-scroll" ref={scrollRef}>
+                <table className="hist-tabla">
                     <thead>
-                        <tr>
-                            <th rowSpan={2} style={{ ...FIJA, zIndex: 3, textAlign: 'left', width: 230, minWidth: 200, padding: '4px 8px', border: LINEA, color: 'var(--mon-ink)' }}>Empleado</th>
+                        <tr className="hist-fila-semanas">
+                            <th rowSpan={2} className="hist-col-nombre" style={{ width: ANCHO_NOMBRE }}>Empleado</th>
                             {semanas.map((s) => {
                                 const abierta = abiertas.has(s.lunes);
                                 const esActual = actual?.lunes === s.lunes;
+                                const etiqueta = `Semana ${s.numero}: ${s.etiqueta}${esActual ? ' (esta semana)' : ''}`;
                                 return (
-                                    <th key={s.lunes} colSpan={abierta ? s.enMes.length : 1} rowSpan={abierta ? 1 : 2}
-                                        style={{
-                                            border: LINEA, borderLeft: LINEA_SEMANA, padding: '3px 4px', whiteSpace: 'nowrap',
-                                            background: esActual ? 'color-mix(in srgb, var(--primary) 14%, transparent)' : 'var(--surface-0)',
-                                            color: 'var(--mon-ink)', fontSize: 10.5, minWidth: abierta ? undefined : 46
-                                        }}>
-                                        <button type="button" onClick={() => alternarSemana(s.lunes)} style={{ ...boton, display: 'inline-flex', alignItems: 'center', gap: 3, fontWeight: 700 }}
-                                            title={`Semana ${s.numero}: ${s.etiqueta}${esActual ? ' (esta semana)' : ''} · clic para ${abierta ? 'cerrarla' : 'abrirla'}`}>
-                                            {abierta ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-                                            {abierta && s.enMes.length >= 3 ? `Sem ${s.numero} · ${s.etiqueta}${esActual ? ' · esta semana' : ''}` : `S${s.numero}`}
+                                    <th key={s.lunes} ref={(el) => { thSemana.current[s.lunes] = el; }}
+                                        colSpan={abierta ? s.enMes.length : 1} rowSpan={abierta ? 1 : 2}
+                                        className="hist-linea-semana" style={abierta ? undefined : { width: ANCHO_CERRADA, minWidth: ANCHO_CERRADA }}>
+                                        <button type="button" className="hist-sem-btn" onClick={() => alternarSemana(s.lunes)} aria-expanded={abierta}
+                                            title={`${etiqueta} · clic para ${abierta ? 'cerrarla' : 'abrirla'}`} aria-label={`${etiqueta}, ${abierta ? 'abierta' : 'cerrada'}`}
+                                            style={abierta ? undefined : { flexDirection: 'column', gap: 0 }}>
+                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                                                {abierta ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
+                                                S{s.numero}{abierta && s.enMes.length >= 2 ? ` · ${rangoSemana(s)}` : ''}
+                                            </span>
+                                            {!abierta && <span style={{ fontWeight: 500, fontSize: 10.5, color: 'var(--hist-text-muted)' }}>{rangoSemana(s)}</span>}
                                         </button>
                                     </th>
                                 );
                             })}
+                            <th rowSpan={2} className="hist-resumen hist-linea-semana" title="Puntualidad del mes hasta hoy: días puntuales / días trabajados">Punt.<br />%</th>
+                            <th rowSpan={2} className="hist-resumen" title="Ausencias del mes hasta hoy">Aus.</th>
                         </tr>
-                        <tr>
+                        <tr className="hist-fila-dias">
                             {semanas.filter((s) => abiertas.has(s.lunes)).flatMap((s) => s.enMes.map((f, i) => {
-                                const esHoy = f === hoy;
-                                const finde = [0, 6].includes(new Date(`${f}T00:00:00Z`).getUTCDay());
+                                const d = indiceDia(f);
+                                const clase = [i === 0 ? 'hist-linea-semana' : '', d >= 5 ? 'hist-finde' : '', f === hoy ? 'hist-hoy' : ''].filter(Boolean).join(' ');
                                 return (
-                                    <th key={f} title={esHoy ? 'Hoy' : undefined} style={{
-                                        border: LINEA, borderLeft: i === 0 ? LINEA_SEMANA : LINEA, minWidth: 22, padding: '2px 0', textAlign: 'center',
-                                        background: esHoy ? 'var(--primary)' : FONDO, color: esHoy ? '#fff' : finde ? 'var(--ink-subtle)' : 'var(--mon-ink)',
-                                        fontWeight: finde && !esHoy ? 400 : 700
-                                    }}>{Number(f.slice(8))}</th>
+                                    <th key={f} className={clase} style={{ minWidth: anchoDia, width: anchoDia }} title={f === hoy ? `Hoy, ${fechaLarga(f)}` : fechaLarga(f)}>
+                                        <span className="hist-dia-letra">{LETRAS[d]}</span>
+                                        <span className="hist-dia-num">{Number(f.slice(8))}</span>
+                                    </th>
                                 );
                             }))}
                         </tr>
@@ -123,82 +216,80 @@ const GrillaHistorico = ({ periodo, hoy, grupos, hrefDia, subtitulo, tituloExtra
                             return (
                                 <React.Fragment key={g.nombre || 'todos'}>
                                     {g.nombre && (
-                                        <tr>
-                                            <td colSpan={columnas} className="ai-monitor-grupo" style={{ border: LINEA, padding: '5px 8px' }}>
-                                                <button type="button" onClick={() => alternarGrupo(g.nombre)} style={{ ...boton, position: 'sticky', left: 8, display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                                                    title={cerrado ? 'Desplegar' : 'Contraer'} aria-expanded={!cerrado}>
-                                                    {cerrado ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                                        <tr className="hist-grupo">
+                                            <td colSpan={columnas}>
+                                                <button type="button" className="hist-grupo-btn" onClick={() => alternarGrupo(g.nombre)} aria-expanded={!cerrado}
+                                                    title={cerrado ? 'Desplegar' : 'Contraer'}>
+                                                    {cerrado ? <ChevronRight size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
                                                     <span>{etiquetaGrupo(g.nombre)}</span>
-                                                    <span className="ai-monitor-grupo-n">· {g.empleados.length} {g.empleados.length === 1 ? 'persona' : 'personas'}</span>
+                                                    <span className="hist-grupo-n">· {g.empleados.length} {g.empleados.length === 1 ? 'persona' : 'personas'}</span>
                                                 </button>
                                             </td>
                                         </tr>
                                     )}
-                                    {!cerrado && g.empleados.map((e) => {
-                                        const mapa = porFecha(e);
-                                        const sub = subtitulo?.(e);
-                                        return (
-                                            <tr key={e.users_company_id}>
-                                                <td style={{ ...FIJA, border: LINEA, padding: '3px 8px', whiteSpace: 'nowrap', maxWidth: 230, overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--mon-ink)' }}>
-                                                    <button type="button" onClick={() => onNombre(e)} title={`${nombrePropio(e.nombre)} · clic para ver su estadística`}
-                                                        style={{ ...boton, display: 'block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                                        <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: 700, textDecoration: 'underline', textDecorationColor: 'var(--border)', textUnderlineOffset: 2 }}>{nombrePropio(e.nombre)}</div>
-                                                        {sub && <div className="ai-muted" style={{ fontSize: 10, overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</div>}
-                                                    </button>
-                                                </td>
-                                                {semanas.map((s) => {
-                                                    if (!abiertas.has(s.lunes)) {
-                                                        // Semana cerrada: una barra con cómo fueron sus días (completa, aunque cruce de mes).
-                                                        const est = estadisticaDias(diasDeSemana(e, s), hoy);
-                                                        const conDatos = CATEGORIAS_DIA.filter((c) => est[c.id] > 0);
-                                                        const total = conDatos.reduce((a, c) => a + est[c.id], 0);
-                                                        const futura = s.lunes > hoy;
-                                                        const titulo = `Semana ${s.numero} (${s.etiqueta}): ${futura ? 'todavía no llega' : total ? conDatos.map((c) => `${est[c.id]} ${c.label.toLowerCase()}`).join(', ') : 'sin días registrados'}${est.programados ? ` · ${est.programados} con novedad aprobada` : ''} · clic para abrirla`;
-                                                        return (
-                                                            <td key={s.lunes} style={{ border: LINEA, borderLeft: LINEA_SEMANA, padding: '3px 4px', cursor: 'pointer', background: 'var(--surface-0)' }}
-                                                                onClick={() => alternarSemana(s.lunes)} title={titulo}>
-                                                                {futura ? (
-                                                                    est.programados > 0 && <div style={{ height: 10, borderRadius: 3, background: CELDA.programado.bg }} />
-                                                                ) : (
-                                                                    <div style={{ display: 'flex', height: 10, borderRadius: 3, overflow: 'hidden', border: total ? 'none' : '1px dashed var(--border)' }}>
-                                                                        {conDatos.map((c) => <span key={c.id} style={{ flex: est[c.id], background: c.color }} />)}
-                                                                    </div>
-                                                                )}
-                                                            </td>
-                                                        );
-                                                    }
-                                                    return s.enMes.map((f, i) => {
-                                                        const celda = mapa[f];
-                                                        const clase = claseDia(celda);
-                                                        const cfg = clase ? CELDA[clase] : null;
-                                                        const titulo = tituloDia(f, celda, clase) + (tituloExtra ? tituloExtra(e, f) : '');
-                                                        // Punto azul: día con jornada cuyo turno salió de un cambio de turno aprobado (§103.2).
-                                                        const conCambio = celda?.novedad_asistencia?.tipo === 'cambio_turno' && clase !== 'programado';
-                                                        return (
-                                                            <td key={f} style={{ border: LINEA, borderLeft: i === 0 ? LINEA_SEMANA : LINEA, padding: 2, background: f === hoy ? 'color-mix(in srgb, var(--primary) 8%, transparent)' : undefined }}>
-                                                                <Link to={hrefDia(e, f)} title={titulo} aria-label={titulo}
-                                                                    style={{
-                                                                        display: 'block', width: '100%', minWidth: 16, height: 18, borderRadius: 3, position: 'relative',
-                                                                        background: cfg ? cfg.bg : 'transparent'
-                                                                    }}>
-                                                                    {conCambio && (
-                                                                        <span aria-hidden="true" style={{ position: 'absolute', top: -2, right: -2, width: 7, height: 7, borderRadius: '50%', background: COLOR_CAMBIO_TURNO, boxShadow: `0 0 0 1.5px ${FONDO}` }} />
-                                                                    )}
-                                                                </Link>
-                                                            </td>
-                                                        );
-                                                    });
-                                                })}
-                                            </tr>
-                                        );
-                                    })}
+                                    {!cerrado && g.empleados.map((e) => (
+                                        <FilaPersona key={e.users_company_id} e={e} semanas={semanas} abiertas={abiertas} hoy={hoy} anchoDia={anchoDia}
+                                            sub={subtitulo?.(e)} hrefDia={hrefDia} tituloExtra={tituloExtra}
+                                            onNombre={onNombre} alternarSemana={alternarSemana} />
+                                    ))}
                                 </React.Fragment>
                             );
                         })}
                     </tbody>
                 </table>
             </div>
-        </div>
+        </section>
+    );
+};
+
+const FilaPersona = ({ e, semanas, abiertas, hoy, anchoDia, sub, hrefDia, tituloExtra, onNombre, alternarSemana }) => {
+    const mapa = Object.fromEntries((e.dias || []).map((d) => [d.fecha, d]));
+    const mes = estadisticaDias(e.dias || [], hoy);
+    return (
+        <tr className="hist-fila">
+            <td className="hist-col-nombre">
+                <button type="button" className="hist-nombre-btn" onClick={(ev) => onNombre(e, ev.currentTarget)}
+                    title={`${nombrePropio(e.nombre)} · clic para ver su estadística`}>
+                    <div className="hist-nombre">{nombrePropio(e.nombre)}</div>
+                    {sub && <div className="hist-sub">{sub}</div>}
+                </button>
+            </td>
+            {semanas.map((s) => {
+                if (!abiertas.has(s.lunes)) {
+                    // Semana cerrada: un cuadro con lo más grave de la semana (completa, aunque cruce de mes).
+                    const futura = s.lunes > hoy;
+                    const r = resumenSemanaCerrada(diasDeSemana(e, s), hoy, futura);
+                    const desglose = futura
+                        ? (r.est.programados ? `${r.est.programados} día${r.est.programados === 1 ? '' : 's'} con novedad aprobada` : 'todavía no llega')
+                        : (CATEGORIAS_DIA.filter((c) => r.est[c.id] > 0).map((c) => `${r.est[c.id]} ${c.label.toLowerCase()}`).join(', ') || 'sin días registrados');
+                    const texto = `${nombrePropio(e.nombre)} · semana ${s.numero} (${s.etiqueta}): ${desglose} · clic para abrirla`;
+                    return (
+                        <td key={s.lunes} className="hist-celda hist-celda--cerrada hist-linea-semana">
+                            <button type="button" className={`hist-est hist-est--${r.estilo}`} style={{ width: '100%', height: 34 }}
+                                onClick={() => alternarSemana(s.lunes)} title={texto} aria-label={texto}>
+                                {r.lineas.map((l) => <span key={l}>{l}</span>)}
+                            </button>
+                        </td>
+                    );
+                }
+                return s.enMes.map((f, i) => {
+                    const celda = mapa[f];
+                    const visual = estadoVisual(celda);
+                    const texto = tituloDia(e, f, celda, visual, tituloExtra ? tituloExtra(e, f) : '');
+                    const clases = ['hist-est', `hist-est--${visual.estilo}`, visual.conCambio ? 'hist-est--con-cambio' : '',
+                        visual.estilo === 'turno' && visual.tarde ? 'hist-est--turno-tarde' : ''].filter(Boolean).join(' ');
+                    return (
+                        <td key={f} className={`hist-celda${i === 0 ? ' hist-linea-semana' : ''}${f === hoy ? ' hist-celda--hoy' : ''}${anchoDia - 4 < ANCHO_ESTRECHO ? ' hist-celda--estrecha' : ''}`}>
+                            <Link to={hrefDia(e, f)} className={clases} title={texto} aria-label={texto}>
+                                {textoQueCabe(visual, anchoDia - 4)}
+                            </Link>
+                        </td>
+                    );
+                });
+            })}
+            <td className={`hist-resumen hist-linea-semana${mes.puntualidad == null ? ' hist-resumen--cero' : ''}`}>{mes.puntualidad != null ? `${mes.puntualidad} %` : '—'}</td>
+            <td className={`hist-resumen${mes.ausente > 0 ? ' hist-resumen--alerta' : ' hist-resumen--cero'}`}>{mes.ausente}</td>
+        </tr>
     );
 };
 
