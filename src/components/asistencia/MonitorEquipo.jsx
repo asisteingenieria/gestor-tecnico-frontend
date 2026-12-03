@@ -14,8 +14,9 @@ import { useAlcanceEquipo, paramsAlcance, sufijoAlcance } from '../../hooks/useA
 import NovedadChip from './NovedadChip';
 import { CeldaLogin, CeldaTiempoTotal, CeldasEstado } from './CeldasMonitor';
 import { SelectoresCentroCargo } from './FiltroCentroCargo';
+import FiltroEstadoMonitor from './FiltroEstadoMonitor';
 import { useFiltroCentroCargo } from '../../hooks/useFiltroCentroCargo';
-import { estadoMonitor, colorMonitor, ORDEN_MONITOR, COLUMNAS_ESTADO, horaLoginDe, usaAsislock, columnasMonitor } from '../../utils/monitorAsistencia';
+import { estadoMonitor, colorMonitor, ORDEN_MONITOR, COLUMNAS_ESTADO, horaLoginDe, usaAsislock, columnasMonitor, pasaFiltroEstado } from '../../utils/monitorAsistencia';
 import { useTiemposEnVivo } from '../../hooks/useTiemposEnVivo';
 import {
     EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, CampoBusqueda, Leyenda,
@@ -74,6 +75,8 @@ const MonitorEquipo = () => {
     const [actualizando, setActualizando] = useState(false);
     const [error, setError] = useState(null);
     const [filtro, setFiltro] = useState(null);
+    // Estado fino (Conectado, Break, No ha llegado, Sin iniciar…), combinable con los mosaicos.
+    const [estadoFino, setEstadoFino] = useState('');
     const [busqueda, setBusqueda] = useState('');
     const [orden, setOrden] = useState({ col: 'nombre', asc: true });
     const pausadoRef = useRef(false);
@@ -122,6 +125,7 @@ const MonitorEquipo = () => {
         let lista = filas;
         const mosaico = MOSAICOS.find((m) => m.id === filtro);
         if (mosaico) lista = lista.filter((f) => mosaico.estados.includes(f.est.clave));
+        lista = lista.filter((f) => pasaFiltroEstado(estadoFino, f));
         const q = busqueda.trim().toLowerCase();
         if (q) lista = lista.filter(({ emp }) => (emp.nombre || '').toLowerCase().includes(q) || emp.cedula?.includes(q));
         const valor = {
@@ -138,7 +142,7 @@ const MonitorEquipo = () => {
             const cmp = typeof va === 'number' ? va - vb : va.localeCompare(vb);
             return (orden.asc ? cmp : -cmp) || (a.emp.nombre || '').localeCompare(b.emp.nombre || '');
         });
-    }, [filas, filtro, busqueda, orden, totalDe, acumuladoDe]);
+    }, [filas, filtro, estadoFino, busqueda, orden, totalDe, acumuladoDe]);
 
     if (loading) {
         return <div className="ai-content"><CargandoVista /></div>;
@@ -181,10 +185,11 @@ const MonitorEquipo = () => {
 
             <BarraFiltros>
                 <CampoBusqueda value={busqueda} onChange={setBusqueda} />
+                <FiltroEstadoMonitor value={estadoFino} onChange={setEstadoFino} filas={filas} />
                 <SelectoresCentroCargo filtro={filtroCC} />
                 <Leyenda items={MOSAICOS.map((m) => ({ id: m.id, color: colorMonitor(m.id), label: m.leyenda }))} />
-                {filtro && (
-                    <button type="button" className="ai-btn ai-btn--secondary ai-btn--sm" onClick={() => setFiltro(null)}>
+                {(filtro || estadoFino) && (
+                    <button type="button" className="ai-btn ai-btn--secondary ai-btn--sm" onClick={() => { setFiltro(null); setEstadoFino(''); }}>
                         Ver todos ({filas.length})
                     </button>
                 )}

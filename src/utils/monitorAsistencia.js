@@ -79,3 +79,22 @@ export function hhmmss(totalSegundos) {
 
 // El login de AsisLock si lo hay; si no, la entrada de la jornada (portal o molinete).
 export const horaLoginDe = (emp) => emp.asislock?.primer_login || emp.entrada_en || null;
+
+// Opciones del filtro "Estado" de Equipo hoy (components/asistencia/FiltroEstadoMonitor): claves de estadoMonitor.
+export const ESTADOS_FILTRO = [
+    { id: 'conectado', label: 'Conectado', claves: ['conectado'] },
+    { id: 'break', label: 'Break', claves: ['break', 'pausa'] },
+    { id: 'bano', label: 'Baño', claves: ['bano'] },
+    { id: 'almuerzo', label: 'Almuerzo', claves: ['almuerzo'] },
+    { id: 'capacitacion', label: 'Capacitación', claves: ['capacitacion'] },
+    { id: 'desconectado', label: 'Desconectado', claves: ['desconectado'] },
+    { id: 'no_llego', label: 'No ha llegado', claves: ['no_llego'] },
+    { id: 'sin_iniciar', label: 'Sin iniciar', claves: ['sin_iniciar'] },
+    { id: 'ausente', label: 'Ausente', claves: ['ausente'] },
+    { id: 'finalizado', label: 'Finalizado', claves: ['finalizado'] },
+    { id: 'novedad', label: 'Novedad RRHH', claves: ['novedad'] },
+    { id: 'descanso', label: 'Descanso o libre', claves: ['descanso'] }
+];
+
+/** ¿La fila `{ emp, est }` está en el estado elegido? Sin estado elegido pasan todas. */
+export const pasaFiltroEstado = (estado, fila) => !estado || !!ESTADOS_FILTRO.find((o) => o.id === estado)?.claves.includes(fila.est.clave);
