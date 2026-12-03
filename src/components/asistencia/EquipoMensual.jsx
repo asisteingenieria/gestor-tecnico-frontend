@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import {
     Users, Clock, CalendarX, AlertTriangle, Download, CalendarRange,
-    CalendarDays, CheckCircle2, Timer, User, Bath, Coffee, Utensils, GraduationCap, Table2, BarChart3, ClipboardList, Moon
+    CalendarDays, CheckCircle2, Timer, ClipboardList, Moon
 } from 'lucide-react';
 import { asistenciaService } from '../../services/api';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
@@ -13,17 +13,19 @@ import SelectorVistaEquipo from './SelectorVistaEquipo';
 import { useBaseEquipo } from '../../utils/rutaEquipo';
 import { CELDA, claseDia, tardeExacto } from '../../utils/llegadaAsistencia';
 import FiltroCampaniaEquipo from './FiltroCampaniaEquipo';
-import GraficasEquipoMes from './GraficasEquipoMes';
-import NovedadChip from './NovedadChip';
-import { etiquetaNovedad, textoNovedadAprobada, COLOR_CAMBIO_TURNO } from '../../utils/novedadesAsistencia';
+import EstadisticaEmpleadoModal from './EstadisticaEmpleadoModal';
+import EstadisticasCentroCosto from './EstadisticasCentroCosto';
+import { semanasDelMes, esLunes } from '../../utils/historicoSemanas';
+import { textoNovedadAprobada, COLOR_CAMBIO_TURNO } from '../../utils/novedadesAsistencia';
 import { useAlcanceEquipo, paramsAlcance, sufijoAlcance, TODAS } from '../../hooks/useAlcanceEquipo';
 import {
     EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, CampoBusqueda, Leyenda,
-    TablaVista, FilaGrupo, AvatarVista, PanelVista, Pastilla, CargandoVista, VistaVacia
+    PanelVista, CargandoVista, VistaVacia
 } from '../ui';
 
 // Histórico del equipo para el jefe (asistencia.md §35): KPIs del mes, un calendario tipo heatmap
-// (día × empleado) agrupado por centro de costo o por cargo, y la tabla detallada por empleado.
+// (día × empleado) agrupado por centro de costo o por cargo y separado por semanas de lunes a domingo, y las
+// estadísticas por centro de costo. Un clic en un nombre abre su estadística: torta del mes y semana por semana (§105).
 // Es la segunda vista de "Equipo"; la primera es hoy en vivo (EquipoAsistencia).
 
 const AZUL = 'var(--primary)';
@@ -85,8 +87,8 @@ const EquipoMensual = () => {
     const [filtroCentro, setFiltroCentro] = useState('');
     const [filtroCargo, setFiltroCargo] = useState('');
     const [agrupar, setAgrupar] = useState('centro_costo');
-    // Detalle por empleado como tabla o como gráficas (mismos datos y filtros).
-    const [vistaDetalle, setVistaDetalle] = useState('tabla');
+    // Persona cuya estadística está abierta (clic en su nombre, §105).
+    const [abierto, setAbierto] = useState(null);
     // Director de Tecnología (§68): su equipo o una campaña. El histórico va campaña por campaña:
     // "Todas las campañas" de la vista Hoy aquí es su equipo.
     const { verTodas, campanias, alcance: alcanceUrl, cambiarAlcance, centroCoordinador } = useAlcanceEquipo();
@@ -125,17 +127,22 @@ const EquipoMensual = () => {
     }, [periodo, cargar]);
 
     const dias = useMemo(() => diasDelMes(periodo), [periodo]);
+    const semanas = useMemo(() => semanasDelMes(periodo), [periodo]);
     const hoy = hoyBogota();
     const todos = useMemo(() => datos?.empleados ?? [], [datos]);
     const centros = useMemo(() => opciones(todos, 'centro_costo'), [todos]);
     const cargos = useMemo(() => opciones(todos, 'cargo'), [todos]);
 
-    const empleados = useMemo(() => {
+    // Las estadísticas por centro de costo usan la búsqueda y el cargo, pero no el centro (un clic en uno lo elige).
+    const sinFiltroCentro = useMemo(() => {
         const q = busqueda.trim().toLowerCase();
         return todos.filter((e) => (!q || String(e.nombre || '').toLowerCase().includes(q) || String(e.documento || '').includes(q))
-            && (!filtroCentro || (e.centro_costo || SIN_DATO.centro_costo) === filtroCentro)
             && (!filtroCargo || (e.cargo || SIN_DATO.cargo) === filtroCargo));
-    }, [todos, busqueda, filtroCentro, filtroCargo]);
+    }, [todos, busqueda, filtroCargo]);
+    const empleados = useMemo(
+        () => sinFiltroCentro.filter((e) => !filtroCentro || (e.centro_costo || SIN_DATO.centro_costo) === filtroCentro),
+        [sinFiltroCentro, filtroCentro]
+    );
 
     const grupos = useMemo(() => {
         if (agrupar === 'ninguno') return [{ nombre: null, empleados }];
@@ -180,6 +187,7 @@ const EquipoMensual = () => {
     };
 
     const filtrando = Boolean(busqueda || filtroCentro || filtroCargo);
+    const cerrarEstadistica = useCallback(() => setAbierto(null), []);
 
     return (
         <div className="ai-content">
@@ -254,15 +262,29 @@ const EquipoMensual = () => {
                             <div className="ai-empty"><p>Nadie coincide con los filtros.</p></div>
                         ) : (
                             <div style={{ overflowX: 'auto', padding: '4px 12px 12px' }}>
-                                <table className="ai-mes-grid" style={{ borderCollapse: 'separate', borderSpacing: 2, fontSize: 11 }}>
+                                <table className="ai-mes-grid" style={{ borderCollapse: 'separate', borderSpacing: 2, fontSize: 11, width: '100%' }}>
                                     <thead>
+                                        {/* Semanas de lunes a domingo (§105): la que cruza de mes muestra su rango completo. */}
+                                        <tr>
+                                            <th style={{ position: 'sticky', left: 0, background: 'var(--surface-100)', zIndex: 1 }} />
+                                            {semanas.map((s) => (
+                                                <th key={s.lunes} colSpan={s.enMes.length} title={`Semana ${s.numero}: ${s.etiqueta}`} style={{
+                                                    fontSize: 10, fontWeight: 700, color: 'var(--mon-ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                                                    background: s.numero % 2 ? 'var(--surface-0)' : 'transparent', borderRadius: 4, padding: '2px 4px',
+                                                    borderLeft: esLunes(s.enMes[0]) && s.enMes[0] !== dias[0].fecha ? '2px solid var(--border)' : undefined
+                                                }}>
+                                                    {s.enMes.length >= 3 ? `Sem ${s.numero} · ${s.etiqueta}` : `S${s.numero}`}
+                                                </th>
+                                            ))}
+                                        </tr>
                                         <tr>
                                             <th style={{ position: 'sticky', left: 0, background: 'var(--surface-100)', textAlign: 'left', zIndex: 1, minWidth: 190, color: 'var(--mon-ink)' }}>Empleado</th>
                                             {dias.map((d) => {
                                                 const esHoy = d.fecha === hoy;
                                                 return (
                                                     <th key={d.d} title={esHoy ? 'Hoy' : undefined} style={{
-                                                        width: 20, textAlign: 'center', borderRadius: 4,
+                                                        minWidth: 18, textAlign: 'center', borderRadius: 4,
+                                                        borderLeft: esLunes(d.fecha) && d.d !== 1 ? '2px solid var(--border)' : undefined,
                                                         color: esHoy ? '#fff' : d.finde ? 'var(--ink-subtle)' : 'var(--mon-ink)',
                                                         background: esHoy ? AZUL : undefined,
                                                         fontWeight: d.finde && !esHoy ? 400 : 700
@@ -290,9 +312,13 @@ const EquipoMensual = () => {
                                                     return (
                                                         <tr key={e.users_company_id}>
                                                             <td style={{ position: 'sticky', left: 0, background: 'var(--surface-100)', zIndex: 1, whiteSpace: 'nowrap', maxWidth: 210, overflow: 'hidden', textOverflow: 'ellipsis', padding: '2px 6px 2px 0', color: 'var(--mon-ink)' }}
-                                                                title={[nombrePropio(e.nombre), e.cargo && primeraMayuscula(e.cargo), e.centro_costo, e.jefe_area && `Jefe: ${nombrePropio(e.jefe_area)}`].filter(Boolean).join(' · ')}>
-                                                                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: 700 }}>{nombrePropio(e.nombre)}</div>
-                                                                {sub && <div className="ai-muted" style={{ fontSize: 10, overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</div>}
+                                                                title={[nombrePropio(e.nombre), e.cargo && primeraMayuscula(e.cargo), e.centro_costo, e.jefe_area && `Jefe: ${nombrePropio(e.jefe_area)}`, 'Clic para ver su estadística'].filter(Boolean).join(' · ')}>
+                                                                {/* Clic en el nombre: su estadística del mes y por semana (§105). */}
+                                                                <button type="button" onClick={() => setAbierto(e)}
+                                                                    style={{ all: 'unset', cursor: 'pointer', display: 'block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                                    <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: 700, textDecoration: 'underline', textDecorationColor: 'var(--border)', textUnderlineOffset: 2 }}>{nombrePropio(e.nombre)}</div>
+                                                                    {sub && <div className="ai-muted" style={{ fontSize: 10, overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</div>}
+                                                                </button>
                                                             </td>
                                                             {dias.map((d) => {
                                                                 const celda = mapa[d.fecha];
@@ -304,12 +330,12 @@ const EquipoMensual = () => {
                                                                 // Punto azul: día con jornada cuyo turno salió de un cambio de turno aprobado (§103.2).
                                                                 const conCambio = celda?.novedad_asistencia?.tipo === 'cambio_turno' && clase !== 'programado';
                                                                 return (
-                                                                    <td key={d.d} style={{ padding: 0 }}>
+                                                                    <td key={d.d} style={{ padding: 0, borderLeft: esLunes(d.fecha) && d.d !== 1 ? '2px solid var(--border)' : undefined, paddingLeft: esLunes(d.fecha) && d.d !== 1 ? 2 : 0 }}>
                                                                         <Link
                                                                             to={`${baseEquipo}/equipo/${e.users_company_id}/trazabilidad?fecha=${d.fecha}${sufijoAlcance(alcance, '&')}`}
                                                                             title={titulo}
                                                                             style={{
-                                                                                display: 'block', width: 18, height: 18, borderRadius: 4, position: 'relative',
+                                                                                display: 'block', width: '100%', minWidth: 16, height: 20, borderRadius: 4, position: 'relative',
                                                                                 background: cfg ? cfg.bg : 'transparent',
                                                                                 border: cfg ? 'none' : '1px dashed var(--border)', margin: '0 auto',
                                                                                 boxShadow: d.fecha === hoy ? `0 0 0 1.5px ${AZUL}` : undefined
@@ -334,128 +360,23 @@ const EquipoMensual = () => {
                         )}
                     </PanelVista>
 
-                    {empleados.length > 0 && (
-                        <div className="ai-monitor-detalle-head">
-                            <h3><User size={18} strokeWidth={2} aria-hidden="true" /> Detalle por empleado</h3>
-                            <div className="ai-seg" role="tablist" aria-label="Ver el detalle como">
-                                {[{ id: 'tabla', label: 'Tabla', icono: Table2 }, { id: 'grafica', label: 'Gráfica', icono: BarChart3 }].map((v) => (
-                                    <span
-                                        key={v.id} role="tab" tabIndex={0} aria-selected={vistaDetalle === v.id}
-                                        className={vistaDetalle === v.id ? 'is-active' : ''} style={{ cursor: 'pointer' }}
-                                        onClick={() => setVistaDetalle(v.id)}
-                                        onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') setVistaDetalle(v.id); }}
-                                    >
-                                        {React.createElement(v.icono, { size: 14, strokeWidth: 1.9 })} {v.label}
-                                    </span>
-                                ))}
-                            </div>
-                        </div>
+                    {sinFiltroCentro.length > 0 && (
+                        <EstadisticasCentroCosto
+                            empleados={sinFiltroCentro} periodo={periodo} hoy={hoy}
+                            activo={filtroCentro} onElegir={setFiltroCentro}
+                        />
                     )}
 
-                    {empleados.length > 0 && vistaDetalle === 'grafica' && (
-                        <PanelVista>
-                            <GraficasEquipoMes
-                                empleados={empleados}
-                                hrefDe={(e) => `${baseEquipo}/equipo/${e.users_company_id}/trazabilidad${sufijoAlcance(alcance)}`}
-                            />
-                        </PanelVista>
-                    )}
-
-                    {empleados.length > 0 && vistaDetalle === 'tabla' && (
-                        <TablaVista
-                            columnas={COLUMNAS_DETALLE}
-                            fija
-                            pie={<>
-                                <td>Total ({totales.empleados})</td>
-                                <td className="ai-monitor-centro">{totales.dias_trabajados}</td>
-                                <td className="ai-monitor-centro">{totales.ausencias}</td>
-                                <td className="ai-monitor-centro">{totales.dias_novedad}</td>
-                                <td className="ai-monitor-centro">{totales.dias_tarde}</td>
-                                <td className="ai-monitor-centro">{totales.porcentaje_puntualidad != null ? `${totales.porcentaje_puntualidad}%` : '—'}</td>
-                                <td className="ai-monitor-centro">{hFmt(totales.minutos_trabajados)}</td>
-                                <td className="ai-monitor-centro">{hFmt(totales.minutos_extra)}</td>
-                                <td className="ai-monitor-centro">{hFmt(totales.minutos_bano)}</td>
-                                <td className="ai-monitor-centro">{hFmt(totales.minutos_break)}</td>
-                                <td className="ai-monitor-centro">{hFmt(totales.minutos_almuerzo)}</td>
-                                <td className="ai-monitor-centro">{hFmt(totales.minutos_capacitacion)}</td>
-                            </>}
-                        >
-                                    {grupos.map((g) => (
-                                        <React.Fragment key={g.nombre || 'todos'}>
-                                            {g.nombre && (
-                                                <FilaGrupo colSpan={COLUMNAS_DETALLE.length} nombre={agrupar === 'cargo' ? primeraMayuscula(g.nombre) : g.nombre} cantidad={g.empleados.length} />
-                                            )}
-                                            {g.empleados.map((e) => (
-                                                <tr key={e.users_company_id}>
-                                                    <td className="ai-monitor-nombre">
-                                                        <Link to={`${baseEquipo}/equipo/${e.users_company_id}/trazabilidad${sufijoAlcance(alcance)}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 10, textDecoration: 'none', color: 'inherit' }}>
-                                                            <AvatarVista />
-                                                            <span>
-                                                                <div>
-                                                                    {nombrePropio(e.nombre).toUpperCase()}
-                                                                    {e.dias_novedad > 0 && (
-                                                                        <NovedadChip
-                                                                            texto={`${e.dias_novedad} ${e.dias_novedad === 1 ? 'día' : 'días'} · ${[...new Set(tiposNovedad(e).map(etiquetaNovedad))].join(', ')}`}
-                                                                            titulo={`${e.dias_novedad} ${e.dias_novedad === 1 ? 'día' : 'días'} sin asistir por novedad de RRHH: ${tiposNovedad(e).join(', ')}`}
-                                                                        />
-                                                                    )}
-                                                                </div>
-                                                                <div className="ai-muted" style={{ fontSize: 11.5, fontWeight: 500 }}>
-                                                                    CC {e.documento}{detalle(e) ? ` · ${detalle(e)}` : ''}
-                                                                    {e.jefe_area ? ` · Jefe: ${nombrePropio(e.jefe_area)}` : ''}
-                                                                </div>
-                                                            </span>
-                                                        </Link>
-                                                    </td>
-                                                    <td className="ai-monitor-centro" style={{ fontWeight: 700 }}>{e.dias_trabajados}</td>
-                                                    <td className="ai-monitor-centro">
-                                                        {e.ausencias > 0 ? <Pastilla minWidth={44} color="no_llego">{e.ausencias}</Pastilla> : 0}
-                                                    </td>
-                                                    <td className="ai-monitor-centro" title={tiposNovedad(e).join(', ') || undefined}>
-                                                        {e.dias_novedad > 0 ? <Pastilla minWidth={44} color="novedad">{e.dias_novedad}</Pastilla> : 0}
-                                                    </td>
-                                                    <td className="ai-monitor-centro">
-                                                        {e.dias_tarde > 0
-                                                            ? <Pastilla minWidth={44} color="almuerzo">{e.dias_tarde}{e.minutos_tarde > 0 ? ` · ${tardeExacto(e.segundos_tarde, e.minutos_tarde)}` : ''}</Pastilla>
-                                                            : 0}
-                                                    </td>
-                                                    <td className="ai-monitor-centro">
-                                                        {e.porcentaje_puntualidad != null
-                                                            ? <Pastilla minWidth={44} color={e.porcentaje_puntualidad >= 90 ? 'conectado' : e.porcentaje_puntualidad >= 70 ? 'break' : 'no_llego'}>{e.porcentaje_puntualidad}%</Pastilla>
-                                                            : '—'}
-                                                    </td>
-                                                    <td className="ai-monitor-centro" style={{ fontWeight: 700 }}>{hFmt(e.minutos_trabajados)}</td>
-                                                    <td className="ai-monitor-centro">{hFmt(e.minutos_extra)}</td>
-                                                    <td className="ai-monitor-centro">{hFmt(e.minutos_bano)}</td>
-                                                    <td className="ai-monitor-centro">{hFmt(e.minutos_break)}</td>
-                                                    <td className="ai-monitor-centro">{hFmt(e.minutos_almuerzo)}</td>
-                                                    <td className="ai-monitor-centro">{hFmt(e.minutos_capacitacion)}</td>
-                                                </tr>
-                                            ))}
-                                        </React.Fragment>
-                                    ))}
-                        </TablaVista>
+                    {abierto && (
+                        <EstadisticaEmpleadoModal
+                            empleado={abierto} periodo={periodo} hoy={hoy} onClose={cerrarEstadistica}
+                            hrefDia={(fecha) => `${baseEquipo}/equipo/${abierto.users_company_id}/trazabilidad?fecha=${fecha}${sufijoAlcance(alcance, '&')}`}
+                        />
                     )}
                 </>
             )}
         </div>
     );
 };
-
-// Columnas del detalle por empleado, con su ícono como en la tabla de la vista Hoy.
-const COLUMNAS_DETALLE = [
-    { id: 'empleado', label: 'Empleado', icono: User },
-    { id: 'dias', label: 'Días trab.', icono: CalendarDays },
-    { id: 'ausencias', label: 'Ausencias', icono: CalendarX },
-    { id: 'novedad', label: 'Con novedad', icono: ClipboardList, title: 'Días que no asistió por una novedad de RRHH (no son ausencias)' },
-    { id: 'tarde', label: 'Días tarde', icono: AlertTriangle },
-    { id: 'puntualidad', label: 'Puntualidad', icono: CheckCircle2 },
-    { id: 'trabajadas', label: 'H. trabajadas', icono: Timer },
-    { id: 'extra', label: 'H. extra', icono: Clock },
-    { id: 'bano', label: 'Baño', icono: Bath },
-    { id: 'break', label: 'Break', icono: Coffee },
-    { id: 'almuerzo', label: 'Almuerzo', icono: Utensils },
-    { id: 'capacitacion', label: 'Capac.', icono: GraduationCap, title: 'Capacitación (cuenta como laborada)' }
-];
 
 export default EquipoMensual;

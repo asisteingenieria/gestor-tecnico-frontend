@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { Users, Clock, CalendarX, Download, BarChart3, Search, History, X, Timer, ClipboardList, Moon, CalendarRange, Building2, ChevronRight } from 'lucide-react';
+import { Users, Clock, CalendarX, Download, BarChart3, Search, X, Timer, ClipboardList, Moon, CalendarRange, Building2, ChevronRight } from 'lucide-react';
 import { EncabezadoVista, Mosaicos, Mosaico, PanelVista, CargandoVista, VistaVacia, TONO } from '../ui';
 import { financieraService } from '../../services/api';
-import { nombrePropio, primeraMayuscula, iniciales } from '../../utils/formatoRRHH';
+import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
 import { SelectoresCentroCargo } from '../asistencia/FiltroCentroCargo';
-import { useFiltroCentroCargo } from '../../hooks/useFiltroCentroCargo';
+import { useFiltroCentroCargo, SIN_CARGO } from '../../hooks/useFiltroCentroCargo';
 import { descargarCsv } from '../../utils/csv';
 import { guardarRespuesta, mensajeDeErrorBlob } from '../../utils/descargaExcel';
 import { useAuth } from '../../context/AuthContext';
@@ -14,9 +14,11 @@ import { useAuth } from '../../context/AuthContext';
 const useRutaTrazabilidad = () => (useAuth().isWorkforce ? '/workforce/asistencia/trazabilidad' : '/recursos-humanos/trazabilidad');
 import { periodoActual, nombrePeriodo } from '../../utils/reporteHorasExtra';
 import { escucharCambiosEmpleados } from '../../utils/socketAsistencia';
-import NovedadChip from '../asistencia/NovedadChip';
-import { etiquetaNovedad, textoNovedadAprobada, COLOR_CAMBIO_TURNO } from '../../utils/novedadesAsistencia';
+import { textoNovedadAprobada, COLOR_CAMBIO_TURNO } from '../../utils/novedadesAsistencia';
 import { tardeExacto } from '../../utils/llegadaAsistencia';
+import EstadisticaEmpleadoModal from '../asistencia/EstadisticaEmpleadoModal';
+import EstadisticasCentroCosto from '../asistencia/EstadisticasCentroCosto';
+import { semanasDelMes, esLunes } from '../../utils/historicoSemanas';
 
 // Reporte de asistencia para financiera/admin (asistencia.md §35-§36): estadísticas comparativas por
 // campaña de toda la organización. "Ver detalle" abre una ventana con el detalle completo de la
@@ -287,6 +289,11 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
     const rutaTrazabilidad = useRutaTrazabilidad();
     const [busqueda, setBusqueda] = useState('');
     const dias = useMemo(() => diasDelMes(periodo), [periodo]);
+    const semanas = useMemo(() => semanasDelMes(periodo), [periodo]);
+    const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+    // Persona cuya estadística está abierta (clic en su nombre, §105).
+    const [abierto, setAbierto] = useState(null);
+    const cerrarEstadistica = useCallback(() => setAbierto(null), []);
 
     // Centro de costo (los horarios se definen por centro, §46) y cargo (§85).
     const filtroCC = useFiltroCentroCargo(campania?.empleados ?? SIN_EMPLEADOS);
@@ -305,6 +312,12 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
     }, [filtroCC.filtrados, busqueda]);
 
     const t = fila?.totales;
+    // Para las estadísticas por centro de costo: búsqueda y cargo aplicados, pero no el centro (un clic en uno lo elige).
+    const sinFiltroCentro = useMemo(() => {
+        const q = busqueda.trim().toLowerCase();
+        return (campania?.empleados ?? SIN_EMPLEADOS).filter((e) => (!filtroCC.cargo || (e.cargo || SIN_CARGO) === filtroCC.cargo)
+            && (!q || (e.nombre || '').toLowerCase().includes(q) || String(e.documento || '').includes(q)));
+    }, [campania, filtroCC.cargo, busqueda]);
 
     const exportarEmpleados = () => {
         descargarCsv(
@@ -333,7 +346,7 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
 
     return (
         <div className="ai-overlay ai-scope" onClick={onClose}>
-            <div className="ai-modal" style={{ maxWidth: 1200 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Detalle de ${nombre || 'la campaña'}`}>
+            <div className="ai-modal" style={{ maxWidth: 'min(1700px, 97vw)' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Detalle de ${nombre || 'la campaña'}`}>
                 <div className="ai-modal-head">
                     <span className="ai-modal-icon"><BarChart3 size={20} strokeWidth={1.75} /></span>
                     <div>
@@ -400,11 +413,29 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
                                     </div>
                                 </div>
                                 <div style={{ overflowX: 'auto' }}>
-                                    <table style={{ borderCollapse: 'separate', borderSpacing: 2, fontSize: 11 }}>
+                                    <table style={{ borderCollapse: 'separate', borderSpacing: 2, fontSize: 11, width: '100%' }}>
                                         <thead>
+                                            {/* Semanas de lunes a domingo (§105): la que cruza de mes muestra su rango completo. */}
                                             <tr>
-                                                <th style={{ position: 'sticky', left: 0, background: 'var(--surface-100)', textAlign: 'left', zIndex: 1, minWidth: 150 }}>Empleado</th>
-                                                {dias.map((d) => <th key={d.d} style={{ width: 20, textAlign: 'center', color: d.finde ? 'var(--ink-subtle)' : 'var(--ink-muted)' }}>{d.d}</th>)}
+                                                <th style={{ position: 'sticky', left: 0, background: 'var(--surface-100)', zIndex: 1 }} />
+                                                {semanas.map((s) => (
+                                                    <th key={s.lunes} colSpan={s.enMes.length} title={`Semana ${s.numero}: ${s.etiqueta}`} style={{
+                                                        fontSize: 10, fontWeight: 700, color: 'var(--ink-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                                                        background: s.numero % 2 ? 'var(--surface-0)' : 'transparent', borderRadius: 4, padding: '2px 4px',
+                                                        borderLeft: esLunes(s.enMes[0]) && s.enMes[0] !== dias[0].fecha ? '2px solid var(--border)' : undefined
+                                                    }}>
+                                                        {s.enMes.length >= 3 ? `Sem ${s.numero} · ${s.etiqueta}` : `S${s.numero}`}
+                                                    </th>
+                                                ))}
+                                            </tr>
+                                            <tr>
+                                                <th style={{ position: 'sticky', left: 0, background: 'var(--surface-100)', textAlign: 'left', zIndex: 1, minWidth: 170 }}>Empleado</th>
+                                                {dias.map((d) => (
+                                                    <th key={d.d} style={{
+                                                        minWidth: 18, textAlign: 'center', color: d.fecha === hoy ? 'var(--primary)' : d.finde ? 'var(--ink-subtle)' : 'var(--ink-muted)',
+                                                        borderLeft: esLunes(d.fecha) && d.d !== 1 ? '2px solid var(--border)' : undefined
+                                                    }}>{d.d}</th>
+                                                ))}
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -413,7 +444,14 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
                                                 const turnos = turnosPorFecha(e);
                                                 return (
                                                     <tr key={e.users_company_id}>
-                                                        <td style={{ position: 'sticky', left: 0, background: 'var(--surface-100)', zIndex: 1, whiteSpace: 'nowrap', maxWidth: 170, overflow: 'hidden', textOverflow: 'ellipsis' }} title={nombrePropio(e.nombre)}>{nombrePropio(e.nombre)}</td>
+                                                        <td style={{ position: 'sticky', left: 0, background: 'var(--surface-100)', zIndex: 1, whiteSpace: 'nowrap', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis' }}
+                                                            title={[nombrePropio(e.nombre), e.cargo && primeraMayuscula(e.cargo), e.centro_costo, 'Clic para ver su estadística'].filter(Boolean).join(' · ')}>
+                                                            {/* Clic en el nombre: su estadística del mes y por semana (§105). */}
+                                                            <button type="button" onClick={() => setAbierto(e)}
+                                                                style={{ all: 'unset', cursor: 'pointer', fontWeight: 600, textDecoration: 'underline', textDecorationColor: 'var(--border)', textUnderlineOffset: 2 }}>
+                                                                {nombrePropio(e.nombre)}
+                                                            </button>
+                                                        </td>
                                                         {dias.map((d) => {
                                                             const clase = claseDia(mapa[d.fecha]);
                                                             const cfg = clase ? CELDA[clase] : null;
@@ -423,9 +461,9 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
                                                             const titulo = (celda ? `${d.fecha} · ${cfg?.label}${celda.minutos_tarde > 0 ? ` (+${tardeExacto(celda.segundos_tarde, celda.minutos_tarde)})` : ''}${celda.novedad ? ` · ${celda.novedad.tipo}` : ''}${celda.novedad_asistencia ? ` · ${textoNovedadAprobada(celda.novedad_asistencia)}` : ''}` : `${d.fecha} · sin jornada`) + textoTurnoDia;
                                                             const conCambio = celda?.novedad_asistencia?.tipo === 'cambio_turno' && clase !== 'programado';
                                                             return (
-                                                                <td key={d.d} style={{ padding: 0 }}>
+                                                                <td key={d.d} style={{ padding: 0, borderLeft: esLunes(d.fecha) && d.d !== 1 ? '2px solid var(--border)' : undefined, paddingLeft: esLunes(d.fecha) && d.d !== 1 ? 2 : 0 }}>
                                                                     <Link to={`${rutaTrazabilidad}/${e.users_company_id}?fecha=${d.fecha}`} title={titulo} aria-label={titulo}
-                                                                        style={{ display: 'block', width: 18, height: 18, borderRadius: 3, background: cfg ? cfg.bg : 'transparent', border: cfg ? 'none' : '1px dashed var(--border)', margin: '0 auto', position: 'relative' }}>
+                                                                        style={{ display: 'block', width: '100%', minWidth: 16, height: 20, borderRadius: 3, background: cfg ? cfg.bg : 'transparent', border: cfg ? 'none' : '1px dashed var(--border)', margin: '0 auto', position: 'relative' }}>
                                                                         {conCambio && <span aria-hidden="true" style={{ position: 'absolute', top: -2, right: -2, width: 7, height: 7, borderRadius: '50%', background: COLOR_CAMBIO_TURNO, boxShadow: '0 0 0 1.5px var(--surface-100)' }} />}
                                                                     </Link>
                                                                 </td>
@@ -439,82 +477,19 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
                                 </div>
                             </div>
 
-                            <div className="ai-panel">
-                                <div className="ai-panel-head"><h3 className="ai-panel-title">Detalle por empleado</h3></div>
-                                <div style={{ overflowX: 'auto' }}>
-                                    <table className="ai-table ai-table--dense">
-                                        <thead>
-                                            <tr>
-                                                <th>Empleado</th>
-                                                <th>Centro de costo · turno</th>
-                                                <th className="ai-num">Días trab.</th>
-                                                <th className="ai-num">Ausencias</th>
-                                                <th className="ai-num" title="Días que no asistió por una novedad de RRHH (no son ausencias)">Con novedad</th>
-                                                <th className="ai-num">Días tarde</th>
-                                                <th className="ai-num">Puntualidad</th>
-                                                <th className="ai-num">H. trabajadas</th>
-                                                <th className="ai-num">H. extra</th>
-                                                <th className="ai-num">Baño</th>
-                                                <th className="ai-num">Break</th>
-                                                <th className="ai-num">Almuerzo</th>
-                                                <th className="ai-num">Capac.</th>
-                                                <th className="ai-num">Trazabilidad</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {empleados.length === 0 && (
-                                                <tr><td colSpan={14} className="ai-muted" style={{ textAlign: 'center', padding: 16 }}>
-                                                    {busqueda ? 'Nadie coincide con la búsqueda.' : 'Esta campaña no tiene empleados en el mes.'}
-                                                </td></tr>
-                                            )}
-                                            {empleados.map((e) => (
-                                                <tr key={e.users_company_id}>
-                                                    <td>
-                                                        <span className="ai-row" style={{ gap: 8 }}>
-                                                            <span className="ai-avatar ai-avatar--sm ai-avatar--brand">{iniciales(e.nombre)}</span>
-                                                            <span>
-                                                                <div style={{ fontWeight: 600 }}>
-                                                                    {nombrePropio(e.nombre)}
-                                                                    {e.dias_novedad > 0 && (
-                                                                        <NovedadChip
-                                                                            texto={`${e.dias_novedad} ${e.dias_novedad === 1 ? 'día' : 'días'} · ${[...new Set(tiposNovedad(e).map(etiquetaNovedad))].join(', ')}`}
-                                                                            titulo={`${e.dias_novedad} ${e.dias_novedad === 1 ? 'día' : 'días'} sin asistir por novedad de RRHH: ${tiposNovedad(e).join(', ')}`}
-                                                                        />
-                                                                    )}
-                                                                </div>
-                                                                <div className="ai-muted" style={{ fontSize: 12 }}>CC {e.documento}{e.cargo ? ` · ${primeraMayuscula(e.cargo)}` : ''}</div>
-                                                            </span>
-                                                        </span>
-                                                    </td>
-                                                    <td>
-                                                        <div style={{ fontWeight: 600, fontSize: 13 }}>{e.centro_costo || 'Sin centro de costo'}</div>
-                                                        <div className="ai-muted" style={{ fontSize: 12 }}>{e.turno ? textoTurno(e.turno) : 'Sin horario en el mes'}</div>
-                                                    </td>
-                                                    <td className="ai-num" style={{ fontWeight: 600 }}>{e.dias_trabajados}</td>
-                                                    <td className="ai-num" style={{ color: e.ausencias > 0 ? 'var(--danger)' : 'inherit' }}>{e.ausencias}</td>
-                                                    <td className="ai-num" title={tiposNovedad(e).join(', ') || undefined}>{e.dias_novedad > 0 ? <span style={{ color: '#a8338f', fontWeight: 600 }}>{e.dias_novedad}</span> : 0}</td>
-                                                    <td className="ai-num">{e.dias_tarde}{e.minutos_tarde > 0 ? ` (${tardeExacto(e.segundos_tarde, e.minutos_tarde)})` : ''}</td>
-                                                    <td className="ai-num">{e.porcentaje_puntualidad != null ? `${e.porcentaje_puntualidad}%` : '—'}</td>
-                                                    <td className="ai-num" style={{ fontWeight: 600 }}>{hFmt(e.minutos_trabajados)}</td>
-                                                    <td className="ai-num">{hFmt(e.minutos_extra)}</td>
-                                                    <td className="ai-num ai-muted">{hFmt(e.minutos_bano)}</td>
-                                                    <td className="ai-num ai-muted">{hFmt(e.minutos_break)}</td>
-                                                    <td className="ai-num ai-muted">{hFmt(e.minutos_almuerzo)}</td>
-                                                    <td className="ai-num ai-muted">{hFmt(e.minutos_capacitacion)}</td>
-                                                    <td className="ai-num">
-                                                        <Link
-                                                            to={`${rutaTrazabilidad}/${e.users_company_id}`}
-                                                            className="ai-icon-btn" title="Ver trazabilidad diaria" aria-label={`Ver trazabilidad de ${e.nombre}`}
-                                                        >
-                                                            <History size={16} strokeWidth={1.75} />
-                                                        </Link>
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
+                            {sinFiltroCentro.length > 0 && (
+                                <EstadisticasCentroCosto
+                                    empleados={sinFiltroCentro} periodo={periodo} hoy={hoy}
+                                    activo={filtroCC.centro} onElegir={filtroCC.setCentro}
+                                />
+                            )}
+
+                            {abierto && (
+                                <EstadisticaEmpleadoModal
+                                    empleado={abierto} periodo={periodo} hoy={hoy} onClose={cerrarEstadistica}
+                                    hrefDia={(fecha) => `${rutaTrazabilidad}/${abierto.users_company_id}?fecha=${fecha}`}
+                                />
+                            )}
                         </>
                     )}
                 </div>
