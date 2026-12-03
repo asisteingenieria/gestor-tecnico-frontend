@@ -53,6 +53,12 @@ const EquipoMensual = () => {
     // Persona cuya estadística está abierta (clic en su nombre, §105) y el botón que la abrió (recupera el foco).
     const [abierto, setAbierto] = useState(null);
     const abrirEstadistica = useCallback((e, origen) => setAbierto({ e, origen }), []);
+    // Clic en una celda del mapa de calor (§106.1): ese centro y esa semana abierta en la grilla.
+    const [pedidoSemana, setPedidoSemana] = useState(null);
+    const irASemana = useCallback((centro, lunes) => {
+        setFiltroCentro(centro);
+        setPedidoSemana({ periodo, lunes, t: Date.now() });
+    }, [periodo]);
     // Director de Tecnología (§68): su equipo o una campaña. El histórico va campaña por campaña:
     // "Todas las campañas" de la vista Hoy aquí es su equipo.
     const { verTodas, campanias, alcance: alcanceUrl, cambiarAlcance, centroCoordinador } = useAlcanceEquipo();
@@ -204,7 +210,7 @@ const EquipoMensual = () => {
                             periodo={periodo} hoy={hoy} grupos={grupos}
                             etiquetaGrupo={(n) => (agrupar === 'cargo' ? primeraMayuscula(n) : n)}
                             subtitulo={detalle}
-                            onNombre={abrirEstadistica}
+                            onNombre={abrirEstadistica} pedido={pedidoSemana}
                             hrefDia={(e, fecha) => `${baseEquipo}/equipo/${e.users_company_id}/trazabilidad?fecha=${fecha}${sufijoAlcance(alcance, '&')}`}
                         />
                     )}
@@ -212,7 +218,7 @@ const EquipoMensual = () => {
                     {sinFiltroCentro.length > 0 && (
                         <EstadisticasCentroCosto
                             empleados={sinFiltroCentro} periodo={periodo} hoy={hoy}
-                            activo={filtroCentro} onElegir={setFiltroCentro}
+                            activo={filtroCentro} onElegir={setFiltroCentro} onIrASemana={irASemana}
                         />
                     )}
 

@@ -2,7 +2,7 @@
 // Lógica pura, sin React ni DOM: la prueban tests/historicoVisual.test.js. Los imports llevan `.js` para que
 // también los resuelva node en las pruebas.
 import { etiquetaNovedad } from './novedadesAsistencia.js';
-import { estadisticaDias } from './historicoSemanas.js';
+import { estadisticaDias, sumarEstadisticas, diasDeSemana } from './historicoSemanas.js';
 
 // Novedades de RRHH con nombre conocido: texto completo y abreviado. Las demás, "Novedad" / "Nov.".
 const NOVEDADES = {
@@ -142,3 +142,81 @@ export function totalesDeEmpleados(empleados) {
     t.porcentaje_puntualidad = t.dias_trabajados > 0 ? Math.round((t.dias_puntuales / t.dias_trabajados) * 100) : null;
     return t;
 }
+
+// ---------- Estadísticas por centro de costo (§106.1): una sola agregación para la tabla y las gráficas ----------
+
+const SIN_CENTRO = 'Sin centro de costo';
+
+/**
+ * Por centro de costo: personas, estadística del mes hasta hoy y de cada semana (lunes a domingo, completa aunque
+ * cruce de mes, hasta hoy). Tabla, composición y mapa de calor salen de aquí, así sus cifras siempre coinciden.
+ * Ordenado por nombre, sin agrupar en "Otros".
+ */
+export function agregarPorCentro(empleados, semanas, hoy) {
+    const mapa = new Map();
+    for (const e of empleados) {
+        const centro = e.centro_costo || SIN_CENTRO;
+        if (!mapa.has(centro)) mapa.set(centro, []);
+        mapa.get(centro).push(e);
+    }
+    return [...mapa.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([centro, lista]) => ({
+        centro,
+        personas: lista.length,
+        mes: sumarEstadisticas(lista.map((e) => estadisticaDias(e.dias || [], hoy))),
+        semanas: Object.fromEntries(semanas.map((s) => [s.lunes, sumarEstadisticas(lista.map((e) => estadisticaDias(diasDeSemana(e, s), hoy)))]))
+    }));
+}
+
+/** Segmentos de la composición de los días, siempre en este orden. "Descanso y libre" van juntos. */
+export const SEGMENTOS_COMPOSICION = [
+    { id: 'puntual', label: 'Puntual', estilo: 'puntual', de: (est) => est.puntual },
+    { id: 'tarde', label: 'Tarde', estilo: 'tarde', de: (est) => est.tarde },
+    { id: 'ausente', label: 'Ausente', estilo: 'ausente', de: (est) => est.ausente },
+    { id: 'novedad', label: 'Novedad RRHH', estilo: 'novedad', de: (est) => est.novedad },
+    { id: 'descanso', label: 'Descanso y libre', estilo: 'descanso', de: (est) => est.descanso + est.libre },
+    { id: 'pendiente', label: 'Sin cerrar', estilo: 'pendiente', de: (est) => est.pendiente }
+];
+
+/** Días con estado (sin "sin jornada" ni días futuros): la base de la composición y del ausentismo. */
+export const diasConEstado = (est) => SEGMENTOS_COMPOSICION.reduce((a, s) => a + s.de(est), 0);
+
+/** Porcentajes enteros que suman exactamente 100 (mayor residuo). Sin total, todos 0. */
+export function porcentajesEnteros(valores) {
+    const total = valores.reduce((a, v) => a + v, 0);
+    if (total <= 0) return valores.map(() => 0);
+    const exactos = valores.map((v) => (v / total) * 100);
+    const enteros = exactos.map(Math.floor);
+    let falta = 100 - enteros.reduce((a, v) => a + v, 0);
+    const orden = exactos.map((v, i) => [v - Math.floor(v), i]).filter(([, i]) => valores[i] > 0).sort((a, b) => b[0] - a[0]);
+    for (let k = 0; falta > 0 && orden.length; k = (k + 1) % orden.length, falta -= 1) enteros[orden[k][1]] += 1;
+    return enteros;
+}
+
+/** Composición de una estadística: segmentos con días, % exacto y % entero (que suman 100). */
+export function composicion(est) {
+    const dias = SEGMENTOS_COMPOSICION.map((s) => s.de(est));
+    const total = dias.reduce((a, v) => a + v, 0);
+    const enteros = porcentajesEnteros(dias);
+    return {
+        total,
+        segmentos: SEGMENTOS_COMPOSICION.map((s, i) => ({ ...s, dias: dias[i], exacto: total ? (dias[i] / total) * 100 : 0, entero: enteros[i] }))
+            .filter((s) => s.dias > 0)
+    };
+}
+
+/** Ausentismo (%) de una estadística: días ausentes / días con estado; null sin días con estado. */
+export function ausentismo(est) {
+    const total = diasConEstado(est);
+    return total > 0 ? (est.ausente / total) * 100 : null;
+}
+
+/** Nivel del mapa de calor (0 = sin color, 1 a 5): intervalos iguales entre 0 y el máximo visible. */
+export function nivelCalor(valor, maximo) {
+    if (!(valor > 0) || !(maximo > 0)) return 0;
+    return Math.min(5, Math.max(1, Math.ceil((valor / maximo) * 5)));
+}
+
+/** Rango (%) de cada nivel para la leyenda del mapa de calor. */
+export const rangosCalor = (maximo) => [1, 2, 3, 4, 5].map((n) => ({
+    nivel: n, desde: Math.round(((n - 1) * maximo) / 5), hasta: Math.round((n * maximo) / 5)
+}));

@@ -40,6 +40,12 @@
   --hist-k-ausente: #b8352b;
   --hist-k-tarde: #8a5a00;
   --hist-k-novedad: #8e2f7c;
+  /* Mapa de calor de ausentismo (§106.1). El nivel 4 del kit (#c9534a) daba 4,36:1 con blanco; #c24a41 da 4,83:1. */
+  --hist-calor-1-bg: #fbe3e0; --hist-calor-1-fg: #101828;
+  --hist-calor-2-bg: #f3bbb4; --hist-calor-2-fg: #101828;
+  --hist-calor-3-bg: #e58b82; --hist-calor-3-fg: #101828;
+  --hist-calor-4-bg: #c24a41; --hist-calor-4-fg: #ffffff;
+  --hist-calor-5-bg: #9e2b23; --hist-calor-5-fg: #ffffff;
 }
 
 [data-theme="dark"] {
@@ -78,6 +84,11 @@
   --hist-k-ausente: #f08a80;
   --hist-k-tarde: #ffd27a;
   --hist-k-novedad: #f0a6dc;
+  --hist-calor-1-bg: #2f2027; --hist-calor-1-fg: #e4e8f0;
+  --hist-calor-2-bg: #4a282b; --hist-calor-2-fg: #e4e8f0;
+  --hist-calor-3-bg: #682f31; --hist-calor-3-fg: #e4e8f0;
+  --hist-calor-4-bg: #8c3834; --hist-calor-4-fg: #ffffff;
+  --hist-calor-5-bg: #b34840; --hist-calor-5-fg: #ffffff;
 }
 
 /* ---------- Estados de un día (cuadro lleno + texto) ---------- */
@@ -230,3 +241,37 @@ button.hist-est:hover { filter: brightness(0.96); }
 .hist-dia-persona .hist-dia-n { font-size: 10px; font-weight: 500; opacity: 0.85; }
 .hist-nota { font-size: 12px; color: var(--hist-text-muted); margin: 6px 0 0; }
 @media (max-width: 1440px) { .hist-dia-persona { font-size: 9.5px; } }
+
+/* ---------- Gráficas por centro de costo (§106.1) ---------- */
+.hist-graficas { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; border-bottom: 1px solid var(--hist-grid-line); }
+.hist-grafica-titulo { font-size: 14px; font-weight: 700; color: var(--hist-heading); margin: 0; }
+.hist-grafica-sub { font-size: 12px; color: var(--hist-text-muted); margin: 0 0 8px; }
+.hist-comp-fila { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 14px; align-items: center; width: 100%; padding: 5px 6px; border-radius: 6px; cursor: pointer; }
+.hist-comp-fila:hover { background: var(--hist-row-hover); }
+.hist-comp-fila:focus-visible { outline: 2px solid var(--hist-focus); }
+.hist-comp-fila.hist-elegido { background: var(--hist-today-bg); box-shadow: inset 4px 0 0 var(--hist-accent); }
+.hist-comp-centro { font-size: 13px; font-weight: 700; color: var(--hist-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-comp-personas { font-size: 11.5px; color: var(--hist-text-muted); }
+.hist-comp-barra { display: flex; gap: 2px; height: 34px; }
+.hist-comp-barra > .hist-est { height: 100%; border-radius: 2px; font-size: 11.5px; min-width: 0; overflow: hidden; }
+.hist-comp-nota { font-size: 12px; color: var(--hist-text-muted); margin: 4px 6px 0; }
+.hist-calor { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--hist-text); border-top: 1px solid var(--hist-grid-line); border-left: 1px solid var(--hist-grid-line); }
+.hist-calor th, .hist-calor td { border-right: 1px solid var(--hist-grid-line); border-bottom: 1px solid var(--hist-grid-line); height: 46px; text-align: center; padding: 0 8px; }
+.hist-calor th { background: var(--hist-header-bg); color: var(--hist-heading); font-weight: 600; font-size: 12px; }
+.hist-calor th:first-child, .hist-calor td:first-child { text-align: left; width: 200px; }
+.hist-calor td.hist-calor-celda { cursor: pointer; font-weight: 700; }
+.hist-calor td.hist-calor-celda:hover { filter: brightness(0.95); }
+.hist-calor td.hist-calor-celda:focus-visible { outline: 2px solid var(--hist-focus); outline-offset: -3px; }
+.hist-calor td.hist-calor-futura { color: var(--hist-text-muted); }
+.hist-calor .hist-calor-sel { box-shadow: inset 2px 0 0 var(--hist-accent), inset -2px 0 0 var(--hist-accent); }
+.hist-calor th.hist-calor-sel { box-shadow: inset 2px 0 0 var(--hist-accent), inset -2px 0 0 var(--hist-accent), inset 0 2px 0 var(--hist-accent); }
+.hist-calor tr:last-child td.hist-calor-sel { box-shadow: inset 2px 0 0 var(--hist-accent), inset -2px 0 0 var(--hist-accent), inset 0 -2px 0 var(--hist-accent); }
+.hist-calor-parcial { display: block; font-size: 10.5px; font-weight: 500; color: var(--hist-text-muted); }
+.hist-calor-1 { background: var(--hist-calor-1-bg); color: var(--hist-calor-1-fg); }
+.hist-calor-2 { background: var(--hist-calor-2-bg); color: var(--hist-calor-2-fg); }
+.hist-calor-3 { background: var(--hist-calor-3-bg); color: var(--hist-calor-3-fg); }
+.hist-calor-4 { background: var(--hist-calor-4-bg); color: var(--hist-calor-4-fg); }
+.hist-calor-5 { background: var(--hist-calor-5-bg); color: var(--hist-calor-5-fg); }
+.hist-calor-leyenda { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11.5px; color: var(--hist-text-muted); margin-top: 8px; }
+.hist-calor-leyenda span[class^="hist-calor-"] { padding: 3px 8px; border-radius: 4px; font-weight: 600; }
+.hist-calor-leyenda .hist-calor-0 { background: var(--hist-surface); color: var(--hist-text); border: 1px solid var(--hist-grid-line); }

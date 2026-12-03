@@ -256,6 +256,13 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
 
     // Centro de costo (los horarios se definen por centro, §46) y cargo (§85).
     const filtroCC = useFiltroCentroCargo(campania?.empleados ?? SIN_EMPLEADOS);
+    // Clic en una celda del mapa de calor (§106.1): ese centro y esa semana abierta en la grilla.
+    const [pedidoSemana, setPedidoSemana] = useState(null);
+    const { setCentro } = filtroCC;
+    const irASemana = useCallback((centro, lunes) => {
+        setCentro(centro);
+        setPedidoSemana({ periodo, lunes, t: Date.now() });
+    }, [periodo, setCentro]);
 
     useEffect(() => {
         const cerrarConEscape = (e) => { if (e.key === 'Escape') onClose(); };
@@ -353,7 +360,7 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
                             <GrillaHistorico
                                 periodo={periodo} hoy={hoy} grupos={gruposCentro} titulo="Calendario diario"
                                 subtitulo={(e) => (e.cargo ? primeraMayuscula(e.cargo) : '')}
-                                onNombre={abrirEstadistica}
+                                onNombre={abrirEstadistica} pedido={pedidoSemana}
                                 hrefDia={(e, fecha) => `${rutaTrazabilidad}/${e.users_company_id}?fecha=${fecha}`}
                                 tituloExtra={(e, fecha) => {
                                     const turno = turnosDe.get(e.users_company_id)?.[fecha];
@@ -364,7 +371,7 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
                             {sinFiltroCentro.length > 0 && (
                                 <EstadisticasCentroCosto
                                     empleados={sinFiltroCentro} periodo={periodo} hoy={hoy}
-                                    activo={filtroCC.centro} onElegir={filtroCC.setCentro}
+                                    activo={filtroCC.centro} onElegir={filtroCC.setCentro} onIrASemana={irASemana}
                                 />
                             )}
 

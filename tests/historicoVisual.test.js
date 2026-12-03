@@ -118,3 +118,42 @@ test('celda estrecha (38 px): texto mínimo, sin "⇄" y "▲ Tur."', () => {
     assert.equal(textoQueCabe(estadoVisual({ estado: 'en_curso', minutos_tarde: 3 }), 34), '▲ Tur.');
     assert.equal(textoQueCabe(estadoVisual({ estado: 'ausente' }), 34), 'Aus.');
 });
+
+test('porcentajes enteros que suman 100 y segmentos en 0 fuera', async () => {
+    const { porcentajesEnteros, composicion } = await import('../src/utils/historicoVisual.js');
+    assert.deepEqual(porcentajesEnteros([1, 1, 1]), [34, 33, 33]);
+    assert.equal(porcentajesEnteros([166, 17, 470, 68, 129, 0]).reduce((a, v) => a + v, 0), 100);
+    assert.deepEqual(porcentajesEnteros([0, 0]), [0, 0]);
+    const c = composicion({ puntual: 3, tarde: 0, ausente: 1, novedad: 0, descanso: 1, libre: 1, pendiente: 0 });
+    assert.equal(c.total, 6);
+    assert.deepEqual(c.segmentos.map((s) => [s.id, s.dias, s.entero]), [['puntual', 3, 50], ['ausente', 1, 17], ['descanso', 2, 33]]);
+});
+
+test('agregación por centro: la composición y el ausentismo salen de las mismas cifras de la tabla', async () => {
+    const { agregarPorCentro, composicion, ausentismo } = await import('../src/utils/historicoVisual.js');
+    const { semanasDelMes } = await import('../src/utils/historicoSemanas.js');
+    const semanas = semanasDelMes('2026-12');
+    const empleados = [
+        { centro_costo: 'B', dias: [dia('2026-12-01', 'finalizada'), dia('2026-12-02', 'ausente')], dias_fuera_mes: [dia('2026-11-30', 'ausente')] },
+        { centro_costo: 'A', dias: [dia('2026-12-01', 'finalizada', { minutos_tarde: 2 }), dia('2026-12-04', 'finalizada')] }
+    ];
+    const filas = agregarPorCentro(empleados, semanas, HOY);
+    assert.deepEqual(filas.map((f) => f.centro), ['A', 'B']);
+    const b = filas[1];
+    assert.equal(b.mes.ausente, 1);
+    assert.equal(b.semanas['2026-11-30'].ausente, 2, 'la semana que cruza el mes va completa');
+    assert.equal(Math.round(ausentismo(b.semanas['2026-11-30'])), 67);
+    assert.equal(composicion(b.mes).total, 2);
+    assert.equal(filas[0].mes.tarde, 1);
+    assert.equal(filas[0].mes.puntual, 0, 'el 4 de diciembre todavía no llega');
+});
+
+test('niveles del mapa de calor: 0 sin color y cinco intervalos iguales', async () => {
+    const { nivelCalor, rangosCalor } = await import('../src/utils/historicoVisual.js');
+    assert.equal(nivelCalor(0, 60), 0);
+    assert.equal(nivelCalor(null, 60), 0);
+    assert.equal(nivelCalor(12, 60), 1);
+    assert.equal(nivelCalor(13, 60), 2);
+    assert.equal(nivelCalor(60, 60), 5);
+    assert.deepEqual(rangosCalor(60).map((r) => [r.desde, r.hasta]), [[0, 12], [12, 24], [24, 36], [36, 48], [48, 60]]);
+});

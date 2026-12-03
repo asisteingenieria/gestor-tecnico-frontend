@@ -93,8 +93,9 @@ const Leyenda = () => {
  * `grupos` = [{ nombre, empleados }] (nombre null = sin encabezado). `hrefDia(e, fecha)` = su trazabilidad,
  * `subtitulo(e)` = la línea bajo el nombre, `tituloExtra(e, fecha)` = texto que se suma al del día (p. ej. el turno),
  * `onNombre(e, boton)` = clic en el nombre (su estadística; el botón recibe el foco al cerrarla).
+ * `pedido` = { periodo, lunes, t }: abrir esa semana y llevar la vista hasta ella (clic en el mapa de calor).
  */
-const GrillaHistorico = ({ periodo, hoy, grupos, hrefDia, subtitulo, tituloExtra, onNombre, etiquetaGrupo = (n) => n, titulo = 'Calendario del mes' }) => {
+const GrillaHistorico = ({ periodo, hoy, grupos, hrefDia, subtitulo, tituloExtra, onNombre, etiquetaGrupo = (n) => n, titulo = 'Calendario del mes', pedido }) => {
     const semanas = useMemo(() => semanasDelMes(periodo), [periodo]);
     const actual = semanaDeHoy(semanas, hoy);
     const todasAbiertas = useMemo(() => new Set(semanas.map((s) => s.lunes)), [semanas]);
@@ -137,6 +138,23 @@ const GrillaHistorico = ({ periodo, hoy, grupos, hrefDia, subtitulo, tituloExtra
 
     // Foco en la semana actual: al abrir el mes, se desplaza para que quede visible y centrada.
     const thSemana = useRef({});
+    // Pedido de fuera (clic en el mapa de calor, §106.1): abre esa semana y lleva la vista hasta ella en la grilla.
+    const panelRef = useRef(null);
+    useEffect(() => {
+        if (!pedido || pedido.periodo !== periodo) return undefined;
+        setAbiertasPorMes((prev) => {
+            const siguiente = new Set(prev[periodo] || soloActual);
+            siguiente.add(pedido.lunes);
+            return { ...prev, [periodo]: siguiente };
+        });
+        const t = setTimeout(() => {
+            panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const el = scrollRef.current;
+            const th = thSemana.current[pedido.lunes];
+            if (el && th) el.scrollLeft = Math.max(0, th.offsetLeft - ANCHO_NOMBRE - 16);
+        }, 60);
+        return () => clearTimeout(t);
+    }, [pedido, periodo, soloActual]);
     const lunesActual = actual?.lunes;
     useEffect(() => {
         const el = scrollRef.current;
@@ -150,7 +168,7 @@ const GrillaHistorico = ({ periodo, hoy, grupos, hrefDia, subtitulo, tituloExtra
     const conGrupos = grupos.some((g) => g.nombre);
 
     return (
-        <section className="hist-panel" aria-label={titulo}>
+        <section className="hist-panel" aria-label={titulo} ref={panelRef} style={{ scrollMarginTop: 12 }}>
             <div className="hist-panel-head">
                 <h3 className="hist-panel-title"><CalendarDays size={17} strokeWidth={2} aria-hidden="true" /> {titulo}</h3>
                 <Leyenda />
