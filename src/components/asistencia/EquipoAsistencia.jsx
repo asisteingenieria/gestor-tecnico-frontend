@@ -149,7 +149,7 @@ const EquipoAsistencia = ({ financiera = false }) => {
     const pausadoRef = useRef(false);
     const { totalDe, enEstadoDe, acumuladoDe } = useTiemposEnVivo(cargadoEn);
     // Director de Tecnología (§68): entra con su equipo y el filtro cambia a todas o a una campaña.
-    const { verTodas, incluirTodas, campanias: campaniasEquipo, alcance, cambiarAlcance } = useAlcanceEquipo();
+    const { verTodas, incluirTodas, campanias: campaniasEquipo, alcance, cambiarAlcance, centroCoordinador } = useAlcanceEquipo();
     const otroAlcance = !financiera && Boolean(alcance);
 
     const cargar = useCallback(async (silencioso = false) => {
@@ -298,7 +298,8 @@ const EquipoAsistencia = ({ financiera = false }) => {
     const personas = `${equipo.length} persona${equipo.length === 1 ? '' : 's'}`;
     const subtitulo = financiera
         ? `${personas} · ${nombreCampania ? primeraMayuscula(nombreCampania) : 'todas las campañas'}`
-        : otroAlcance ? `${personas} · ${nombreAlcance} · solo consulta` : `${personas} a tu cargo`;
+        : otroAlcance ? `${personas} · ${nombreAlcance} · solo consulta`
+            : centroCoordinador ? `${personas} · tu equipo y ${primeraMayuscula(centroCoordinador)}` : `${personas} a tu cargo`;
     const conVariasLineas = financiera || otroAlcance;
 
     return (

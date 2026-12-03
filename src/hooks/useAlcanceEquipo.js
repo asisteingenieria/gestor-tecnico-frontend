@@ -6,8 +6,8 @@ import { asistenciaService } from '../services/api';
 // (Director de Tecnología) entra viendo su equipo y con el filtro cambia a "Todas las campañas" o a
 // una. El alcance vive en la URL (?campania=todas | <id>) para que se conserve al pasar de Hoy a
 // Histórico y al volver de la trazabilidad. Sin el parámetro, su equipo.
-// El coordinador (§98, §101) también tiene el filtro, solo con su centro de costo (la opción lleva el id de su
-// campaña y el nombre del centro): para cubrir el equipo de un coordinador que
+// El coordinador (§98, §101.1) NO tiene filtro: su vista ya trae su equipo y el resto de su centro de costo (backend
+// `restoDeSuCentro`), para cubrir el equipo de un coordinador que
 // faltó. Para él no existe "Todas las campañas" (`incluirTodas` = false).
 export const TODAS = 'todas';
 
@@ -16,15 +16,21 @@ export function useAlcanceEquipo() {
     const [verTodas, setVerTodas] = useState(false);
     const [incluirTodas, setIncluirTodas] = useState(false);
     const [campanias, setCampanias] = useState([]);
-    const alcance = searchParams.get('campania') || '';
+    // Coordinador (§101.1): nombre de su centro de costo, para el subtítulo. Para él no hay alcance en la URL.
+    const [centroCoordinador, setCentroCoordinador] = useState(null);
+    const alcance = centroCoordinador ? '' : (searchParams.get('campania') || '');
 
     useEffect(() => {
         let vigente = true;
         asistenciaService.getPermisosEquipo()
             .then(({ data }) => {
                 if (!vigente || !(data.ver_todas_campanias || data.ver_campania)) return null;
+                if (!data.ver_todas_campanias) {
+                    return asistenciaService.getCampaniasEquipo()
+                        .then((r) => { if (vigente) setCentroCoordinador(r.data[0]?.nombre || 'tu centro de costo'); });
+                }
                 setVerTodas(true);
-                setIncluirTodas(Boolean(data.ver_todas_campanias));
+                setIncluirTodas(true);
                 return asistenciaService.getCampaniasEquipo().then((r) => { if (vigente) setCampanias(r.data); });
             })
             .catch(() => {});
@@ -39,7 +45,7 @@ export function useAlcanceEquipo() {
         });
     }, [setSearchParams]);
 
-    return { verTodas, incluirTodas, campanias, alcance, cambiarAlcance };
+    return { verTodas, incluirTodas, campanias, alcance, cambiarAlcance, centroCoordinador };
 }
 
 // Parámetros de la API para un alcance. `permitirTodas` = false en el histórico, que va campaña por campaña.

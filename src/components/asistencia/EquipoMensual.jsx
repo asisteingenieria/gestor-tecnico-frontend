@@ -89,7 +89,7 @@ const EquipoMensual = () => {
     const [vistaDetalle, setVistaDetalle] = useState('tabla');
     // Director de Tecnología (§68): su equipo o una campaña. El histórico va campaña por campaña:
     // "Todas las campañas" de la vista Hoy aquí es su equipo.
-    const { verTodas, campanias, alcance: alcanceUrl, cambiarAlcance } = useAlcanceEquipo();
+    const { verTodas, campanias, alcance: alcanceUrl, cambiarAlcance, centroCoordinador } = useAlcanceEquipo();
     const alcance = alcanceUrl === TODAS ? '' : alcanceUrl;
     const nombreCampania = alcance ? primeraMayuscula(campanias.find((c) => String(c.idcampania) === alcance)?.nombre || 'Campaña') : null;
 
@@ -186,7 +186,7 @@ const EquipoMensual = () => {
             <EncabezadoVista
                 icono={Users}
                 titulo="Equipo"
-                subtitulo={`Histórico · ${nombrePeriodo(periodo)}${nombreCampania ? ` · ${nombreCampania} · solo consulta` : ''}${datos ? ` · ${filtrando ? `${empleados.length} de ${todos.length}` : todos.length} ${todos.length === 1 ? 'persona' : 'personas'}` : ''}`}
+                subtitulo={`Histórico · ${nombrePeriodo(periodo)}${nombreCampania ? ` · ${nombreCampania} · solo consulta` : ''}${centroCoordinador ? ` · tu equipo y ${primeraMayuscula(centroCoordinador)}` : ''}${datos ? ` · ${filtrando ? `${empleados.length} de ${todos.length}` : todos.length} ${todos.length === 1 ? 'persona' : 'personas'}` : ''}`}
             >
                 <SelectorVistaEquipo />
                 {verTodas && (
