@@ -20,8 +20,9 @@ import NovedadChip from './NovedadChip';
 import { etiquetaNovedad, noAsistioPorNovedad } from '../../utils/novedadesAsistencia';
 import { CeldaLogin, CeldaTiempoTotal, CeldasEstado } from './CeldasMonitor';
 import { SelectoresCentroCargo } from './FiltroCentroCargo';
+import FiltroEstadoMonitor from './FiltroEstadoMonitor';
 import { useFiltroCentroCargo, SIN_CENTRO } from '../../hooks/useFiltroCentroCargo';
-import { estadoMonitor, colorMonitor, COLUMNAS_ESTADO, horaLoginDe, usaAsislock, columnasMonitor } from '../../utils/monitorAsistencia';
+import { estadoMonitor, colorMonitor, COLUMNAS_ESTADO, horaLoginDe, usaAsislock, columnasMonitor, pasaFiltroEstado } from '../../utils/monitorAsistencia';
 import { useTiemposEnVivo } from '../../hooks/useTiemposEnVivo';
 import {
     EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, CampoBusqueda, Leyenda,
@@ -145,6 +146,8 @@ const EquipoAsistencia = ({ financiera = false }) => {
     const [cargadoEn, setCargadoEn] = useState(null);
     const [haceSegundos, setHaceSegundos] = useState(0);
     const [filtro, setFiltro] = useState(null);
+    // Estado fino del momento (Conectado, Break, No ha llegado, Sin iniciar…), combinable con los mosaicos.
+    const [estadoFino, setEstadoFino] = useState('');
     const [busqueda, setBusqueda] = useState('');
     const [campanias, setCampanias] = useState([]);
     const [campaniaId, setCampaniaId] = useState('');
@@ -240,7 +243,7 @@ const EquipoAsistencia = ({ financiera = false }) => {
         else if (filtro) lista = lista.filter((e) => estadoVista(e) === filtro);
         const q = busqueda.trim().toLowerCase();
         if (q) lista = lista.filter((e) => (e.nombre || '').toLowerCase().includes(q) || e.cedula?.includes(q));
-        const filas = lista.map((emp) => ({ emp, est: estadoMonitor(emp) }));
+        const filas = lista.map((emp) => ({ emp, est: estadoMonitor(emp) })).filter((f) => pasaFiltroEstado(estadoFino, f));
         const valor = {
             login: (f) => horaLoginDe(f.emp) || '9',
             nombre: (f) => (f.emp.nombre || '').toUpperCase(),
@@ -255,7 +258,9 @@ const EquipoAsistencia = ({ financiera = false }) => {
             const cmp = typeof va === 'number' ? va - vb : va.localeCompare(vb);
             return (orden.asc ? cmp : -cmp) || (a.emp.nombre || '').localeCompare(b.emp.nombre || '');
         });
-    }, [delCentro, filtro, busqueda, orden, totalDe, acumuladoDe]);
+    }, [delCentro, filtro, estadoFino, busqueda, orden, totalDe, acumuladoDe]);
+    // Para los conteos del filtro Estado: todos los del centro y cargo elegidos, antes de los demás filtros.
+    const filasEstado = useMemo(() => delCentro.map((emp) => ({ emp, est: estadoMonitor(emp) })), [delCentro]);
 
     const exportar = () => {
         const filas = visibles.map(({ emp: e }) => [
@@ -386,10 +391,11 @@ const EquipoAsistencia = ({ financiera = false }) => {
                         {campanias.map((c) => <option key={c.idcampania} value={c.idcampania}>{primeraMayuscula(c.nombre)} ({c.empleados})</option>)}
                     </select>
                 )}
+                <FiltroEstadoMonitor value={estadoFino} onChange={setEstadoFino} filas={filasEstado} />
                 <SelectoresCentroCargo filtro={filtroCC} />
                 <Leyenda items={visibles.some((f) => usaAsislock(f.emp)) ? LEYENDA : LEYENDA_STAFF} />
-                {filtro && (
-                    <button type="button" className="ai-btn ai-btn--secondary ai-btn--sm" onClick={() => setFiltro(null)}>
+                {(filtro || estadoFino) && (
+                    <button type="button" className="ai-btn ai-btn--secondary ai-btn--sm" onClick={() => { setFiltro(null); setEstadoFino(''); }}>
                         Ver todos ({delCentro.length})
                     </button>
                 )}
