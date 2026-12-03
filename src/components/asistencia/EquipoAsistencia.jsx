@@ -111,11 +111,14 @@ function textoLlegada(emp) {
 // "Outbound 7-4 · 07:00–16:00", "Descanso" o "Sin horario" (§46).
 function textoTurno(turno) {
     if (!turno) return 'Sin horario hoy';
-    // Día libre aprobado (novedad de asistencia, §86): un descanso que se muestra como "Libre".
-    if (turno.es_libre) return 'Libre';
-    if (turno.es_descanso) return 'Descanso';
+    // Día libre aprobado (novedad de asistencia, §86): un descanso que se muestra como "Libre". Con la novedad (§103),
+    // su número; un turno que dejó un cambio aprobado lo dice.
+    const novedad = turno.novedad_asistencia;
+    if (turno.es_libre) return novedad ? `Libre aprobado #${novedad.id}` : 'Libre';
+    if (turno.es_descanso) return novedad ? `Descanso · Cambio aprobado #${novedad.id}` : 'Descanso';
     const horas = `${turno.hora_entrada.slice(0, 5)}–${turno.hora_salida.slice(0, 5)}`;
-    return turno.plantilla ? `${turno.plantilla} · ${horas}` : horas;
+    const texto = turno.plantilla ? `${turno.plantilla} · ${horas}` : horas;
+    return novedad ? `${texto} · Cambio aprobado #${novedad.id}` : texto;
 }
 
 const COLUMNAS = [

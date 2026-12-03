@@ -27,6 +27,13 @@ const ICONO_TIPO = { cambio_horario: CalendarClock, intercambio: ArrowLeftRight,
 
 const hhmm = (h) => (h ? String(h).slice(0, 5) : '');
 const hoyBogota = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+// Días atrás que puede registrar el jefe que gestiona a la persona (backend DIAS_ATRAS_JEFE, §103).
+const DIAS_ATRAS_JEFE = 7;
+const restarDias = (iso, dias) => {
+    const d = new Date(`${iso}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - dias);
+    return d.toISOString().slice(0, 10);
+};
 const fmtDia = (f) => formatearFecha(f, { weekday: 'short', day: 'numeric', month: 'short' });
 const fmtInstante = (v) => (v ? new Date(v).toLocaleString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 const textoTurno = ({ es_descanso: descanso, hora_entrada: e, hora_salida: s, plantilla }) => {
@@ -215,6 +222,8 @@ const ModalSolicitud = ({ onCerrar, onEnviada }) => {
     }, []);
 
     const emp1 = empleados?.find((e) => e.users_company_id === form.empleado) || null;
+    // El jefe que gestiona a la persona registra también de los últimos días (queda aprobada y el día se recalcula, §103).
+    const minimaFecha = emp1?.autoaprobada ? restarDias(hoy, DIAS_ATRAS_JEFE) : hoy;
     // Los dos son de su equipo: el segundo puede ser cualquiera menos el primero.
     const candidatos2 = useMemo(
         // Si el primero lo gestiona él (§102), el segundo también; si no, ninguno de los suyos: un intercambio va completo
@@ -329,19 +338,19 @@ const ModalSolicitud = ({ onCerrar, onEnviada }) => {
                         {form.tipo === 'intercambio' ? (
                             <div className="ai-field">
                                 <label className="ai-label">Fecha <em>*</em></label>
-                                <input type="date" required min={hoy} className="ai-input" value={form.fecha} onChange={(e) => set('fecha', e.target.value)} />
+                                <input type="date" required min={minimaFecha} className="ai-input" value={form.fecha} onChange={(e) => set('fecha', e.target.value)} />
                             </div>
                         ) : (
                             <>
                                 <div className="ai-form-grid">
                                     <div className="ai-field">
                                         <label className="ai-label">Desde <em>*</em></label>
-                                        <input type="date" required min={hoy} className="ai-input" value={form.desde}
+                                        <input type="date" required min={minimaFecha} className="ai-input" value={form.desde}
                                             onChange={(e) => setForm((f) => ({ ...f, desde: e.target.value, hasta: f.hasta && f.hasta < e.target.value ? e.target.value : f.hasta }))} />
                                     </div>
                                     <div className="ai-field">
                                         <label className="ai-label">Hasta</label>
-                                        <input type="date" min={form.desde || hoy} className="ai-input" value={form.hasta} onChange={(e) => set('hasta', e.target.value)} />
+                                        <input type="date" min={form.desde || minimaFecha} className="ai-input" value={form.hasta} onChange={(e) => set('hasta', e.target.value)} />
                                     </div>
                                 </div>
                                 {form.tipo === 'libre' && (

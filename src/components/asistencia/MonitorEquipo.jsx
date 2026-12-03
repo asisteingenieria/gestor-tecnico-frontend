@@ -46,12 +46,15 @@ const MOSAICOS = [
 ];
 
 // "08:00 – 17:00" del turno de hoy; descanso o sin horario asignado.
+// Con una novedad de asistencia aprobada (backend §103) lo dice: "Libre #12", "08:00 – 15:30 · Cambio aprobado #7".
 function textoHorario(turno) {
     if (!turno) return 'Sin horario';
-    if (turno.es_libre) return 'Libre';
-    if (turno.es_descanso) return 'Descanso';
+    const novedad = turno.novedad_asistencia;
+    if (turno.es_libre) return novedad ? `Libre aprobado #${novedad.id}` : 'Libre';
+    if (turno.es_descanso) return novedad ? `Descanso · Cambio aprobado #${novedad.id}` : 'Descanso';
     const hm = (t) => (t || '').slice(0, 5);
-    return `${hm(turno.hora_entrada)} – ${hm(turno.hora_salida)}`;
+    const horas = `${hm(turno.hora_entrada)} – ${hm(turno.hora_salida)}`;
+    return novedad ? `${horas} · Cambio aprobado #${novedad.id}` : horas;
 }
 
 const COLUMNAS = [
