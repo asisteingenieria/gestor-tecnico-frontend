@@ -13,7 +13,7 @@ import { normalizarNombre } from '../../utils/catalogosRRHH';
 
 // Novedades de asistencia: cambio de turno, intercambio y libre (asistencia.md §50, §51 y §86). Una pantalla,
 // tres vistas:
-// - quien pide: solo el coordinador, por su gente directa; ve "Mis solicitudes". El agente no pide;
+// - quien pide: solo el coordinador, por su gente directa y por cualquiera de su centro de costo (backend §101); ve "Mis solicitudes". El agente no pide;
 // - quien aprueba: el jefe de operaciones que gestiona al empleado; no pide.
 //   "Por aprobar": aprueba —el horario se reemplaza solo; el libre deja el día como libre— o rechaza con motivo;
 // - financiera (`financiera`): todas las solicitudes y su estado, solo lectura, con descarga en Excel. Workforce
@@ -171,8 +171,8 @@ const SelectorEmpleado = ({ empleados, valor, onCambiar, etiqueta, placeholder }
             </div>
             <p className="ai-help" style={{ margin: '6px 0 0' }}>
                 {busqueda.trim()
-                    ? `${filtrados.length} de ${empleados.length} personas de tu equipo`
-                    : `Tu equipo · ${empleados.length} ${empleados.length === 1 ? 'persona' : 'personas'}`}
+                    ? `${filtrados.length} de ${empleados.length} personas de tu equipo y tu centro de costo`
+                    : `Tu equipo y tu centro de costo · ${empleados.length} ${empleados.length === 1 ? 'persona' : 'personas'}`}
             </p>
             {filtrados.length > 0 && (
                 <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginTop: 4, maxHeight: 260, overflowY: 'auto', background: 'var(--surface-100)' }}>
@@ -187,8 +187,8 @@ const SelectorEmpleado = ({ empleados, valor, onCambiar, etiqueta, placeholder }
                     ))}
                 </div>
             )}
-            {empleados.length === 0 && <p className="ai-help">No tienes personas a cargo en RRHH.</p>}
-            {empleados.length > 0 && filtrados.length === 0 && <p className="ai-help">Nadie de tu equipo coincide con la búsqueda.</p>}
+            {empleados.length === 0 && <p className="ai-help">No tienes personas a cargo ni compañeros en tu centro de costo en RRHH.</p>}
+            {empleados.length > 0 && filtrados.length === 0 && <p className="ai-help">Nadie de tu equipo ni de tu centro de costo coincide con la búsqueda.</p>}
         </div>
     );
 };
@@ -296,7 +296,7 @@ const ModalSolicitud = ({ onCerrar, onEnviada }) => {
             <div className="ai-modal" onClick={(e) => e.stopPropagation()}>
                 <div className="ai-modal-head">
                     <span className="ai-modal-icon"><CalendarClock size={20} strokeWidth={1.75} /></span>
-                    <div><h3 className="ai-modal-title">Nueva novedad de asistencia</h3><p className="ai-modal-sub">Cambio de turno o libre de alguien de tu equipo · le llega a su jefe de operaciones</p></div>
+                    <div><h3 className="ai-modal-title">Nueva novedad de asistencia</h3><p className="ai-modal-sub">Cambio de turno o libre de alguien de tu equipo o tu centro de costo · le llega a su jefe de operaciones</p></div>
                     <button type="button" className="ai-icon-btn" onClick={onCerrar} aria-label="Cerrar"><X size={18} strokeWidth={1.75} /></button>
                 </div>
                 <form onSubmit={enviar}>

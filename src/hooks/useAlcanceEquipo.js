@@ -6,7 +6,8 @@ import { asistenciaService } from '../services/api';
 // (Director de Tecnología) entra viendo su equipo y con el filtro cambia a "Todas las campañas" o a
 // una. El alcance vive en la URL (?campania=todas | <id>) para que se conserve al pasar de Hoy a
 // Histórico y al volver de la trazabilidad. Sin el parámetro, su equipo.
-// El coordinador (§98) también tiene el filtro, solo con su campaña: para cubrir el equipo de un coordinador que
+// El coordinador (§98, §101) también tiene el filtro, solo con su centro de costo (la opción lleva el id de su
+// campaña y el nombre del centro): para cubrir el equipo de un coordinador que
 // faltó. Para él no existe "Todas las campañas" (`incluirTodas` = false).
 export const TODAS = 'todas';
 

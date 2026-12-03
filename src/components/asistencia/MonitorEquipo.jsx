@@ -75,7 +75,7 @@ const MonitorEquipo = () => {
     const [orden, setOrden] = useState({ col: 'nombre', asc: true });
     const pausadoRef = useRef(false);
     const { totalDe, enEstadoDe, acumuladoDe } = useTiemposEnVivo(cargadoEn);
-    // El coordinador puede cambiar a toda su campaña, en solo consulta, para cubrir a un compañero que faltó (§98).
+    // El coordinador puede cambiar a todo su centro de costo, en solo consulta, para cubrir a un compañero que faltó (§98, §101).
     const { verTodas, incluirTodas, campanias, alcance, cambiarAlcance } = useAlcanceEquipo();
     const nombreCampania = alcance ? campanias.find((c) => String(c.idcampania) === alcance)?.nombre : null;
 
