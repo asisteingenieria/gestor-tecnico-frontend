@@ -69,6 +69,11 @@ const FilaRetiro = ({ r, onGuardado }) => {
                 <div className="ai-num">{fechaCorta(r.fecha_retiro)}</div>
                 {r.tipo_retiro && <div className="ai-person-sub">{r.tipo_retiro}</div>}
             </td>
+            {/* Último día laborado: la última jornada con entrada, para poner la fecha en la Red Maestra (§100). */}
+            <td>
+                <div className="ai-num">{r.ultima_conexion ? fechaCorta(r.ultima_conexion) : 'Sin conexiones'}</div>
+                {r.ultima_conexion && <div className="ai-person-sub">último día laborado</div>}
+            </td>
             <td>
                 <div className="ai-row" style={{ gap: 6 }}>
                     <input type="date" className="ai-input" style={{ width: 160, height: 34 }} value={fecha}
@@ -187,6 +192,7 @@ const RetirosEquipo = ({ vistaEquipo = false }) => {
                                         <th>Empleado</th>
                                         <th>Campaña · Cargo</th>
                                         <th>Retiro RRHH</th>
+                                        <th>Última conexión</th>
                                         <th>Retiro Red Maestra</th>
                                         <th>Estado</th>
                                     </tr>
