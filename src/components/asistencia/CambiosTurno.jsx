@@ -149,7 +149,9 @@ const SelectorEmpleado = ({ empleados, valor, onCambiar, etiqueta, placeholder }
                             {[seleccionado.campania, seleccionado.centro_costo, seleccionado.cargo].filter(Boolean).join(' · ')}
                         </div>
                         <div style={{ fontSize: 12, marginTop: 2 }}>
-                            {seleccionado.gestor_id
+                            {seleccionado.autoaprobada
+                                ? <span style={{ color: 'var(--success)' }}>La gestionas tú: queda aprobada al enviarla y el horario cambia de una vez</span>
+                                : seleccionado.gestor_id
                                 ? <>La solicitud le llega a <strong>{nombrePropio(seleccionado.gestor)}</strong></>
                                 : <span style={{ color: 'var(--danger)' }}>No hay en RRHH un jefe que apruebe esta solicitud: pide que lo asignen en la ficha</span>}
                         </div>
@@ -215,7 +217,9 @@ const ModalSolicitud = ({ onCerrar, onEnviada }) => {
     const emp1 = empleados?.find((e) => e.users_company_id === form.empleado) || null;
     // Los dos son de su equipo: el segundo puede ser cualquiera menos el primero.
     const candidatos2 = useMemo(
-        () => (empleados || []).filter((e) => emp1 && e.users_company_id !== emp1.users_company_id),
+        // Si el primero lo gestiona él (§102), el segundo también; si no, ninguno de los suyos: un intercambio va completo
+        // a un solo aprobador.
+        () => (empleados || []).filter((e) => emp1 && e.users_company_id !== emp1.users_company_id && Boolean(e.autoaprobada) === Boolean(emp1.autoaprobada)),
         [empleados, emp1]
     );
 
@@ -258,8 +262,8 @@ const ModalSolicitud = ({ onCerrar, onEnviada }) => {
         }
         setEnviando(true);
         try {
-            await cambioTurnoService.solicitar(datos);
-            onEnviada(emp1?.gestor);
+            const { data } = await cambioTurnoService.solicitar(datos);
+            onEnviada(emp1?.gestor, Boolean(data?.autoaprobada));
         } catch (err) {
             const msg = err.response?.data?.message || 'No se pudo enviar la solicitud';
             const detalles = err.response?.data?.detalles;
@@ -271,7 +275,7 @@ const ModalSolicitud = ({ onCerrar, onEnviada }) => {
 
     const nuevoValido = form.modo === 'descanso' || (form.modo === 'plantilla' ? Boolean(form.plantillaId) : Boolean(form.entrada && form.salida && form.salida > form.entrada));
     const rangoValido = Boolean(form.desde && (!form.hasta || form.hasta >= form.desde));
-    const valido = Boolean(form.motivo.trim() && emp1?.gestor_id) && (form.tipo === 'intercambio'
+    const valido = Boolean(form.motivo.trim() && (emp1?.gestor_id || emp1?.autoaprobada)) && (form.tipo === 'intercambio'
         ? Boolean(form.empleado2 && form.fecha)
         : rangoValido && (form.tipo === 'libre' || nuevoValido));
 
@@ -296,7 +300,7 @@ const ModalSolicitud = ({ onCerrar, onEnviada }) => {
             <div className="ai-modal" onClick={(e) => e.stopPropagation()}>
                 <div className="ai-modal-head">
                     <span className="ai-modal-icon"><CalendarClock size={20} strokeWidth={1.75} /></span>
-                    <div><h3 className="ai-modal-title">Nueva novedad de asistencia</h3><p className="ai-modal-sub">Cambio de turno o libre de alguien de tu equipo o tu centro de costo · le llega a su jefe de operaciones</p></div>
+                    <div><h3 className="ai-modal-title">Nueva novedad de asistencia</h3><p className="ai-modal-sub">Cambio de turno o libre de alguien de tu equipo o tu centro de costo · le llega a su jefe de operaciones; si la persona la gestionas tú, queda aprobada</p></div>
                     <button type="button" className="ai-icon-btn" onClick={onCerrar} aria-label="Cerrar"><X size={18} strokeWidth={1.75} /></button>
                 </div>
                 <form onSubmit={enviar}>
@@ -428,7 +432,7 @@ const ModalSolicitud = ({ onCerrar, onEnviada }) => {
                     </div>
                     <div className="ai-modal-foot">
                         <button type="button" className="ai-btn ai-btn--secondary" onClick={onCerrar}>Cancelar</button>
-                        <button type="submit" className="ai-btn ai-btn--primary" disabled={enviando || !valido}>{enviando ? 'Enviando…' : 'Enviar solicitud'}</button>
+                        <button type="submit" className="ai-btn ai-btn--primary" disabled={enviando || !valido}>{enviando ? 'Enviando…' : emp1?.autoaprobada ? 'Registrar y aprobar' : 'Enviar solicitud'}</button>
                     </div>
                 </form>
             </div>
@@ -523,7 +527,7 @@ const CambiosTurno = ({ financiera = false }) => {
                 titulo="Novedades de asistencia"
                 subtitulo={financiera
                     ? 'Cambios de turno y libres: quién los pidió, cuándo y la respuesta de su jefe'
-                    : 'Cambio de turno y libre · los pide el coordinador y los aprueba el jefe de operaciones'}
+                    : 'Cambio de turno y libre · los pide el coordinador y los aprueba el jefe de operaciones; los que sube el jefe quedan aprobados'}
             >
                 {financiera && (
                     <button type="button" className="ai-monitor-btn" onClick={descargarExcel} disabled={descargando}
@@ -592,11 +596,13 @@ const CambiosTurno = ({ financiera = false }) => {
             {modal && (
                 <ModalSolicitud
                     onCerrar={() => setModal(false)}
-                    onEnviada={async (aprobador) => {
+                    onEnviada={async (aprobador, autoaprobada) => {
                         setModal(false);
                         setTab('mias');
                         setFiltro('');
-                        setAviso(`Solicitud enviada${aprobador ? ` a ${nombrePropio(aprobador)}` : ''}. Te avisaremos cuando la responda.`);
+                        setAviso(autoaprobada
+                            ? 'Novedad registrada y aprobada: el horario ya quedó cambiado.'
+                            : `Solicitud enviada${aprobador ? ` a ${nombrePropio(aprobador)}` : ''}. Te avisaremos cuando la responda.`);
                         await cargar();
                     }}
                 />
