@@ -16,7 +16,7 @@ import EstadisticaEmpleadoModal from './EstadisticaEmpleadoModal';
 import EstadisticasCentroCosto from './EstadisticasCentroCosto';
 import GrillaHistorico from './GrillaHistorico';
 import { useAlcanceEquipo, paramsAlcance, sufijoAlcance, TODAS } from '../../hooks/useAlcanceEquipo';
-import { EncabezadoVista, BarraFiltros, CampoBusqueda, CargandoVista, VistaVacia } from '../ui';
+import { EncabezadoVista, CampoBusqueda, CargandoVista, VistaVacia } from '../ui';
 
 // Histórico del equipo para el jefe (asistencia.md §35): KPIs del mes, un calendario tipo heatmap
 // (día × empleado) agrupado por centro de costo o por cargo y separado por semanas de lunes a domingo, y las
@@ -158,18 +158,21 @@ const EquipoMensual = () => {
                 titulo="Equipo"
                 subtitulo={`Histórico · ${nombrePeriodo(periodo)}${nombreCampania ? ` · ${nombreCampania} · solo consulta` : ''}${centroCoordinador ? ` · tu equipo y ${primeraMayuscula(centroCoordinador)}` : ''}${datos ? ` · ${filtrando ? `${empleados.length} de ${todos.length}` : todos.length} ${todos.length === 1 ? 'persona' : 'personas'}` : ''}`}
             >
-                <SelectorVistaEquipo />
                 {verTodas && (
                     <FiltroCampaniaEquipo alcance={alcance} campanias={campanias} onChange={cambiarCampania} incluirTodas={false} />
                 )}
-                <SelectorMes periodo={periodo} maximo={periodoActual()} onChange={(valor) => setSearchParams((prev) => {
-                    const params = new URLSearchParams(prev);
-                    params.set('periodo', valor);
-                    return params;
-                })} />
-                <button type="button" className="ai-monitor-btn" onClick={exportar} disabled={empleados.length === 0}>
-                    <Download size={15} strokeWidth={2} /> Exportar
-                </button>
+                {/* Caja con las vistas, el mes en español y Exportar (kit final, §109). */}
+                <div className="hist-cabecera">
+                    <SelectorVistaEquipo />
+                    <SelectorMes periodo={periodo} maximo={periodoActual()} onChange={(valor) => setSearchParams((prev) => {
+                        const params = new URLSearchParams(prev);
+                        params.set('periodo', valor);
+                        return params;
+                    })} />
+                    <button type="button" className="hist-cab-btn" onClick={exportar} disabled={empleados.length === 0}>
+                        <Download size={15} strokeWidth={2} /> Exportar
+                    </button>
+                </div>
             </EncabezadoVista>
 
             {loading ? (
@@ -185,7 +188,7 @@ const EquipoMensual = () => {
                     {/* KPIs del mes en una franja (§106); responden a los filtros. */}
                     <KpisHistorico t={totales} enCurso={periodo === periodoActual()} />
 
-                    <BarraFiltros>
+                    <div className="hist-filtros">
                         <CampoBusqueda value={busqueda} onChange={setBusqueda} />
                         <select className="ai-input ai-monitor-select" value={filtroCentro} onChange={(e) => setFiltroCentro(e.target.value)} aria-label="Centro de costo">
                             <option value="">Todos los centros de costo ({centros.length})</option>
@@ -201,7 +204,7 @@ const EquipoMensual = () => {
                                 <span key={a.id} className={agrupar === a.id ? 'is-active' : ''} style={{ cursor: 'pointer' }} onClick={() => setAgrupar(a.id)}>{a.label}</span>
                             ))}
                         </div>
-                    </BarraFiltros>
+                    </div>
 
                     {empleados.length === 0 ? (
                         <div className="hist-panel"><div className="ai-empty"><p>Nadie coincide con los filtros.</p></div></div>

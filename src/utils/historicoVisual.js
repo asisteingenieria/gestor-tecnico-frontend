@@ -3,6 +3,7 @@
 // también los resuelva node en las pruebas.
 import { etiquetaNovedad } from './novedadesAsistencia.js';
 import { estadisticaDias, sumarEstadisticas, diasDeSemana } from './historicoSemanas.js';
+import { tardeExacto } from './llegadaAsistencia.js';
 
 // Novedades de RRHH con nombre conocido: texto completo y abreviado. Las demás, "Novedad" / "Nov.".
 const NOVEDADES = {
@@ -22,11 +23,40 @@ export function novedadCorta(tipo) {
 
 const TRABAJANDO = new Set(['en_curso', 'en_pausa']);
 
+const hm = (h) => (h ? String(h).slice(0, 5) : null);
+
+/**
+ * Las dos líneas de la pastilla en una columna ancha (kit final, §109): estado arriba y detalle abajo
+ * ("Puntual" / "Entró 07:56", "Tarde · +5 min 13 s" / "Entró 08:05:13", "Ausente" / "Sin ingreso"). Sin la hora de
+ * entrada no se inventa: la segunda línea queda vacía. Un cambio de turno aprobado manda en la segunda línea.
+ */
+function dosLineas(dia, v) {
+    const cambio = dia?.novedad_asistencia;
+    const conCambio = cambio?.tipo === 'cambio_turno' ? `Cambio aprobado #${cambio.id}` : null;
+    const entro = (conSegundos) => (dia?.hora_entrada ? `Entró ${conSegundos ? dia.hora_entrada : hm(dia.hora_entrada)}` : null);
+    switch (v.estilo) {
+        case 'puntual': return { linea1: 'Puntual', linea2: conCambio ?? entro(false) };
+        case 'tarde': return { linea1: `Tarde · +${tardeExacto(dia.segundos_tarde, dia.minutos_tarde)}`, linea2: conCambio ?? entro(true) };
+        case 'turno': return { linea1: v.tarde ? '▲ En turno' : 'En turno', linea2: conCambio ?? entro(v.tarde) };
+        case 'ausente': return { linea1: 'Ausente', linea2: 'Sin ingreso' };
+        case 'novedad': return { linea1: v.completo, linea2: 'Novedad RRHH' };
+        case 'libre': return { linea1: 'Libre', linea2: 'Aprobado' };
+        case 'cambio': return { linea1: 'Cambio', linea2: cambio?.hora_entrada ? `${hm(cambio.hora_entrada)}–${hm(cambio.hora_salida)}` : null };
+        default: return { linea1: v.completo, linea2: null };
+    }
+}
+
 /**
  * Estado visual de un día: `estilo` (clase CSS hist-est--<estilo>), el texto completo y el abreviado, la etiqueta
- * larga (tooltip) y si se trabajó con un cambio de turno aprobado (`conCambio`, borde del acento).
+ * larga (tooltip), si se trabajó con un cambio de turno aprobado (`conCambio`, borde azul) y las dos líneas de la
+ * columna ancha (`linea1`, `linea2`).
  */
 export function estadoVisual(dia) {
+    const v = estadoBase(dia);
+    return dia ? { ...v, ...dosLineas(dia, v) } : { ...v, linea1: v.completo, linea2: null };
+}
+
+function estadoBase(dia) {
     if (!dia) return { estilo: 'vacio', completo: '—', abreviado: '—', label: 'Sin jornada' };
     if (dia.estado === 'programado') {
         // Día que viene con una novedad de asistencia aprobada.
@@ -59,6 +89,23 @@ export function estadoVisual(dia) {
         : { estilo: 'puntual', conCambio, completo: `Puntual${marca}`, abreviado: `Punt.${marca}`, minimo: 'Punt.', label: `Puntual${conCambio ? ' · con cambio de turno' : ''}` };
 }
 
+/** Desde este ancho (px) la pastilla lleva dos líneas (estado y detalle). */
+export const ANCHO_DOS_LINEAS = 110;
+
+/** Las líneas de la pastilla según el ancho: dos desde 110 px, el estado completo desde 64 y el abreviado debajo. */
+export function lineasDia(visual, ancho) {
+    if (ancho >= ANCHO_DOS_LINEAS) return [visual.linea1, visual.linea2].filter(Boolean);
+    return [textoQueCabe(visual, ancho)];
+}
+
+/** "Laura Gómez Pérez" → "LG". */
+export function iniciales(nombre) {
+    const p = String(nombre || '').trim().split(/\s+/).filter(Boolean);
+    if (p.length === 0) return '·';
+    const segunda = p.length >= 3 ? p[p.length >= 4 ? 2 : 1] : p[1];
+    return `${p[0][0]}${segunda ? segunda[0] : ''}`.toUpperCase();
+}
+
 /** Ancho (px) que necesita un texto completo en la celda: unos 64 px, 72 para "Incapacidad" o "Vacaciones". */
 export const anchoNecesario = (texto) => Math.max(64, Math.ceil(String(texto).length * 6.2 + 4));
 
@@ -80,18 +127,19 @@ export const GRAVEDAD = ['ausente', 'tarde', 'novedad', 'puntual', 'descanso', '
 
 /**
  * Resumen de una semana cerrada de una persona: el estilo de lo más grave y una o dos líneas de texto
- * ("2 aus." / "1 tarde", "7 incap.", "5 punt."). Una semana que todavía no llega muestra "—" o sus programados.
+ * ("2 aus." / "1 tarde", "7 incap.", "5 punt."). Sin datos, un bloque suave con "·" (kit final, §109); una semana que
+ * todavía no llega, sus programados si los tiene.
  */
 export function resumenSemanaCerrada(dias, hoy, futura) {
     const est = estadisticaDias(dias, hoy);
     if (futura) {
         return est.programados > 0
             ? { estilo: 'cambio', lineas: [`${est.programados} prog.`], est }
-            : { estilo: 'vacio', lineas: ['—'], est };
+            : { estilo: 'suave', lineas: ['·'], est };
     }
     if (est.ausente > 0 && est.tarde > 0) return { estilo: 'ausente', lineas: [`${est.ausente} aus.`, `${est.tarde} tarde`], est };
     const id = GRAVEDAD.find((c) => est[c] > 0);
-    if (!id) return { estilo: 'vacio', lineas: ['—'], est };
+    if (!id) return { estilo: 'suave', lineas: ['·'], est };
     const n = est[id];
     const textos = {
         ausente: 'aus.', tarde: 'tarde', puntual: 'punt.', descanso: 'desc.', libre: 'libre', pendiente: 'S/C',
@@ -210,13 +258,8 @@ export function ausentismo(est) {
     return total > 0 ? (est.ausente / total) * 100 : null;
 }
 
-/** Nivel del mapa de calor (0 = sin color, 1 a 5): intervalos iguales entre 0 y el máximo visible. */
-export function nivelCalor(valor, maximo) {
-    if (!(valor > 0) || !(maximo > 0)) return 0;
-    return Math.min(5, Math.max(1, Math.ceil((valor / maximo) * 5)));
+/** Fondo del mapa de calor (kit final): rgba(214, 60, 50, 0,08 + valor × 0,57), con el ausentismo de 0 a 100 %. */
+export function fondoCalor(porcentaje) {
+    const v = Math.min(1, Math.max(0, (Number(porcentaje) || 0) / 100));
+    return `rgba(214, 60, 50, ${Math.round((0.08 + v * 0.57) * 1000) / 1000})`;
 }
-
-/** Rango (%) de cada nivel para la leyenda del mapa de calor. */
-export const rangosCalor = (maximo) => [1, 2, 3, 4, 5].map((n) => ({
-    nivel: n, desde: Math.round(((n - 1) * maximo) / 5), hasta: Math.round((n * maximo) / 5)
-}));

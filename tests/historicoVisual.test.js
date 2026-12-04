@@ -74,11 +74,12 @@ test('semana cerrada de novedades: abreviatura del tipo si es uno solo', () => {
     assert.deepEqual(resumenSemanaCerrada(mezcla, HOY, false).lineas, ['2 nov.']);
 });
 
-test('semana que no ha llegado: guion o sus programados; sin días, guion', () => {
-    assert.deepEqual(resumenSemanaCerrada([], HOY, true).lineas, ['—']);
+test('semana que no ha llegado: punto o sus programados; sin días, bloque suave con punto', () => {
+    assert.deepEqual(resumenSemanaCerrada([], HOY, true).lineas, ['·']);
+    assert.equal(resumenSemanaCerrada([], HOY, true).estilo, 'suave');
     const prog = resumenSemanaCerrada([dia('2026-12-08', 'programado', { novedad_asistencia: { tipo: 'cambio_turno', id: 1 } })], HOY, true);
     assert.deepEqual([prog.estilo, prog.lineas], ['cambio', ['1 prog.']]);
-    assert.deepEqual(resumenSemanaCerrada([], HOY, false).lineas, ['—']);
+    assert.deepEqual(resumenSemanaCerrada([], HOY, false).lineas, ['·']);
 });
 
 test('eje de la línea de puntualidad', () => {
@@ -148,12 +149,39 @@ test('agregación por centro: la composición y el ausentismo salen de las misma
     assert.equal(filas[0].mes.puntual, 0, 'el 4 de diciembre todavía no llega');
 });
 
-test('niveles del mapa de calor: 0 sin color y cinco intervalos iguales', async () => {
-    const { nivelCalor, rangosCalor } = await import('../src/utils/historicoVisual.js');
-    assert.equal(nivelCalor(0, 60), 0);
-    assert.equal(nivelCalor(null, 60), 0);
-    assert.equal(nivelCalor(12, 60), 1);
-    assert.equal(nivelCalor(13, 60), 2);
-    assert.equal(nivelCalor(60, 60), 5);
-    assert.deepEqual(rangosCalor(60).map((r) => [r.desde, r.hasta]), [[0, 12], [12, 24], [24, 36], [36, 48], [48, 60]]);
+test('mapa de calor continuo: rgba(214,60,50, 0,08 + valor × 0,57)', async () => {
+    const { fondoCalor } = await import('../src/utils/historicoVisual.js');
+    assert.equal(fondoCalor(0), 'rgba(214, 60, 50, 0.08)');
+    assert.equal(fondoCalor(50), 'rgba(214, 60, 50, 0.365)');
+    assert.equal(fondoCalor(100), 'rgba(214, 60, 50, 0.65)');
+    assert.equal(fondoCalor(140), 'rgba(214, 60, 50, 0.65)', 'nunca pasa del 100 %');
+});
+
+test('dos líneas desde 110 px: estado y hora de entrada; sin la hora no se inventa', async () => {
+    const { lineasDia } = await import('../src/utils/historicoVisual.js');
+    const punt = estadoVisual({ estado: 'finalizada', minutos_tarde: 0, hora_entrada: '07:56:12' });
+    assert.deepEqual(lineasDia(punt, 140), ['Puntual', 'Entró 07:56']);
+    assert.deepEqual(lineasDia(punt, 80), ['Puntual']);
+    assert.deepEqual(lineasDia(punt, 50), ['Punt.']);
+    const tarde = estadoVisual({ estado: 'finalizada', minutos_tarde: 6, segundos_tarde: 313, hora_entrada: '08:05:13' });
+    assert.deepEqual(lineasDia(tarde, 140), ['Tarde · +5 min 13 s', 'Entró 08:05:13']);
+    assert.deepEqual(lineasDia(estadoVisual({ estado: 'finalizada', minutos_tarde: 0 }), 140), ['Puntual']);
+    assert.deepEqual(lineasDia(estadoVisual({ estado: 'ausente' }), 140), ['Ausente', 'Sin ingreso']);
+    assert.deepEqual(lineasDia(estadoVisual({ estado: 'novedad', novedad: { tipo: 'Vacaciones' } }), 140), ['Vacaciones', 'Novedad RRHH']);
+    assert.deepEqual(lineasDia(estadoVisual({ estado: 'descanso', libre: true }), 140), ['Libre', 'Aprobado']);
+    assert.deepEqual(lineasDia(estadoVisual({ estado: 'descanso' }), 140), ['Descanso']);
+    const futuro = estadoVisual({ estado: 'programado', novedad_asistencia: { tipo: 'cambio_turno', id: 4, hora_entrada: '10:00:00', hora_salida: '19:00:00' } });
+    assert.deepEqual(lineasDia(futuro, 140), ['Cambio', '10:00–19:00']);
+    const conCambio = estadoVisual({ estado: 'finalizada', minutos_tarde: 0, hora_entrada: '09:59:00', novedad_asistencia: { tipo: 'cambio_turno', id: 9 } });
+    assert.deepEqual(lineasDia(conCambio, 140), ['Puntual', 'Cambio aprobado #9']);
+    const turno = estadoVisual({ estado: 'en_curso', minutos_tarde: 2, hora_entrada: '08:02:00' });
+    assert.deepEqual(lineasDia(turno, 140), ['▲ En turno', 'Entró 08:02:00']);
+});
+
+test('iniciales del nombre', async () => {
+    const { iniciales } = await import('../src/utils/historicoVisual.js');
+    assert.equal(iniciales('LAURA GOMEZ'), 'LG');
+    assert.equal(iniciales('Laura Gómez Pérez'), 'LG');
+    assert.equal(iniciales('ana maria lopez ruiz'), 'AL');
+    assert.equal(iniciales(''), '·');
 });

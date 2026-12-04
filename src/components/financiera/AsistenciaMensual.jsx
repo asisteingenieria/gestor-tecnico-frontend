@@ -339,7 +339,7 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
                         <>
                             <KpisHistorico t={totalesFiltrados} enCurso={periodo === periodoActual()} />
 
-                            <div className="ai-row" style={{ justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                            <div className="hist-filtros" style={{ justifyContent: 'space-between' }}>
                                 <div className="ai-row" style={{ gap: 12, flex: 1, flexWrap: 'wrap' }}>
                                     <div className="ai-input" style={{ maxWidth: 320, flex: 1 }}>
                                         <Search size={16} strokeWidth={1.75} className="ai-ic" />
