@@ -245,7 +245,9 @@ const HorasExtra = () => {
             const aprueba = p.data.puede_aprobar || b.data.length > 0;
             setPuedeAprobar(aprueba);
             setAutoaprobada(Boolean(p.data.horas_extra_autoaprobadas));
-            setTab((t) => t || (aprueba ? 'bandeja' : 'mias'));
+            // Abre en "Por aprobar" solo si hay algo que aprobar; si no, en "Mis solicitudes", donde el jefe ve las que
+            // pidió (un jefe con horas extra viejas de su gente en la bandeja abría en una lista casi vacía).
+            setTab((t) => t || (b.data.some((h) => h.estado === 'pendiente') ? 'bandeja' : 'mias'));
         } catch (err) {
             setMensaje(err.response?.data?.message || 'No se pudo cargar la información');
         } finally {
