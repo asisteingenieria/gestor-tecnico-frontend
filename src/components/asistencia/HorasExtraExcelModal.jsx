@@ -174,7 +174,7 @@ const HorasExtraExcelModal = ({ onClose, onEnviada }) => {
                                 <Kpi label="Filas con error" valor={r.errores} tono={r.errores > 0 ? 'var(--danger)' : undefined} />
                             </div>
                             {vista.autoaprobada
-                                ? <p className="ai-muted" style={{ fontSize: 12, margin: 0 }}>Como director, quedan aprobadas al enviarlas.</p>
+                                ? <p className="ai-muted" style={{ fontSize: 12, margin: 0 }}>Quedan aprobadas al crearlas, sin pasar por aprobación.</p>
                                 : vista.aprobador && <p className="ai-muted" style={{ fontSize: 12, margin: 0 }}>Le llegan a {nombrePropio(vista.aprobador)} para aprobar.</p>}
 
                             {r.errores > 0 && (

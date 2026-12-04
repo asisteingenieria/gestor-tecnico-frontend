@@ -112,7 +112,7 @@ const ModalSolicitud = ({ onCerrar, onEnviada, autoaprobada = false }) => {
                     <span className="ai-modal-icon"><Clock3 size={20} strokeWidth={1.75} /></span>
                     <div>
                         <h3 className="ai-modal-title">Solicitar horas extra</h3>
-                        <p className="ai-modal-sub">{autoaprobada ? 'Como director, quedan aprobadas al enviarlas' : director ? <>La aprueba <strong>{nombrePropio(director)}</strong></> : 'Queda pendiente de aprobación de tu director'}</p>
+                        <p className="ai-modal-sub">{autoaprobada ? 'Quedan aprobadas al crearlas, sin pasar por aprobación' : director ? <>La aprueba <strong>{nombrePropio(director)}</strong></> : 'Queda pendiente de aprobación de tu director'}</p>
                     </div>
                     <button type="button" className="ai-icon-btn" onClick={onCerrar} aria-label="Cerrar"><X size={18} strokeWidth={1.75} /></button>
                 </div>
