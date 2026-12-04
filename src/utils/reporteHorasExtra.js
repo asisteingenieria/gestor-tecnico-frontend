@@ -38,3 +38,38 @@ export function nombrePeriodo(periodo) {
     const texto = new Date(Date.UTC(a, m - 1, 1)).toLocaleDateString('es-CO', { month: 'long', year: 'numeric', timeZone: 'UTC' });
     return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
+
+// Cumplimiento de cada hora extra aprobada (asistencia.md §113): el reporte cuenta lo cumplido entre la entrada y el
+// último registro del día, y solo cuando la franja ya terminó.
+export const CUMPLIMIENTO = {
+    cumplio: { label: 'Cumplió', badge: 'ai-badge--success' },
+    parcial: { label: 'Parcial', badge: 'ai-badge--warning' },
+    no_cumplio: { label: 'No cumplió', badge: 'ai-badge--danger' },
+    programada: { label: 'Programada', badge: 'ai-badge--info' },
+    sin_franja: { label: 'Sin franja', badge: 'ai-badge--neutral' }
+};
+
+// 70 → '1 h 10 min'; 120 → '2 h'; 45 → '45 min'; 0 → '0 min'.
+export function formatearMinutos(minutos) {
+    const m = Math.max(0, Math.round(Number(minutos) || 0));
+    const h = Math.floor(m / 60);
+    const resto = m % 60;
+    if (h === 0) return `${resto} min`;
+    return resto === 0 ? `${h} h` : `${h} h ${resto} min`;
+}
+
+// '2026-12-04' → '04/12'.
+export const diaMes = (fecha) => (fecha ? `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}` : '');
+
+// Qué pasó con una hora extra, en una línea: 'Parcial · 1 h 10 min de 2 h · último registro 18:10:40'.
+export function textoCumplimiento(h) {
+    const estado = CUMPLIMIENTO[h.estado]?.label || h.estado;
+    const partes = [estado];
+    if (h.estado === 'parcial') partes.push(`${formatearMinutos(h.minutos_cumplidos)} de ${formatearMinutos(h.minutos_aprobados)}`);
+    else partes.push(formatearMinutos(h.minutos_aprobados));
+    if ((h.estado === 'parcial' || h.estado === 'no_cumplio' || h.estado === 'cumplio') && h.ultimo_registro) {
+        partes.push(`último registro ${h.ultimo_registro}`);
+    }
+    if (h.estado === 'no_cumplio' && !h.ultimo_registro) partes.push('sin registros ese día');
+    return partes.join(' · ');
+}

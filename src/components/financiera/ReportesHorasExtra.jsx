@@ -5,11 +5,13 @@ import { financieraService } from '../../services/api';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
 import { guardarRespuesta, mensajeDeErrorBlob } from '../../utils/descargaExcel';
 import { CLASES_HORAS, formatearHoras, formatearPesos, periodoActual, nombrePeriodo } from '../../utils/reporteHorasExtra';
+import CumplimientoHorasExtra from '../asistencia/CumplimientoHorasExtra';
 import { EncabezadoVista, Mosaicos, Mosaico, PanelVista, AvatarVista, CargandoVista, VistaVacia, TONO } from '../ui';
 
 // Reporte de horas extras para financiera (asistencia.md §32). Es el mismo reporte que ve el jefe
 // pero de todos los empleados (o de una campaña), con el valor en dinero de cada hora, en vivo a
-// medida que se aprueban. Se muestra el resumen por campaña y el detalle por empleado.
+// medida que se cumplen (§113: una hora extra aprobada cuenta cuando su franja termina y hasta el último registro del
+// día; la columna Cumplimiento dice si la persona se quedó). Se muestra el resumen por campaña y el detalle por empleado.
 // Workforce (recursoshumanos §65) ve el mismo reporte solo en horas: el servidor no le manda dinero ni
 // salario (`con_dinero: false`) y su Excel tampoco los trae.
 
@@ -137,7 +139,7 @@ const ReportesHorasExtra = () => {
                     </div>
                     {filas.length === 0 ? (
                         <VistaVacia icono={FileSpreadsheet}>
-                            No hay horas extra aprobadas en {nombrePeriodo(periodo).toLowerCase()}{campaniaId ? ' para esta campaña' : ''}.
+                            No hay horas extra aprobadas ni domingos de malla en {nombrePeriodo(periodo).toLowerCase()}{campaniaId ? ' para esta campaña' : ''}.
                         </VistaVacia>
                     ) : (
                             <div className="ai-monitor-tabla-wrap" style={{ marginBottom: 12 }}>
@@ -150,6 +152,7 @@ const ReportesHorasExtra = () => {
                                             <th className="ai-num">Total h</th>
                                             {conDinero && <th className="ai-num">Valor hora</th>}
                                             {conDinero && <th className="ai-num">Costo</th>}
+                                            <th>Cumplimiento</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -175,6 +178,7 @@ const ReportesHorasExtra = () => {
                                                 <td className="ai-num" style={{ fontWeight: 600 }}>{formatearHoras(f.total_horas)}</td>
                                                 {conDinero && <td className="ai-num ai-muted">{f.valor_hora ? formatearPesos(f.valor_hora) : '—'}</td>}
                                                 {conDinero && <td className="ai-num" style={{ fontWeight: 600 }}>{formatearPesos(f.total_dinero)}</td>}
+                                                <td><CumplimientoHorasExtra cumplimiento={f.cumplimiento} /></td>
                                             </tr>
                                         ))}
                                     </tbody>
@@ -186,6 +190,7 @@ const ReportesHorasExtra = () => {
                                                 <td className="ai-num">{formatearHoras(totales.total_horas)}</td>
                                                 {conDinero && <td />}
                                                 {conDinero && <td className="ai-num">{formatearPesos(totales.total_dinero)}</td>}
+                                                <td />
                                             </tr>
                                         </tfoot>
                                     )}

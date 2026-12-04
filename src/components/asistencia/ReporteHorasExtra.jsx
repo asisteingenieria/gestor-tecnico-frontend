@@ -4,12 +4,14 @@ import { FileSpreadsheet, Download, Users, Timer, Sun, Moon } from 'lucide-react
 import { asistenciaService } from '../../services/api';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
 import { descargarCsv } from '../../utils/csv';
-import { CLASES_HORAS, formatearHoras, periodoActual, nombrePeriodo } from '../../utils/reporteHorasExtra';
+import { CLASES_HORAS, formatearHoras, periodoActual, nombrePeriodo, diaMes, textoCumplimiento } from '../../utils/reporteHorasExtra';
+import CumplimientoHorasExtra from './CumplimientoHorasExtra';
 import { EncabezadoVista, Mosaicos, Mosaico, AvatarVista, CargandoVista, VistaVacia, TONO } from '../ui';
 
 // Reporte mensual de horas extras del jefe de área (asistencia.md §32). Se llena solo con las horas
-// extra aprobadas del mes (la clase la pone el agente al solicitar y el jefe la ajusta al aprobar):
-// aquí es de solo lectura. Reemplaza el Excel "FORMATO REPORTE DE HORAS EXTRAS V.3".
+// extra aprobadas del mes que la persona cumplió (§113): cuenta cuando la franja termina y hasta el último
+// registro del día; la columna Cumplimiento dice si se quedó. Solo lectura. Reemplaza el Excel
+// "FORMATO REPORTE DE HORAS EXTRAS V.3".
 
 const ReporteHorasExtra = () => {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -40,11 +42,15 @@ const ReporteHorasExtra = () => {
     const exportar = () => {
         const cuerpo = filas.map((f, i) => [
             i + 1, f.documento, nombrePropio(f.nombre), f.campania || '', f.centro_costo || '', f.cargo || '',
-            ...CLASES_HORAS.map((c) => f[c.campo]), f.total_horas, f.aclaraciones || ''
+            ...CLASES_HORAS.map((c) => f[c.campo]), f.total_horas,
+            f.cumplimiento?.aprobadas_horas ?? 0, f.cumplimiento?.cumplidas_horas ?? 0,
+            (f.cumplimiento?.horas_extra ?? []).map((h) => `${diaMes(h.fecha)} ${h.hora_inicio ?? ''}-${h.hora_fin ?? ''}: ${textoCumplimiento(h)}`).join(' | '),
+            f.aclaraciones || ''
         ]);
         descargarCsv(
             `horas_extra_${periodo}.csv`,
-            ['N°', 'Documento', 'Nombre', 'Campaña', 'Centro de costo', 'Cargo', ...CLASES_HORAS.map((c) => c.label), 'Total horas', 'Aclaraciones'],
+            ['N°', 'Documento', 'Nombre', 'Campaña', 'Centro de costo', 'Cargo', ...CLASES_HORAS.map((c) => c.label), 'Total horas',
+                'Horas extra aprobadas', 'Horas extra cumplidas', 'Cumplimiento', 'Aclaraciones'],
             cuerpo
         );
     };
@@ -59,7 +65,7 @@ const ReporteHorasExtra = () => {
             <EncabezadoVista
                 icono={FileSpreadsheet}
                 titulo="Reporte de horas extras"
-                subtitulo={`${nombrePeriodo(periodo)} · se arma solo con las horas que apruebas · financiera lo ve en tiempo real, con el valor en dinero`}
+                subtitulo={`${nombrePeriodo(periodo)} · cuenta las horas que apruebas cuando la persona las cumple · financiera lo ve en tiempo real, con el valor en dinero`}
             >
                 <input
                     type="month" className="ai-monitor-btn ai-monitor-mes" value={periodo} max={periodoActual()}
@@ -97,6 +103,7 @@ const ReporteHorasExtra = () => {
                                     <th>Campaña · C. costo · Cargo</th>
                                     {CLASES_HORAS.map((c) => <th key={c.campo} className="ai-num" title={c.label}>{c.corto}</th>)}
                                     <th className="ai-num">Total</th>
+                                    <th>Cumplimiento</th>
                                     <th>Aclaraciones</th>
                                 </tr>
                             </thead>
@@ -118,6 +125,7 @@ const ReporteHorasExtra = () => {
                                         </td>
                                         {CLASES_HORAS.map((c) => <td key={c.campo} className="ai-num">{formatearHoras(f[c.campo])}</td>)}
                                         <td className="ai-num" style={{ fontWeight: 700 }}>{formatearHoras(f.total_horas)}</td>
+                                        <td><CumplimientoHorasExtra cumplimiento={f.cumplimiento} /></td>
                                         <td style={{ fontSize: 13, maxWidth: 280 }}>{f.aclaraciones || <span className="ai-muted">—</span>}</td>
                                     </tr>
                                 ))}
@@ -128,6 +136,7 @@ const ReporteHorasExtra = () => {
                                         <td colSpan={3}>Total ({totales.empleados} persona{totales.empleados === 1 ? '' : 's'})</td>
                                         {CLASES_HORAS.map((c) => <td key={c.campo} className="ai-num">{formatearHoras(totales[c.campo])}</td>)}
                                         <td className="ai-num">{formatearHoras(totales.total_horas)}</td>
+                                        <td />
                                         <td />
                                     </tr>
                                 </tfoot>
