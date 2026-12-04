@@ -30,6 +30,13 @@ const OMITIDO_TEXTO = {
 };
 
 // 'YYYY-MM-DD' → 'mar 4 nov'. Mediodía local para que la zona horaria no corra el día.
+// 2520 → "42 h"; 90 → "1 h 30 min".
+const horasTexto = (min) => {
+    const h = Math.floor(min / 60);
+    const m = min % 60;
+    if (!h) return `${m} min`;
+    return m ? `${h} h ${m} min` : `${h} h`;
+};
 const fechaCorta = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' });
 const hora = (h) => String(h ?? '').slice(0, 5);
 const semanaTexto = (d) => `${fechaCorta(d.semana_desde)} – ${fechaCorta(d.semana_hasta)}`;
@@ -138,7 +145,7 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
         try {
             const { data } = await servicio.previsualizar(file);
             setVista(data);
-            // Si alguna persona no cuadra las 42 h o el descanso (§90), eso es lo primero que hay que ver.
+            // Si alguna persona no cuadra las 42 h (§90, domingos §107), eso es lo primero que hay que ver.
             setTab(data.desajustes_semana?.length > 0 ? 'semanas'
                 : data.resumen.a_aplicar > 0 || data.horarios.length > 0 ? 'aplicar' : data.errores.length > 0 ? 'errores' : 'omitidos');
         } catch (err) {
@@ -169,14 +176,16 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
     const r = vista?.resumen;
     const desajustes = vista?.desajustes_semana ?? [];
     const sinValidar = vista?.semanas_sin_validar ?? [];
+    const domingos = vista?.domingos ?? [];
     // Un backend anterior no manda `puede_aplicar`: cuenta como sí.
     const puedeAplicar = vista?.puede_aplicar !== false;
     const TABS = vista ? [
-        ...(desajustes.length > 0 ? [{ id: 'semanas', label: 'No cuadran 42 h / descanso', total: desajustes.length }] : []),
+        ...(desajustes.length > 0 ? [{ id: 'semanas', label: 'No cuadran 42 h', total: desajustes.length }] : []),
         { id: 'aplicar', label: textos.equipo, total: personas.length },
         { id: 'omitidos', label: 'Omitidos', total: vista.omitidos.length },
         { id: 'errores', label: 'Con errores', total: r.errores },
-        ...(sinValidar.length > 0 ? [{ id: 'sin_validar', label: 'Semanas sin validar', total: sinValidar.length }] : [])
+        ...(sinValidar.length > 0 ? [{ id: 'sin_validar', label: 'Semanas sin validar', total: sinValidar.length }] : []),
+        ...(domingos.length > 0 ? [{ id: 'domingos', label: 'Domingos', total: domingos.length }] : [])
     ] : [];
 
     return (
@@ -270,8 +279,9 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
                                     <AlertTriangle size={18} style={{ color: 'var(--danger)', flexShrink: 0, marginTop: 1 }} />
                                     <div>
                                         <strong>No se puede cargar la malla.</strong> {new Set(desajustes.map((d) => d.users_company_id)).size} {textos.deEquipo} no
-                                        {new Set(desajustes.map((d) => d.users_company_id)).size === 1 ? ' cumple' : ' cumplen'} las 42 horas semanales o el día de descanso.
-                                        Cada persona debe sumar exactamente 42 h por semana (lunes a domingo, sin el almuerzo) y tener al menos un descanso.
+                                        {new Set(desajustes.map((d) => d.users_company_id)).size === 1 ? ' cumple' : ' cumplen'} las 42 horas semanales.
+                                        Cada persona debe sumar exactamente 42 h por semana (lunes a domingo, sin el almuerzo). Solo puede pasarse si trabaja el
+                                        domingo y no descansa ningún día de la semana, y lo que pasa de 42 h tiene que caber en el domingo.
                                         Corrige las filas de la pestaña "No cuadran" y vuelve a subir el archivo. No se cargó nada.
                                     </div>
                                 </div>
@@ -391,6 +401,30 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
                                 </>
                             )}
 
+                            {tab === 'domingos' && (
+                                <>
+                                    <p className="ai-muted" style={{ fontSize: 13, margin: 0 }}>
+                                        Domingos programados. Con 42 h en la semana el domingo es dominical al 90 %; lo que la semana pasa de 42 h
+                                        (sin descanso) es extra dominical al 115 %. Entran solos al reporte de horas extra cuando la persona termina
+                                        el turno del domingo, con las horas que trabaje.
+                                    </p>
+                                    <table className="ai-table ai-table--dense">
+                                        <thead><tr><th>Persona</th><th>Domingo</th><th>Semana</th><th>Dominical 90 %</th><th>Extra dominical 115 %</th></tr></thead>
+                                        <tbody>
+                                            {domingos.map((d) => (
+                                                <tr key={`${d.users_company_id}-${d.fecha}`}>
+                                                    <td style={{ whiteSpace: 'normal' }}>{d.nombre || '—'}<div className="ai-muted" style={{ fontSize: 12 }}>{d.cedula}</div></td>
+                                                    <td className="ai-num" style={{ whiteSpace: 'nowrap' }}>{fechaCorta(d.fecha)}</td>
+                                                    <td className="ai-num">{horasTexto(d.minutos_semana)}</td>
+                                                    <td className="ai-num">{d.minutos_dominical ? horasTexto(d.minutos_dominical) : '—'}</td>
+                                                    <td className="ai-num">{d.minutos_extra_dominical ? <span className="ai-badge ai-badge--warning">{horasTexto(d.minutos_extra_dominical)}</span> : '—'}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </>
+                            )}
+
                             {tab === 'omitidos' && (
                                 vista.omitidos.length === 0 ? (
                                     <p className="ai-muted" style={{ fontSize: 13 }}>{textos.todosDelEquipo}</p>
@@ -445,7 +479,7 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
                 <div className="ai-modal-foot">
                     <button type="button" className="ai-btn ai-btn--secondary" onClick={onClose} disabled={aplicando}>Cancelar</button>
                     <button type="button" className="ai-btn ai-btn--primary" onClick={aplicar} disabled={!vista || !puedeAplicar || r.a_aplicar === 0 || aplicando || cargando}
-                        title={vista && !puedeAplicar ? 'Hay personas que no cumplen las 42 h semanales o el día de descanso' : undefined}>
+                        title={vista && !puedeAplicar ? 'Hay personas que no cumplen las 42 h semanales' : undefined}>
                         {aplicando ? 'Aplicando…' : `Aplicar ${r?.a_aplicar ?? 0} horarios`}
                     </button>
                 </div>

@@ -6,7 +6,42 @@ import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
 import FiltroCampaniaEquipo from './FiltroCampaniaEquipo';
 import { useAlcanceEquipo, paramsAlcance, TODAS } from '../../hooks/useAlcanceEquipo';
 import { EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, CampoBusqueda, Leyenda, PanelVista, Pastilla, CargandoVista, TONO } from '../ui';
-import { novedadDelHorario, textoNovedadAprobada, COLOR_CAMBIO_TURNO } from '../../utils/novedadesAsistencia';
+import {
+    novedadDelHorario, textoNovedadAprobada, COLOR_CAMBIO_TURNO, COLOR_INTERCAMBIO, COLOR_LIBRE, COLOR_PENDIENTE, COLOR_HORA_EXTRA,
+    colorCambio, etiquetaCambio, tituloCambio, etiquetaHoraExtra, tituloHoraExtra
+} from '../../utils/novedadesAsistencia';
+
+// Lo que va debajo del turno (§108): la novedad de asistencia pendiente y las horas extra del día.
+const ESTILO_MARCA = { fontSize: 10.5, fontWeight: 600, borderRadius: 4, padding: '1px 4px', lineHeight: 1.3, whiteSpace: 'normal', textAlign: 'center' };
+const MarcasDia = ({ pendiente, extras }) => {
+    if (!pendiente && extras.length === 0) return null;
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginTop: 3 }}>
+            {pendiente && (
+                <span title={tituloCambio(pendiente)} style={{ ...ESTILO_MARCA, color: COLOR_PENDIENTE, border: `1px dashed ${COLOR_PENDIENTE}` }}>
+                    {etiquetaCambio(pendiente)}
+                </span>
+            )}
+            {extras.map((h) => (
+                <span key={h.id} title={tituloHoraExtra(h)} style={{
+                    ...ESTILO_MARCA, color: COLOR_HORA_EXTRA, border: `1px ${h.estado === 'pendiente' ? 'dashed' : 'solid'} ${COLOR_HORA_EXTRA}`,
+                    background: h.estado === 'aprobada' ? `color-mix(in srgb, ${COLOR_HORA_EXTRA} 12%, transparent)` : 'transparent'
+                }}>
+                    {etiquetaHoraExtra(h)}
+                </span>
+            ))}
+        </div>
+    );
+};
+
+// Leyenda de las marcas de la grilla (§108).
+const LEYENDA_MARCAS = [
+    { id: 'm-cambio', fondo: COLOR_CAMBIO_TURNO, label: 'Cambio de turno' },
+    { id: 'm-intercambio', fondo: COLOR_INTERCAMBIO, label: '⇄ Intercambio' },
+    { id: 'm-libre', fondo: COLOR_LIBRE, label: 'Libre' },
+    { id: 'm-pendiente', fondo: COLOR_PENDIENTE, label: 'Pendiente de aprobar' },
+    { id: 'm-extra', fondo: COLOR_HORA_EXTRA, label: 'Hora extra' }
+];
 
 const DIAS_SEMANA = [
     { valor: 1, label: 'L' }, { valor: 2, label: 'M' }, { valor: 3, label: 'X' },
@@ -90,6 +125,7 @@ const GestionHorarios = () => {
     const [plantillas, setPlantillas] = useState([]);
     const [equipo, setEquipo] = useState([]);
     const [horariosSemana, setHorariosSemana] = useState([]);
+    const [marcas, setMarcas] = useState({ cambios: [], horas_extra: [] });
     const [semanaInicio, setSemanaInicio] = useState(() => aIso(lunesDe(new Date())));
     const [loading, setLoading] = useState(true);
     const [mensaje, setMensaje] = useState(null);
@@ -115,8 +151,14 @@ const GestionHorarios = () => {
     const dias = useMemo(() => Array.from({ length: 7 }, (_, i) => sumarDias(semanaInicio, i)), [semanaInicio]);
 
     const cargarSemana = async (inicio) => {
-        const { data } = await asistenciaService.getHorarios({ desde: inicio, hasta: sumarDias(inicio, 6), ...paramsAlcance(alcance) });
+        const params = { desde: inicio, hasta: sumarDias(inicio, 6), ...paramsAlcance(alcance) };
+        const [{ data }, rMarcas] = await Promise.all([
+            asistenciaService.getHorarios(params),
+            // Si las marcas fallan, la grilla se ve igual sin ellas.
+            asistenciaService.getMarcasHorarios(params).catch(() => ({ data: { cambios: [], horas_extra: [] } }))
+        ]);
         setHorariosSemana(data);
+        setMarcas(rMarcas.data);
     };
 
     const cargarTodo = async () => {
@@ -174,6 +216,15 @@ const GestionHorarios = () => {
         horariosSemana.forEach((h) => { mapa[`${h.users_company_id}_${h.fecha.slice(0, 10)}`] = h; });
         return mapa;
     }, [horariosSemana]);
+
+    // Marcas por celda (§108): `${users_company_id}_${fecha}` → cambios y horas extra.
+    const marcasPorCelda = useMemo(() => {
+        const cambios = {};
+        const extras = {};
+        (marcas.cambios ?? []).forEach((c) => { (cambios[`${c.users_company_id}_${c.fecha}`] ??= []).push(c); });
+        (marcas.horas_extra ?? []).forEach((h) => { (extras[`${h.users_company_id}_${h.fecha}`] ??= []).push(h); });
+        return { cambios, extras };
+    }, [marcas]);
 
     // Centros de costo del equipo con su conteo, ordenados por nombre (sin centro al final).
     const centros = useMemo(() => {
@@ -520,10 +571,10 @@ const GestionHorarios = () => {
                 <PanelVista
                     icono={CalendarDays}
                     titulo="Semana"
-                    extra={plantillasVista.length > 0 ? (
-                        <Leyenda enPanel ariaLabel="Colores de las plantillas"
-                            items={plantillasVista.slice(0, 5).map((p, i) => ({ id: p.idhorario_plantilla, fondo: colorDe(i).ink, label: p.nombre }))} />
-                    ) : null}
+                    extra={
+                        <Leyenda enPanel ariaLabel="Colores de las plantillas y de las novedades"
+                            items={[...plantillasVista.slice(0, 5).map((p, i) => ({ id: p.idhorario_plantilla, fondo: colorDe(i).ink, label: p.nombre })), ...LEYENDA_MARCAS]} />
+                    }
                 >
                     <div className="ai-panel-body" style={{ overflowX: 'auto', paddingTop: 0 }}>
                         <table className="ai-week">
@@ -548,12 +599,19 @@ const GestionHorarios = () => {
                                     <tr key={emp.users_company_id}>
                                         <td style={{ fontWeight: 600 }}>{nombrePropio(emp.nombre)}</td>
                                         {dias.map((fecha) => {
-                                            const h = mapaCeldas[`${emp.users_company_id}_${fecha}`];
+                                            const clave = `${emp.users_company_id}_${fecha}`;
+                                            const h = mapaCeldas[clave];
                                             const esHoy = fecha === aIso(new Date());
+                                            // Novedades de asistencia y horas extra del día (§108).
+                                            const cambiosDia = marcasPorCelda.cambios[clave] ?? [];
+                                            const extrasDia = marcasPorCelda.extras[clave] ?? [];
+                                            const marcaAprobada = cambiosDia.find((c) => c.estado === 'aprobada');
+                                            const debajo = <MarcasDia pendiente={cambiosDia.find((c) => c.estado === 'pendiente')} extras={extrasDia} />;
                                             if (!h) {
                                                 return (
                                                     <td key={fecha} className={esHoy ? 'is-today' : ''}>
                                                         <button type="button" className="ai-sh ai-sh--off" style={{ cursor: soloLectura ? 'default' : 'pointer', width: '100%' }} onClick={() => abrirCelda(emp, fecha)}>—</button>
+                                                        {debajo}
                                                     </td>
                                                 );
                                             }
@@ -563,11 +621,15 @@ const GestionHorarios = () => {
                                                 const libre = aprobada?.tipo === 'libre' || h.es_libre;
                                                 return (
                                                     <td key={fecha} className={esHoy ? 'is-today' : ''}>
-                                                        <button type="button" className="ai-sh ai-sh--off" title={aprobada ? textoNovedadAprobada(aprobada) : undefined}
-                                                            style={{ cursor: soloLectura ? 'default' : 'pointer', width: '100%', ...(libre ? { background: '#ede9fe', color: '#5b21b6' } : {}) }} onClick={() => abrirCelda(emp, fecha)}>
+                                                        <button type="button" className="ai-sh ai-sh--off"
+                                                            title={marcaAprobada ? tituloCambio(marcaAprobada) : aprobada ? textoNovedadAprobada(aprobada) : undefined}
+                                                            style={{ cursor: soloLectura ? 'default' : 'pointer', width: '100%', ...(libre ? { background: '#ede9fe', color: '#5b21b6' } : {}), ...(marcaAprobada && !libre ? { boxShadow: `inset 0 0 0 2px ${colorCambio(marcaAprobada)}` } : {}) }} onClick={() => abrirCelda(emp, fecha)}>
                                                             {libre ? 'Libre' : 'Descanso'}
-                                                            {aprobada && <small>Aprobado #{aprobada.id}</small>}
+                                                            {marcaAprobada
+                                                                ? <small style={{ color: libre ? undefined : colorCambio(marcaAprobada), fontWeight: 700 }}>{etiquetaCambio(marcaAprobada)}</small>
+                                                                : aprobada && <small>Aprobado #{aprobada.id}</small>}
                                                         </button>
+                                                        {debajo}
                                                     </td>
                                                 );
                                             }
@@ -578,14 +640,18 @@ const GestionHorarios = () => {
                                             return (
                                                 <td key={fecha} className={esHoy ? 'is-today' : ''}>
                                                     <button
-                                                        type="button" className="ai-sh" title={aprobada ? textoNovedadAprobada({ ...aprobada, hora_entrada: hhmm(h.hora_entrada), hora_salida: hhmm(h.hora_salida) }) : undefined}
-                                                        style={{ cursor: soloLectura ? 'default' : 'pointer', width: '100%', background: c.bg, color: c.ink, border: 0, ...(aprobada ? { boxShadow: `inset 0 0 0 2px ${COLOR_CAMBIO_TURNO}` } : {}) }}
+                                                        type="button" className="ai-sh"
+                                                        title={marcaAprobada ? tituloCambio(marcaAprobada) : aprobada ? textoNovedadAprobada({ ...aprobada, hora_entrada: hhmm(h.hora_entrada), hora_salida: hhmm(h.hora_salida) }) : undefined}
+                                                        style={{ cursor: soloLectura ? 'default' : 'pointer', width: '100%', background: c.bg, color: c.ink, border: 0, ...(marcaAprobada || aprobada ? { boxShadow: `inset 0 0 0 2px ${colorCambio(marcaAprobada) ?? COLOR_CAMBIO_TURNO}` } : {}) }}
                                                         onClick={() => abrirCelda(emp, fecha)}
                                                     >
                                                         {nombrePlantilla}
                                                         <small>{hhmm(h.hora_entrada)}–{hhmm(h.hora_salida)}{h.modalidad === 'virtual' ? ' · Virtual' : ''}</small>
-                                                        {aprobada && <small style={{ color: COLOR_CAMBIO_TURNO, fontWeight: 700 }}>Cambio aprobado #{aprobada.id}</small>}
+                                                        {marcaAprobada
+                                                            ? <small style={{ color: colorCambio(marcaAprobada), fontWeight: 700 }}>{etiquetaCambio(marcaAprobada)}</small>
+                                                            : aprobada && <small style={{ color: COLOR_CAMBIO_TURNO, fontWeight: 700 }}>Cambio aprobado #{aprobada.id}</small>}
                                                     </button>
+                                                    {debajo}
                                                 </td>
                                             );
                                         })}

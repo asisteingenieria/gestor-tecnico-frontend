@@ -1,0 +1,332 @@
+/* Histórico de asistencia (asistencia.md §106 y §109, kit final): tokens y estilos de la grilla, los mosaicos de KPI,
+   las estadísticas por centro de costo y la ventana de la persona. Un valor por tema; el tema lo pone la app en
+   <html data-theme>. Ningún componente usa colores fijos: todo pasa por estas variables.
+   Sin cuadrícula: ninguna tabla lleva bordes verticales; las filas se separan con una línea de 1 px. */
+
+:root, [data-theme="light"] {
+  --hist-page-bg: #f4f7fc;
+  --hist-surface: #ffffff;
+  --hist-text: #14233f;
+  --hist-text-muted: #5b6784;
+  --hist-title: #12295a;
+  --hist-heading: var(--hist-title);
+  --hist-panel-header: #12295a;
+  --hist-soft: #eef1f7;
+  --hist-group: #dbe6f6;
+  --hist-row-line: #e3e8f2;
+  --hist-band: #f3f6fc;
+  --hist-today: #e2eefb;
+  --hist-today-bg: var(--hist-today);
+  --hist-accent: #1856a4;
+  --hist-focus: #01acd1;
+  --hist-row-hover: #f0f5fc;
+  --hist-shadow: 0 1px 3px rgba(18, 41, 90, 0.08), 0 4px 14px rgba(18, 41, 90, 0.05);
+  --hist-border: #e1e6ef;
+  --hist-grid-line: var(--hist-row-line);
+  --hist-cambio-borde: #2563eb;
+  --hist-k-ausente: #b3261e;
+
+  --hist-puntual-bg: #dff2e2;   --hist-puntual-fg: #1c5a27;
+  --hist-tarde-bg: #fdeecd;     --hist-tarde-fg: #7a4d00;
+  --hist-ausente-bg: #fbdcda;   --hist-ausente-fg: #99180f;
+  --hist-novedad-bg: #f6dcef;   --hist-novedad-fg: #7c1f67;
+  --hist-turno-bg: #dcebfa;     --hist-turno-fg: #10508f;
+  --hist-descanso-a: #ffffff;   --hist-descanso-b: #d2eff5;   --hist-descanso-fg: #0b5866;
+  --hist-libre-a: #ece7fd;      --hist-libre-b: #ded5fb;      --hist-libre-fg: #4a2796;
+  --hist-cambio-a: #ffffff;     --hist-cambio-b: #dbeafe;     --hist-cambio-fg: #1e429f;
+  --hist-pendiente-bg: #d9dee8; --hist-pendiente-fg: var(--hist-text);
+
+  /* Dona, línea y leyendas */
+  --hist-c-puntual: #2f9a49;
+  --hist-c-tarde: #e8a11c;
+  --hist-c-ausente: #d63c32;
+  --hist-c-novedad: #b8449c;
+  --hist-c-descanso: #16a3bd;
+  --hist-c-libre: #7c5cd6;
+  --hist-c-turno: #3b82f6;
+  --hist-c-pendiente: #9aa3b2;
+
+  /* Mosaicos de KPI con fondo claro */
+  --hist-kpi-horas-bg: #c4eefa;     --hist-kpi-horas-fg: #12295a;
+  --hist-kpi-ausencias-bg: #fde0e0; --hist-kpi-ausencias-fg: #12295a;
+}
+
+[data-theme="dark"] {
+  --hist-page-bg: #0b1220;
+  --hist-surface: #131c2f;
+  --hist-text: #e6ecf7;
+  --hist-text-muted: #97a5c2;
+  --hist-title: #f2f5fc;
+  --hist-panel-header: #17305f;
+  --hist-soft: #1b263d;
+  --hist-group: #21345a;
+  --hist-row-line: #263451;
+  --hist-band: #18233a;
+  --hist-today: #172e4e;
+  --hist-accent: #5aa9ee;
+  --hist-focus: #35c8e0;
+  --hist-row-hover: #1a2640;
+  --hist-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.2);
+  --hist-border: #263451;
+  --hist-cambio-borde: #4f8ef7;
+  --hist-k-ausente: #ff9a90;
+
+  --hist-puntual-bg: #183a28;   --hist-puntual-fg: #a9ecbb;
+  --hist-tarde-bg: #3f3011;     --hist-tarde-fg: #ffd782;
+  --hist-ausente-bg: #49201f;   --hist-ausente-fg: #ffb1aa;
+  --hist-novedad-bg: #411f3b;   --hist-novedad-fg: #f5b3e5;
+  --hist-turno-bg: #163453;     --hist-turno-fg: #aed4ff;
+  --hist-descanso-a: #131c2f;   --hist-descanso-b: #14303a;   --hist-descanso-fg: #9fe3ef;
+  --hist-libre-a: #241f45;      --hist-libre-b: #30295c;      --hist-libre-fg: #cdc0ff;
+  --hist-cambio-a: #131c2f;     --hist-cambio-b: #1c3157;     --hist-cambio-fg: #bfd7ff;
+  --hist-pendiente-bg: #34405a; --hist-pendiente-fg: var(--hist-text);
+
+  --hist-c-puntual: #4cc46e;
+  --hist-c-tarde: #e8a11c;
+  --hist-c-ausente: #ef6a5f;
+  --hist-c-novedad: #d46bbd;
+  --hist-c-descanso: #2cc0d8;
+  --hist-c-libre: #9b80ef;
+  --hist-c-turno: #5aa9ee;
+
+  --hist-kpi-horas-bg: #143e50;     --hist-kpi-horas-fg: #d6f4ff;
+  --hist-kpi-ausencias-bg: #4a2226; --hist-kpi-ausencias-fg: #ffd7d4;
+}
+
+/* ---------- Pastilla de un día: rellena, sin borde, radio 9 ---------- */
+.hist-est {
+  display: flex; align-items: center; justify-content: center; flex-direction: column;
+  border-radius: 9px; font-size: 11px; font-weight: 700; line-height: 1.2; white-space: nowrap;
+  font-variant-numeric: tabular-nums; position: relative; text-decoration: none; box-sizing: border-box; overflow: hidden;
+}
+.hist-est .hist-l2 { font-size: 10px; font-weight: 500; opacity: 0.9; }
+.hist-est--puntual { background: var(--hist-puntual-bg); color: var(--hist-puntual-fg); }
+.hist-est--tarde { background: var(--hist-tarde-bg); color: var(--hist-tarde-fg); }
+.hist-est--ausente { background: var(--hist-ausente-bg); color: var(--hist-ausente-fg); }
+.hist-est--novedad { background: var(--hist-novedad-bg); color: var(--hist-novedad-fg); }
+.hist-est--descanso { background: repeating-linear-gradient(45deg, var(--hist-descanso-a) 0 5px, var(--hist-descanso-b) 5px 10px); color: var(--hist-descanso-fg); }
+.hist-est--libre { background: repeating-linear-gradient(-45deg, var(--hist-libre-a) 0 5px, var(--hist-libre-b) 5px 10px); color: var(--hist-libre-fg); }
+.hist-est--cambio { background: repeating-linear-gradient(45deg, var(--hist-cambio-a) 0 5px, var(--hist-cambio-b) 5px 10px); color: var(--hist-cambio-fg); }
+.hist-est--pendiente { background: var(--hist-pendiente-bg); color: var(--hist-pendiente-fg); }
+.hist-est--vacio { background: transparent; color: var(--hist-text-muted); font-weight: 500; }
+/* Semana cerrada sin datos: bloque suave con "·". */
+.hist-est--suave { background: var(--hist-soft); color: var(--hist-text-muted); }
+/* Trabajado con un cambio de turno aprobado: su color de llegada y borde de 2 px. */
+.hist-est--con-cambio { box-shadow: inset 0 0 0 2px var(--hist-cambio-borde); }
+/* En turno hoy: fondo azul y barra interior izquierda de 4 px de cómo llegó. */
+.hist-est--turno { background: var(--hist-turno-bg); color: var(--hist-turno-fg); }
+.hist-est--turno::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--hist-c-puntual); }
+.hist-est--turno-tarde::before { background: var(--hist-c-tarde); }
+/* Día de otro mes (ventana de la persona): borde punteado. */
+.hist-est--otro-mes { outline: 1px dashed var(--hist-text-muted); outline-offset: -1px; }
+.hist-est:focus-visible { outline: 2px solid var(--hist-focus); outline-offset: 1px; z-index: 1; }
+a.hist-est:hover, button.hist-est:hover { filter: brightness(0.96); }
+[data-theme="dark"] a.hist-est:hover, [data-theme="dark"] button.hist-est:hover { filter: brightness(1.15); }
+button.hist-est { border: 0; padding: 0; font-family: inherit; cursor: pointer; }
+
+/* ---------- Encabezado: caja de botones de la vista ---------- */
+.hist-cabecera { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--hist-surface); border: 1px solid var(--hist-border); border-radius: 12px; padding: 6px; box-shadow: var(--hist-shadow); }
+.hist-cabecera .ai-seg { background: transparent; border: 0; padding: 0; gap: 8px; display: inline-flex; flex-wrap: wrap; box-shadow: none; }
+.hist-cabecera .ai-seg > a, .hist-cabecera .hist-cab-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--hist-border);
+  background: var(--hist-surface); color: var(--hist-title); font-size: 12.5px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; text-decoration: none; cursor: pointer; box-shadow: none;
+}
+.hist-cabecera .ai-seg > a:hover, .hist-cabecera .hist-cab-btn:hover:not(:disabled) { background: var(--hist-soft); }
+.hist-cabecera .ai-seg > a.is-active { background: var(--hist-panel-header); border-color: var(--hist-panel-header); color: #ffffff; }
+.hist-cabecera .hist-cab-btn:disabled { opacity: 0.45; cursor: default; }
+.hist-cabecera .ai-seg > a:focus-visible, .hist-cabecera .hist-cab-btn:focus-visible { outline: 2px solid var(--hist-focus); outline-offset: 1px; }
+
+/* ---------- Selector de mes en español ---------- */
+.hist-mes { display: inline-flex; align-items: center; border: 1px solid var(--hist-border); border-radius: 8px; background: var(--hist-surface); color: var(--hist-title); height: 34px; }
+.hist-mes button { all: unset; cursor: pointer; padding: 0 8px; height: 100%; display: inline-flex; align-items: center; color: var(--hist-title); }
+.hist-mes button:disabled { cursor: default; opacity: 0.35; }
+.hist-mes button:focus-visible, .hist-mes select:focus-visible { outline: 2px solid var(--hist-focus); outline-offset: -2px; border-radius: 6px; }
+.hist-mes select { border: 0; background: transparent; color: var(--hist-title); font: inherit; font-size: 12.5px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; cursor: pointer; padding: 0 2px; appearance: none; text-align: center; }
+.hist-mes select option { background: var(--hist-surface); color: var(--hist-text); text-transform: none; }
+
+/* ---------- Mosaicos de KPI: 8 en una fila, 98 px ---------- */
+.hist-kpis { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; }
+.hist-kpi {
+  position: relative; overflow: hidden; height: 98px; border-radius: 10px; padding: 8px 8px 16px; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #ffffff; text-align: center; min-width: 0;
+  box-shadow: 0 2px 6px rgba(15, 43, 91, 0.12);
+}
+.hist-kpi::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: 10px; height: 3px; border-radius: 3px; background: currentColor; opacity: 0.55; }
+.hist-kpi-valor { font-size: 23px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hist-kpi-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.hist-kpi--puntualidad { background: #237a39; }
+.hist-kpi--trabajados { background: #12295a; }
+.hist-kpi--horas { background: var(--hist-kpi-horas-bg); color: var(--hist-kpi-horas-fg); }
+.hist-kpi--horas::after { background: #0ea5c6; opacity: 1; }
+.hist-kpi--ausencias { background: var(--hist-kpi-ausencias-bg); color: var(--hist-kpi-ausencias-fg); }
+.hist-kpi--ausencias::after { background: #d63c32; opacity: 1; }
+.hist-kpi--novedad { background: #a8338f; }
+.hist-kpi--descanso { background: repeating-linear-gradient(45deg, #0a6f8c 0 14px, #095f78 14px 28px); }
+.hist-kpi--tarde { background: #b4510f; }
+.hist-kpi--extra { background: #7746d6; }
+[data-theme="dark"] .hist-kpi--trabajados { box-shadow: inset 0 0 0 1px #2a4277; }
+@media (max-width: 1180px) { .hist-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* ---------- Caja de filtros ---------- */
+.hist-filtros { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--hist-surface); border: 1px solid var(--hist-border); border-radius: 12px; padding: 10px 12px; box-shadow: var(--hist-shadow); }
+
+/* ---------- Paneles: radio 14, encabezado azul marino de 40 px ---------- */
+.hist-panel { background: var(--hist-surface); border: 1px solid var(--hist-border); border-radius: 14px; overflow: hidden; color: var(--hist-text); box-shadow: var(--hist-shadow); }
+.hist-panel-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 40px; padding: 0 14px; background: var(--hist-panel-header); color: #ffffff; }
+.hist-panel-title { font-size: 13.5px; font-weight: 800; color: #ffffff; margin: 0; display: flex; align-items: center; gap: 8px; }
+.hist-panel-extra { margin-left: auto; font-size: 12.5px; font-weight: 700; color: #ffffff; display: flex; align-items: center; gap: 8px; }
+.hist-panel-head .hist-select { background: transparent; color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.35); font-weight: 700; height: 28px; }
+.hist-panel-head .hist-select option { background: var(--hist-surface); color: var(--hist-text); }
+.hist-panel-head .hist-btn { background: transparent; color: #ffffff; border-color: rgba(255, 255, 255, 0.35); padding: 4px 10px; }
+.hist-panel-head .hist-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
+.hist-barra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 14px; font-size: 12.5px; color: var(--hist-text-muted); }
+
+/* Leyenda en el encabezado azul: cuadrito de color + texto */
+.hist-leyenda { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-left: auto; position: relative; font-size: 11.5px; font-weight: 600; color: #ffffff; }
+.hist-leyenda-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.hist-punto { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: 0 0 auto; }
+.hist-punto--puntual { background: var(--hist-c-puntual); }
+.hist-punto--tarde { background: var(--hist-c-tarde); }
+.hist-punto--ausente { background: var(--hist-c-ausente); }
+.hist-punto--novedad { background: var(--hist-c-novedad); }
+.hist-punto--descanso { background: repeating-linear-gradient(45deg, var(--hist-c-descanso) 0 2px, #ffffff 2px 4px); }
+.hist-punto--libre { background: repeating-linear-gradient(-45deg, var(--hist-c-libre) 0 2px, #ffffff 2px 4px); }
+.hist-punto--turno { background: var(--hist-c-turno); }
+.hist-punto--cambio { background: transparent; box-shadow: inset 0 0 0 2px var(--hist-c-turno); }
+.hist-punto--pendiente { background: var(--hist-c-pendiente); }
+.hist-leyenda-mas { all: unset; cursor: pointer; font-size: 11.5px; font-weight: 700; color: #ffffff; padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.35); }
+.hist-leyenda-mas:focus-visible { outline: 2px solid var(--hist-focus); }
+.hist-leyenda-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; background: var(--hist-surface); color: var(--hist-text); border: 1px solid var(--hist-border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22); padding: 12px; display: grid; grid-template-columns: 120px 1fr; gap: 6px 10px; align-items: center; width: 400px; font-size: 12px; font-weight: 500; }
+.hist-leyenda-pop .hist-est { height: 30px; }
+
+.hist-btn { all: unset; cursor: pointer; font-size: 12.5px; font-weight: 600; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--hist-border); color: var(--hist-text); background: var(--hist-surface); }
+.hist-btn:hover:not(:disabled) { background: var(--hist-soft); }
+.hist-btn:disabled { opacity: 0.45; cursor: default; }
+.hist-btn:focus-visible { outline: 2px solid var(--hist-focus); outline-offset: 1px; }
+
+/* ---------- Grilla ---------- */
+.hist-scroll { overflow: auto; max-height: calc(100vh - 150px); position: relative; padding: 0 14px 10px; }
+.hist-tabla { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12px; color: var(--hist-text); font-variant-numeric: tabular-nums; }
+.hist-tabla th, .hist-tabla td { padding: 0; border: 0; }
+.hist-tabla thead th { background: var(--hist-surface); color: var(--hist-text-muted); font-weight: 600; position: sticky; z-index: 4; }
+.hist-tabla thead tr.hist-fila-semanas th { top: 0; height: 28px; font-size: 11.5px; color: var(--hist-title); vertical-align: bottom; }
+.hist-tabla thead tr.hist-fila-dias th { top: 28px; height: 32px; font-size: 11px; box-shadow: inset 0 -1px 0 var(--hist-row-line); }
+.hist-tabla thead th.hist-hoy { background: var(--hist-today); border-radius: 10px 10px 0 0; }
+.hist-tabla thead th.hist-hoy .hist-dia-letra, .hist-tabla thead th.hist-hoy .hist-dia-num { color: var(--hist-accent); font-weight: 700; }
+.hist-dia-letra { display: block; font-size: 11px; font-weight: 500; color: var(--hist-text-muted); line-height: 1.15; }
+.hist-dia-num { display: block; font-size: 11px; font-weight: 500; color: var(--hist-text-muted); }
+.hist-sem-btn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; font-weight: 700; white-space: nowrap; padding: 2px 4px; border-radius: 4px; color: var(--hist-title); }
+.hist-sem-btn:focus-visible { outline: 2px solid var(--hist-focus); }
+/* Bandas alternas por semana en el mes cerrado (S2, S4, S6) */
+.hist-tabla .hist-banda, .hist-tabla thead th.hist-banda { background: var(--hist-band); }
+.hist-col-nombre { position: sticky; left: 0; z-index: 2; background: var(--hist-surface); width: 240px; min-width: 240px; max-width: 240px; text-align: left; }
+.hist-tabla thead th.hist-col-nombre { z-index: 6; left: 0; padding: 0 10px; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--hist-text-muted); vertical-align: middle; }
+.hist-nombre-btn { all: unset; cursor: pointer; display: flex; align-items: center; gap: 9px; padding: 0 8px 0 10px; width: 100%; box-sizing: border-box; overflow: hidden; }
+.hist-nombre-btn:focus-visible { outline: 2px solid var(--hist-focus); outline-offset: -2px; }
+.hist-avatar { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--hist-group); color: var(--hist-title); font-size: 11px; font-weight: 800; }
+.hist-compacta .hist-avatar { width: 24px; height: 24px; font-size: 9.5px; }
+.hist-nombre-txt { min-width: 0; }
+.hist-nombre { font-size: 12.5px; font-weight: 600; color: var(--hist-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hist-nombre-btn:hover .hist-nombre { color: var(--hist-accent); text-decoration: underline; text-underline-offset: 2px; }
+.hist-sub { font-size: 11px; color: var(--hist-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hist-tabla tbody tr.hist-fila td { box-shadow: inset 0 -1px 0 var(--hist-row-line); height: 54px; }
+.hist-compacta tbody tr.hist-fila td { height: 48px; }
+.hist-tabla tbody tr.hist-fila:hover td, .hist-tabla tbody tr.hist-fila:hover td.hist-col-nombre { background: var(--hist-row-hover); }
+.hist-celda { padding: 0 4px !important; box-sizing: border-box; min-width: 36px; }
+.hist-compacta .hist-celda { padding: 0 2px !important; }
+.hist-celda > .hist-est { width: 100%; height: 40px; }
+.hist-compacta .hist-celda > .hist-est { height: 30px; font-size: 10.5px; }
+.hist-celda--hoy { background: var(--hist-today); }
+.hist-celda--estrecha > .hist-est { font-size: 9.5px; }
+.hist-celda--cerrada { min-width: 54px; width: 60px; }
+.hist-celda--cerrada .hist-est { cursor: pointer; font-size: 10.5px; gap: 1px; }
+.hist-tabla tr.hist-grupo td { position: sticky; top: 60px; z-index: 3; height: 42px; background: var(--hist-surface); }
+.hist-grupo-btn { all: unset; cursor: pointer; position: sticky; left: 0; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; height: 28px; border-radius: 999px; background: var(--hist-group); font-weight: 700; color: var(--hist-title); font-size: 12px; text-transform: uppercase; }
+.hist-grupo-btn:focus-visible { outline: 2px solid var(--hist-focus); outline-offset: 1px; }
+.hist-grupo-n { font-weight: 500; color: var(--hist-text-muted); text-transform: none; }
+.hist-resumen { min-width: 56px; text-align: center; font-weight: 700; font-size: 12.5px; }
+.hist-resumen--cero { color: var(--hist-text-muted); font-weight: 500; }
+.hist-resumen--alerta { color: var(--hist-k-ausente); }
+.hist-tabla thead th.hist-resumen { font-size: 11.5px; color: var(--hist-text-muted); }
+
+/* ---------- Tablas de estadísticas: sin líneas verticales ---------- */
+.hist-stats { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; color: var(--hist-text); font-variant-numeric: tabular-nums; }
+.hist-stats th, .hist-stats td { border: 0; border-bottom: 1px solid var(--hist-row-line); padding: 0 10px; height: 44px; text-align: center; }
+.hist-stats th:first-child, .hist-stats td:first-child { text-align: left; padding-left: 14px; }
+.hist-stats th { color: var(--hist-text-muted); font-weight: 600; font-size: 11.5px; height: 38px; }
+.hist-stats thead th:first-child { text-transform: uppercase; letter-spacing: 0.04em; }
+.hist-stats tfoot td { font-weight: 800; background: var(--hist-soft); border-bottom: 0; }
+.hist-stats tfoot td:first-child { border-radius: 10px 0 0 10px; }
+.hist-stats tfoot td:last-child { border-radius: 0 10px 10px 0; }
+.hist-stats tbody tr.hist-clic { cursor: pointer; }
+.hist-stats tbody tr.hist-clic:hover td { background: var(--hist-row-hover); }
+.hist-stats tbody tr.hist-elegido td { background: var(--hist-today); }
+.hist-stats tbody tr.hist-elegido td:first-child { box-shadow: inset 4px 0 0 var(--hist-accent); }
+.hist-stats tbody tr.hist-clic:focus-visible { outline: 2px solid var(--hist-focus); outline-offset: -2px; }
+.hist-cero { color: var(--hist-text-muted); font-weight: 400; }
+.hist-select { height: 34px; border: 1px solid var(--hist-border); border-radius: 8px; background: var(--hist-surface); color: var(--hist-text); font: inherit; font-size: 13px; padding: 0 10px; }
+.hist-select:focus-visible { outline: 2px solid var(--hist-focus); }
+
+/* ---------- Estadísticas por centro: composición y mapa lado a lado ---------- */
+.hist-dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 1279px) { .hist-dos { grid-template-columns: minmax(0, 1fr); } }
+.hist-graficas { display: flex; flex-direction: column; gap: 6px; padding: 14px; }
+.hist-grafica-sub { font-size: 12px; color: var(--hist-text-muted); margin: 0 0 6px; }
+.hist-comp-fila { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; padding: 6px; border-radius: 8px; cursor: pointer; }
+.hist-comp-fila:hover { background: var(--hist-row-hover); }
+.hist-comp-fila:focus-visible { outline: 2px solid var(--hist-focus); }
+.hist-comp-fila.hist-elegido { background: var(--hist-today); box-shadow: inset 4px 0 0 var(--hist-accent); }
+.hist-comp-centro { font-size: 12.5px; font-weight: 700; color: var(--hist-title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-comp-personas { font-size: 11px; color: var(--hist-text-muted); }
+.hist-comp-barra { display: flex; gap: 3px; height: 30px; }
+.hist-comp-barra > .hist-est { height: 100%; border-radius: 8px; font-size: 11px; min-width: 0; overflow: hidden; }
+.hist-comp-leyenda { display: flex; flex-wrap: wrap; gap: 14px; font-size: 11.5px; color: var(--hist-text-muted); padding: 6px 6px 0; }
+.hist-comp-leyenda span { display: inline-flex; align-items: center; gap: 5px; }
+.hist-comp-nota { font-size: 11.5px; color: var(--hist-text-muted); margin: 4px 6px 0; }
+.hist-calor { border-collapse: separate; border-spacing: 5px; width: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--hist-text); }
+.hist-calor th, .hist-calor td { height: 40px; text-align: center; padding: 0 6px; border: 0; }
+.hist-calor thead th { color: var(--hist-text-muted); font-weight: 600; font-size: 11.5px; height: 28px; border-radius: 8px; white-space: nowrap; }
+.hist-calor thead th:first-child { text-transform: uppercase; letter-spacing: 0.04em; }
+.hist-calor th:first-child, .hist-calor td:first-child { text-align: left; width: 150px; }
+.hist-calor tbody th { color: var(--hist-title); font-weight: 700; font-size: 12.5px; cursor: pointer; border-radius: 8px; }
+.hist-calor tbody th.hist-elegido { background: var(--hist-today); box-shadow: inset 4px 0 0 var(--hist-accent); }
+.hist-calor td.hist-calor-celda { cursor: pointer; font-weight: 700; border-radius: 8px; color: var(--hist-text); }
+.hist-calor td.hist-calor-celda:hover { filter: brightness(0.95); }
+[data-theme="dark"] .hist-calor td.hist-calor-celda:hover { filter: brightness(1.2); }
+.hist-calor td.hist-calor-celda:focus-visible { outline: 2px solid var(--hist-focus); outline-offset: 1px; }
+.hist-calor td.hist-calor-futura { background: var(--hist-soft); color: var(--hist-text-muted); border-radius: 8px; }
+.hist-calor .hist-calor-sel { box-shadow: inset 0 0 0 2px var(--hist-accent); }
+.hist-calor-parcial { font-weight: 500; color: var(--hist-text-muted); }
+
+/* ---------- Ventana de la persona ---------- */
+.hist-modal-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(8, 13, 24, 0.6); display: grid; place-items: center; padding: 2vh 2vw; }
+.hist-modal { width: min(1380px, 96vw); max-height: 92vh; background: var(--hist-page-bg); color: var(--hist-text); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
+.hist-modal-head { background: var(--hist-panel-header); color: #ffffff; padding: 14px 22px; display: flex; align-items: center; gap: 12px; }
+.hist-modal-head h2 { margin: 0; font-size: 17px; font-weight: 800; color: #ffffff; }
+.hist-modal-head p { margin: 2px 0 0; font-size: 12.5px; color: #d4dceb; }
+.hist-modal-cerrar { all: unset; cursor: pointer; margin-left: auto; color: #ffffff; padding: 4px; border-radius: 6px; display: inline-flex; }
+.hist-modal-cerrar:focus-visible { outline: 2px solid var(--hist-focus); }
+.hist-modal-body { overflow-y: auto; overflow-x: hidden; padding: 16px 16px 18px; display: flex; flex-direction: column; gap: 16px; }
+.hist-resumen-persona { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center; background: var(--hist-surface); border: 1px solid var(--hist-border); border-radius: 14px; padding: 16px; box-shadow: var(--hist-shadow); }
+.hist-tarjetas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.hist-tarjeta { border-radius: 10px; padding: 10px 14px; min-width: 0; }
+.hist-tarjeta-label { font-size: 10.5px; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; }
+.hist-tarjeta-valor { font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hist-tarjeta-valor small { font-size: 11.5px; font-weight: 500; }
+.hist-tarjeta--neutra { background: var(--hist-soft); color: var(--hist-title); }
+.hist-linea-caja { padding: 8px 14px 6px; }
+.hist-semanas { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.hist-semanas th, .hist-semanas td { border: 0; border-bottom: 1px solid var(--hist-row-line); text-align: center; padding: 0 3px; }
+.hist-semanas th { color: var(--hist-text-muted); font-weight: 600; font-size: 11.5px; height: 38px; }
+.hist-semanas thead th:first-child { text-transform: uppercase; letter-spacing: 0.04em; }
+.hist-semanas tbody tr { height: 56px; }
+.hist-semanas td.hist-sem-nombre { text-align: left; padding: 0 8px 0 14px; }
+.hist-semanas .hist-fin-dias { padding-right: 13px; }
+.hist-dia-persona { height: 44px; width: 100%; font-size: 11px; }
+.hist-dia-persona .hist-dia-n { font-size: 10px; font-weight: 500; opacity: 0.85; }
+.hist-nota { font-size: 12px; color: var(--hist-text-muted); margin: 8px 14px 12px; }
+.hist-subtitulo { font-size: 14px; font-weight: 700; color: var(--hist-title); margin: 0 0 8px; }
+@media (max-width: 1440px) { .hist-dia-persona { font-size: 10px; } }
+.hist-filtros .ai-input { max-width: 300px; flex: 1 1 240px; border-radius: 10px; }
+.hist-modal-body > * { flex-shrink: 0; }
+.hist-compacta .hist-col-nombre { width: 200px; min-width: 200px; max-width: 200px; }

@@ -370,6 +370,8 @@ export const asistenciaService = {
     eliminarPlantilla: (id) => api.delete(`/asistencia/horarios/plantillas/${id}`),
 
     getHorarios: (params = {}) => api.get('/asistencia/horarios', { params }),
+    // Cambios, intercambios, libres y horas extra de la semana, para la grilla de Horarios (§108).
+    getMarcasHorarios: (params = {}) => api.get('/asistencia/horarios/marcas', { params }),
     asignarHorarios: (data) => api.post('/asistencia/horarios', data),
     actualizarHorario: (id, data) => api.put(`/asistencia/horarios/${id}`, data),
     eliminarHorario: (id) => api.delete(`/asistencia/horarios/${id}`),
