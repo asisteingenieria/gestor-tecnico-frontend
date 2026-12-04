@@ -329,4 +329,7 @@ button.hist-est { border: 0; padding: 0; font-family: inherit; cursor: pointer; 
 @media (max-width: 1440px) { .hist-dia-persona { font-size: 10px; } }
 .hist-filtros .ai-input { max-width: 300px; flex: 1 1 240px; border-radius: 10px; }
 .hist-modal-body > * { flex-shrink: 0; }
+/* Los paneles del histórico (overflow hidden) dentro de cualquier cuerpo de modal en columna —el detalle de campaña de
+   financiera y Workforce— se encogían a alto 0 y no se veían el calendario ni las estadísticas por centro de costo. */
+.ai-modal-body > .hist-panel { flex-shrink: 0; }
 .hist-compacta .hist-col-nombre { width: 200px; min-width: 200px; max-width: 200px; }

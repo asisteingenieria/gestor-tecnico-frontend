@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, Plus, Pencil, Trash2, ChevronLeft, ChevronRight, X, FileSpreadsheet, Users, LayoutTemplate, CalendarCheck, Moon, CalendarX, CalendarDays } from 'lucide-react';
 import { asistenciaService } from '../../services/api';
 import CargarMallaModal from './CargarMallaModal';
+import AlertaSinHorario from './AlertaSinHorario';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
 import FiltroCampaniaEquipo from './FiltroCampaniaEquipo';
 import { useAlcanceEquipo, paramsAlcance, TODAS } from '../../hooks/useAlcanceEquipo';
@@ -129,6 +130,8 @@ const GestionHorarios = () => {
     const [semanaInicio, setSemanaInicio] = useState(() => aIso(lunesDe(new Date())));
     const [loading, setLoading] = useState(true);
     const [mensaje, setMensaje] = useState(null);
+    // Después de cargar una malla: quién del equipo quedó sin horario en sus días (§110). Se queda hasta cerrarla.
+    const [cobertura, setCobertura] = useState(null);
     const [busqueda, setBusqueda] = useState('');
     const [centroFiltro, setCentroFiltro] = useState('');
 
@@ -483,9 +486,12 @@ const GestionHorarios = () => {
 
             {modalMalla && (
                 <CargarMallaModal
+                    centros={centros.filter((c) => c.clave !== SIN_CENTRO).map((c) => ({ id: c.clave, nombre: c.nombre }))}
+                    centroInicial={centroFiltro}
                     onClose={() => setModalMalla(false)}
                     onAplicada={async (resultado) => {
                         setModalMalla(false);
+                        setCobertura(resultado.cobertura ?? null);
                         const creadas = resultado.plantillas_creadas?.length ?? 0;
                         setMensaje({
                             tipo: 'ok',
@@ -500,6 +506,8 @@ const GestionHorarios = () => {
             {mensaje && (
                 <p style={{ color: mensaje.tipo === 'ok' ? 'var(--success)' : 'var(--danger)', fontSize: 13 }}>{mensaje.texto}</p>
             )}
+
+            <AlertaSinHorario cobertura={cobertura} onCerrar={() => setCobertura(null)} />
 
             <Mosaicos>
                 <Mosaico color={TONO.info} icono={Users} valor={totalSemana.personas} label="Personas" />

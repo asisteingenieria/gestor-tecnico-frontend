@@ -95,7 +95,9 @@ const SERVICIO_JEFE = {
 };
 
 // `filtroPlantilla`: controles extra del paso 1 (Workforce elige ahí el centro de costo y ve a quiénes trae la plantilla, §69).
-const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, textos: textosPropios = null, filtroPlantilla = null }) => {
+// `centros` (jefe, §111): centros de costo de su equipo [{ id, nombre }]; si elige uno, la plantilla trae solo esas personas,
+// y sin elegir trae todo el equipo, como antes. `centroInicial`: el centro filtrado en la grilla.
+const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, textos: textosPropios = null, filtroPlantilla = null, centros = null, centroInicial = '' }) => {
     const textos = { ...TEXTOS_JEFE, ...(textosPropios || {}) };
     const [archivo, setArchivo] = useState(null);
     const [vista, setVista] = useState(null);
@@ -109,13 +111,15 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
     const [hasta, setHasta] = useState(() => masDias(hoyBogota(), 6));
     const [descargando, setDescargando] = useState(false);
     const [avisoPlantilla, setAvisoPlantilla] = useState(null);
+    const [centroPlantilla, setCentroPlantilla] = useState(() => (centros?.some((c) => String(c.id) === String(centroInicial)) ? String(centroInicial) : ''));
+    const nombreCentroPlantilla = centros?.find((c) => String(c.id) === centroPlantilla)?.nombre;
 
     const descargarPlantilla = async () => {
         setDescargando(true);
         setError(null);
         setAvisoPlantilla(null);
         try {
-            const response = await servicio.descargarPlantilla({ desde, hasta });
+            const response = await servicio.descargarPlantilla({ desde, hasta, ...(centroPlantilla ? { centro_costo_id: centroPlantilla } : {}) });
             const disposicion = response.headers?.['content-disposition'] || '';
             const nombre = disposicion.match(/filename="?([^"]+)"?/)?.[1] || `plantilla_malla_${desde}_a_${hasta}.xlsx`;
             const url = URL.createObjectURL(response.data);
@@ -125,7 +129,7 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
             a.click();
             URL.revokeObjectURL(url);
             const personas = response.headers?.['x-total-personas'];
-            setAvisoPlantilla(`Se descargó la plantilla${personas ? ` con ${personas} personas` : ''}. Llena los horarios y súbela aquí abajo.`);
+            setAvisoPlantilla(`Se descargó la plantilla${personas ? ` con ${personas} personas` : ''}${nombreCentroPlantilla ? ` de ${nombreCentroPlantilla}` : ''}. Llena los horarios y súbela aquí abajo.`);
         } catch (err) {
             setError(await mensajeDeError(err, 'No se pudo descargar la plantilla'));
         } finally {
@@ -222,6 +226,16 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
                                     <input type="date" className="ai-input" style={{ width: 160 }} value={hasta} min={desde} max={masDias(desde, 61)}
                                         onChange={(e) => e.target.value && setHasta(e.target.value)} />
                                 </div>
+                                {centros?.length > 0 && (
+                                    <div>
+                                        <label className="ai-overline" style={{ display: 'block', marginBottom: 4 }} htmlFor="malla-centro">Centro de costo</label>
+                                        <select id="malla-centro" className="ai-input" style={{ width: 240 }} value={centroPlantilla}
+                                            onChange={(e) => { setCentroPlantilla(e.target.value); setAvisoPlantilla(null); }}>
+                                            <option value="">Todo mi equipo</option>
+                                            {centros.map((c) => <option key={c.id} value={String(c.id)}>{c.nombre}</option>)}
+                                        </select>
+                                    </div>
+                                )}
                                 <button type="button" className="ai-btn ai-btn--secondary" onClick={descargarPlantilla} disabled={descargando || !desde || !hasta || hasta < desde}>
                                     {descargando ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
                                     {descargando ? 'Generando…' : 'Descargar plantilla'}
