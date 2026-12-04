@@ -198,7 +198,7 @@ const ModalSolicitud = ({ onCerrar, onEnviada, autoaprobada = false }) => {
 // ---------------------------------------------------------------------------------------------
 // Horas extra (asistencia.md §32, flujo de §51). Tres vistas:
 // - empleado: solo consulta las suyas (ya no las pide);
-// - jefe de operaciones: las solicita para su equipo y sigue su estado en "Mis solicitudes";
+// - jefe de operaciones: las solicita para su equipo y sigue su estado y el de las de su gente en "Mi equipo";
 // - director: "Por aprobar", las que le piden sus jefes; aprueba (ajustando la clasificación) o rechaza.
 // Las pendientes del flujo anterior (las pidió el empleado) siguen en la bandeja de su jefe.
 const HorasExtra = () => {
@@ -245,8 +245,8 @@ const HorasExtra = () => {
             const aprueba = p.data.puede_aprobar || b.data.length > 0;
             setPuedeAprobar(aprueba);
             setAutoaprobada(Boolean(p.data.horas_extra_autoaprobadas));
-            // Abre en "Por aprobar" solo si hay algo que aprobar; si no, en "Mis solicitudes", donde el jefe ve las que
-            // pidió (un jefe con horas extra viejas de su gente en la bandeja abría en una lista casi vacía).
+            // Abre en "Por aprobar" solo si hay algo que aprobar; si no, en "Mi equipo", donde el jefe ve las que
+            // pidió y las de su gente (un jefe con horas extra viejas de su gente en la bandeja abría en una lista casi vacía).
             setTab((t) => t || (b.data.some((h) => h.estado === 'pendiente') ? 'bandeja' : 'mias'));
         } catch (err) {
             setMensaje(err.response?.data?.message || 'No se pudo cargar la información');
@@ -345,7 +345,7 @@ const HorasExtra = () => {
 
     const tabs = isDirectorOperaciones ? [
         ...(puedeAprobar ? [{ id: 'bandeja', label: 'Por aprobar', icono: Inbox, count: bandeja.filter((h) => h.estado === 'pendiente').length }] : []),
-        { id: 'mias', label: 'Mis solicitudes', icono: Send, count: solicitadas.filter((h) => h.estado === 'pendiente').length }
+        { id: 'mias', label: 'Mi equipo', icono: Send, count: solicitadas.filter((h) => h.estado === 'pendiente').length }
     ] : [];
 
     const fila = (h) => {
@@ -361,7 +361,7 @@ const HorasExtra = () => {
                         {franja(h) && <span>{franja(h)}</span>}
                         <span>{formatearDuracion(h.minutos_estimados)} solicitados</span>
                         {h.minutos_aprobados != null && <span>{formatearDuracion(h.minutos_aprobados)} aprobados</span>}
-                        {enBandeja && h.solicitante && <span>Pedida por {nombrePropio(h.solicitante)}</span>}
+                        {h.solicitante && <span>Pedida por {nombrePropio(h.solicitante)}</span>}
                         {enBandeja && !h.solicitante && <Pastilla color={TONO.suave}>La pidió el empleado</Pastilla>}
                         {tab === 'mias' && h.aprobador && <span>La aprueba {nombrePropio(h.aprobador)}</span>}
                     </div>
@@ -499,7 +499,7 @@ const HorasExtra = () => {
             ) : (
                 <PanelVista
                     icono={Clock3}
-                    titulo={`${isDirectorOperaciones ? (tab === 'bandeja' ? 'Por aprobar' : 'Mis solicitudes') : 'Mis horas extra'} · ${(CATEGORIAS[estado]?.label || '').toLowerCase()} (${visibles.length})`}
+                    titulo={`${isDirectorOperaciones ? (tab === 'bandeja' ? 'Por aprobar' : 'Mi equipo') : 'Mis horas extra'} · ${(CATEGORIAS[estado]?.label || '').toLowerCase()} (${visibles.length})`}
                 >
                     {visibles.map(fila)}
                 </PanelVista>
