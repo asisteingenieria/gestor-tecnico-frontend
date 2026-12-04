@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import { Clock3, Check, CheckCheck, X, Plus, Search, CheckCircle2, XCircle, Inbox, Send, FileSpreadsheet } from 'lucide-react';
+import { Clock3, Check, CheckCheck, X, Plus, Search, CheckCircle2, XCircle, Inbox, Send, FileSpreadsheet, CalendarClock, UserX } from 'lucide-react';
 import HorasExtraExcelModal from './HorasExtraExcelModal';
 import { useAuth } from '../../context/AuthContext';
 import { asistenciaService, cambioTurnoService } from '../../services/api';
@@ -8,10 +8,21 @@ import { formatearDuracion } from '../../utils/tiempoAsistencia';
 import { nombrePropio, iniciales } from '../../utils/formatoRRHH';
 import { avisarCambioContadores } from '../../utils/eventosAsistencia';
 import { escucharAsistencia } from '../../utils/socketAsistencia';
-import { OPCIONES_CLASE, etiquetaClase } from '../../utils/reporteHorasExtra';
+import { OPCIONES_CLASE, etiquetaClase, textoCumplimiento, formatearMinutos } from '../../utils/reporteHorasExtra';
 import { EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, PanelVista, Pastilla, CargandoVista, VistaVacia, COLOR_SOLICITUD, TONO } from '../ui';
 
-const ESTADO_LABEL = { pendiente: 'Pendiente', aprobada: 'Aprobada', rechazada: 'Rechazada', cancelada: 'Cancelada' };
+// Filtros de "Horas extra" (§113.1): lo que falta por decidir o vigilar y cómo terminó cada una. El reporte de
+// horas extra solo trae las cumplidas (lo que se paga). La categoría la calcula el servidor.
+const CATEGORIAS = {
+    pendiente: { label: 'Pendientes', singular: 'Pendiente', color: COLOR_SOLICITUD.pendiente },
+    por_cumplir: { label: 'Por cumplir', singular: 'Por cumplir', color: TONO.info },
+    cumplida: { label: 'Cumplidas', singular: 'Cumplida', color: TONO.exito },
+    no_cumplida: { label: 'No cumplidas', singular: 'No cumplida', color: TONO.novedad },
+    rechazada: { label: 'Rechazadas', singular: 'Rechazada', color: COLOR_SOLICITUD.rechazada },
+    cancelada: { label: 'Canceladas', singular: 'Cancelada', color: TONO.neutro }
+};
+const ICONO_CATEGORIA = { pendiente: Clock3, por_cumplir: CalendarClock, cumplida: CheckCircle2, no_cumplida: UserX, rechazada: XCircle };
+const categoriaDe = (h) => h.categoria || h.estado;
 
 // Vista previa de la clasificación: como mucho para estas personas (cada una se calcula con su turno).
 const MAX_PREVIA = 10;
@@ -20,14 +31,6 @@ const hhmm = (h) => (h ? String(h).slice(0, 5) : '');
 const hoyBogota = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
 const fmtDia = (f) => formatearFecha(f, { weekday: 'short', day: 'numeric', month: 'short' });
 const franja = (h) => (h.hora_inicio && h.hora_fin ? `${hhmm(h.hora_inicio)}–${hhmm(h.hora_fin)}` : null);
-
-function esDelMesActual(fechaIso) {
-    // hora_extra.fecha llega como fila cruda de la BD (Date -> ISO con hora), no como
-    // "YYYY-MM-DD" puro; new Date() ya lo parsea bien sin concatenar hora otra vez.
-    const f = new Date(fechaIso);
-    const hoy = new Date();
-    return f.getMonth() === hoy.getMonth() && f.getFullYear() === hoy.getFullYear();
-}
 
 const Tramos = ({ tramos }) => (tramos?.length > 0 ? (
     <div className="ai-req-meta" style={{ marginTop: 4, flexWrap: 'wrap' }}>
@@ -256,13 +259,14 @@ const HorasExtra = () => {
     useEffect(() => escucharAsistencia('asistencia:notificacion', cargar), [cargar]);
 
     const fuente = !isDirectorOperaciones ? propias : tab === 'bandeja' ? bandeja : solicitadas;
-    const visibles = useMemo(() => fuente.filter((h) => h.estado === estado), [fuente, estado]);
-    const kpis = useMemo(() => ({
-        pendientes: fuente.filter((h) => h.estado === 'pendiente').length,
-        aprobadas: fuente.filter((h) => h.estado === 'aprobada').length,
-        aprobadasMes: fuente.filter((h) => h.estado === 'aprobada' && esDelMesActual(h.fecha)).reduce((acc, h) => acc + (h.minutos_aprobados || 0), 0),
-        rechazadas: fuente.filter((h) => h.estado === 'rechazada').length
-    }), [fuente]);
+    const visibles = useMemo(() => fuente.filter((h) => categoriaDe(h) === estado), [fuente, estado]);
+    // Por categoría: cuántas hay y sus horas (las cumplidas cuentan lo cumplido; las aprobadas, lo aprobado).
+    const kpis = useMemo(() => Object.fromEntries(Object.keys(CATEGORIAS).map((c) => {
+        const de = fuente.filter((h) => categoriaDe(h) === c);
+        const minutos = de.reduce((acc, h) => acc + (c === 'cumplida' ? (h.cumplimiento?.minutos_cumplidos ?? h.minutos_aprobados ?? 0)
+            : (h.minutos_aprobados ?? h.minutos_estimados ?? 0)), 0);
+        return [c, { n: de.length, minutos }];
+    })), [fuente]);
 
     const terminar = async (texto) => {
         setAprobandoId(null);
@@ -361,6 +365,11 @@ const HorasExtra = () => {
                     </div>
                     {h.motivo && <q className="ai-muted">{h.motivo}</q>}
                     <Tramos tramos={h.tramos} />
+                    {h.cumplimiento && h.cumplimiento.estado !== 'programada' && (
+                        <p style={{ fontSize: 12, marginTop: 4, color: categoriaDe(h) === 'no_cumplida' ? 'var(--danger)' : 'var(--text-muted)' }}>
+                            {textoCumplimiento({ ...h.cumplimiento, minutos_aprobados: h.minutos_aprobados })}
+                        </p>
+                    )}
                     {h.estado === 'rechazada' && h.comentario_director && (
                         <p style={{ fontSize: 12, marginTop: 4, color: 'var(--danger)' }}>Motivo del rechazo: {h.comentario_director}</p>
                     )}
@@ -400,7 +409,7 @@ const HorasExtra = () => {
                         <button type="button" className="ai-btn ai-btn--sm ai-btn--secondary" onClick={() => abrirAjuste(h)}>Ajustar</button>
                         <button type="button" className="ai-btn ai-btn--sm ai-btn--primary" onClick={() => aprobar(h.idhora_extra)} disabled={procesando === h.idhora_extra}><Check size={14} strokeWidth={1.75} /> Aprobar</button>
                     </div>
-                ) : (!enBandeja && <Pastilla color={COLOR_SOLICITUD[h.estado] || TONO.neutro} punto>{ESTADO_LABEL[h.estado] || h.estado}</Pastilla>)}
+                ) : (!enBandeja && <Pastilla color={CATEGORIAS[categoriaDe(h)]?.color || TONO.neutro} punto>{CATEGORIAS[categoriaDe(h)]?.singular || h.estado}</Pastilla>)}
             </div>
         );
     };
@@ -435,13 +444,11 @@ const HorasExtra = () => {
 
             {/* Cada mosaico filtra la lista por su estado. */}
             <Mosaicos>
-                <Mosaico color={COLOR_SOLICITUD.pendiente} icono={Clock3} valor={kpis.pendientes} label="Pendientes"
-                    activo={estado === 'pendiente'} onClick={() => setEstado('pendiente')} title="Ver las pendientes" />
-                <Mosaico color={COLOR_SOLICITUD.aprobada} icono={CheckCircle2} valor={kpis.aprobadas} label="Aprobadas"
-                    activo={estado === 'aprobada'} onClick={() => setEstado('aprobada')} title="Ver las aprobadas" />
-                <Mosaico color={TONO.cian} icono={CheckCircle2} valor={formatearDuracion(kpis.aprobadasMes)} label="Aprobadas este mes" />
-                <Mosaico color={COLOR_SOLICITUD.rechazada} icono={XCircle} valor={kpis.rechazadas} label="Rechazadas"
-                    activo={estado === 'rechazada'} onClick={() => setEstado('rechazada')} title="Ver las rechazadas" />
+                {Object.entries(ICONO_CATEGORIA).map(([c, icono]) => (
+                    <Mosaico key={c} color={CATEGORIAS[c].color} icono={icono} valor={kpis[c].n} label={CATEGORIAS[c].label}
+                        detalle={kpis[c].n > 0 ? formatearMinutos(kpis[c].minutos) : null}
+                        activo={estado === c} onClick={() => setEstado(c)} title={`Ver las ${CATEGORIAS[c].label.toLowerCase()}`} />
+                ))}
             </Mosaicos>
 
             {tabs.length > 0 && (
@@ -490,7 +497,7 @@ const HorasExtra = () => {
             ) : (
                 <PanelVista
                     icono={Clock3}
-                    titulo={`${isDirectorOperaciones ? (tab === 'bandeja' ? 'Por aprobar' : 'Mis solicitudes') : 'Mis horas extra'} · ${(ESTADO_LABEL[estado] || '').toLowerCase()}s (${visibles.length})`}
+                    titulo={`${isDirectorOperaciones ? (tab === 'bandeja' ? 'Por aprobar' : 'Mis solicitudes') : 'Mis horas extra'} · ${(CATEGORIAS[estado]?.label || '').toLowerCase()} (${visibles.length})`}
                 >
                     {visibles.map(fila)}
                 </PanelVista>
@@ -502,7 +509,7 @@ const HorasExtra = () => {
                     onEnviada={async (data) => {
                         setModalExcel(false);
                         setTab('mias');
-                        setEstado(data?.autoaprobada ? 'aprobada' : 'pendiente');
+                        setEstado(data?.autoaprobada ? 'por_cumplir' : 'pendiente');
                         setAviso(data?.autoaprobada
                             ? `Se registraron y aprobaron ${data?.enviadas ?? 0} horas extra de ${data?.personas ?? 0} personas (${data?.horas ?? ''}).`
                             : `Se enviaron ${data?.enviadas ?? 0} horas extra de ${data?.personas ?? 0} personas (${data?.horas ?? ''})${data?.aprobador ? ` a ${nombrePropio(data.aprobador)}` : ''}. Te llegará un aviso cuando las responda.`);
@@ -518,7 +525,7 @@ const HorasExtra = () => {
                     onEnviada={async (data) => {
                         setModal(false);
                         setTab('mias');
-                        setEstado(data?.autoaprobada ? 'aprobada' : 'pendiente');
+                        setEstado(data?.autoaprobada ? 'por_cumplir' : 'pendiente');
                         setAviso(data?.autoaprobada
                             ? 'Horas extra registradas y aprobadas.'
                             : `Solicitud enviada${data?.aprobador ? ` a ${nombrePropio(data.aprobador)}` : ''}. Te llegará un aviso cuando la responda.`);

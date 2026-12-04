@@ -17,9 +17,6 @@ const CumplimientoHorasExtra = ({ cumplimiento }) => {
         <div style={{ display: 'grid', gap: 4, minWidth: 260 }}>
             <span style={{ fontSize: 12, fontWeight: 600 }}>
                 {formatearHoras(cumplimiento.cumplidas_horas)} h cumplidas de {formatearHoras(cumplimiento.aprobadas_horas)} h aprobadas
-                {cumplimiento.programadas_horas > 0 && (
-                    <span className="ai-muted" style={{ fontWeight: 400 }}> · {formatearHoras(cumplimiento.programadas_horas)} h por cumplir</span>
-                )}
             </span>
             {lista.map((h) => {
                 const estado = CUMPLIMIENTO[h.estado] || CUMPLIMIENTO.sin_franja;

@@ -65,7 +65,7 @@ const ReporteHorasExtra = () => {
             <EncabezadoVista
                 icono={FileSpreadsheet}
                 titulo="Reporte de horas extras"
-                subtitulo={`${nombrePeriodo(periodo)} · cuenta las horas que apruebas cuando la persona las cumple · financiera lo ve en tiempo real, con el valor en dinero`}
+                subtitulo={`${nombrePeriodo(periodo)} · solo las horas extra cumplidas, lo que se paga · las pendientes, por cumplir y no cumplidas están en Horas extra · financiera lo ve en tiempo real, con el valor en dinero`}
             >
                 <input
                     type="month" className="ai-monitor-btn ai-monitor-mes" value={periodo} max={periodoActual()}
