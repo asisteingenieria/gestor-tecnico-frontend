@@ -76,7 +76,7 @@ const ReportesHorasExtra = () => {
             <EncabezadoVista
                 icono={FileSpreadsheet}
                 titulo="Reporte de horas extras"
-                subtitulo={`${nombrePeriodo(periodo)} · ${conDinero ? 'horas y costo en dinero' : 'horas por clase'}, en tiempo real`}
+                subtitulo={`${nombrePeriodo(periodo)} · ${conDinero ? 'horas y costo en dinero' : 'horas por clase'}, en tiempo real · todas las aprobadas con su cumplimiento: los totales suman solo lo cumplido`}
             >
                 <select className="ai-monitor-btn ai-monitor-select" value={campaniaId} onChange={(e) => cambiar('campania', e.target.value)} aria-label="Campaña">
                     <option value="">Todas las campañas</option>
