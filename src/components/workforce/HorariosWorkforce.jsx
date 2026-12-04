@@ -768,7 +768,7 @@ const HorariosWorkforce = () => {
                         servicio={servicioMalla}
                         filtroPlantilla={filtroMalla}
                         textos={{
-                            subtitulo: `Se aplica de hoy en adelante a los empleados vigentes del archivo y reemplaza el turno que ya tuvieran esos días. Cada persona debe sumar 42 horas y un descanso por semana.`,
+                            subtitulo: `Se aplica de hoy en adelante a los empleados vigentes del archivo y reemplaza el turno que ya tuvieran esos días. Cada persona debe sumar 42 horas por semana; el domingo va al 90 % y lo que pase de 42 h, solo trabajando el domingo sin descanso, al 115 %.`,
                             paso1: '1. Elige el centro de costo y las fechas, y descarga la plantilla',
                             paso1Detalle: 'Trae la cédula, el nombre, el cargo y el centro de costo de cada persona del listado de abajo, una fila por día. ',
                             equipo: 'Empleados', deEquipo: 'empleados', sinDias: 'Ningún empleado vigente tiene días de hoy en adelante en este archivo.',
