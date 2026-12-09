@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, useSearchParams } from 'react-router-dom';
-import { Users, CalendarRange, ClipboardList, UserMinus, Palmtree } from 'lucide-react';
+import { Users, CalendarRange, ClipboardList, UserMinus, Palmtree, Contact } from 'lucide-react';
 import { useBaseEquipo } from '../../utils/rutaEquipo';
+import { asistenciaService } from '../../services/api';
 
 // "Equipo" es una sola opción del menú con tres vistas: hoy (en vivo), el histórico mes a mes y las
 // novedades de RRHH del equipo (asistencia.md §56), y los retiros de Claro para la Red Maestra (§59).
@@ -13,18 +14,29 @@ const VISTAS = [
     // Pasivo vacacional de su gente en días (claude/modulo recursoshumanos.md §58.6).
     { ruta: '/equipo/vacaciones', label: 'Vacaciones', icono: <Palmtree size={14} strokeWidth={1.75} /> },
     // Retiros solo para el jefe que gestiona (/operaciones); el coordinador no la ve (§61).
-    { ruta: '/equipo/retiros', label: 'Retiros', icono: <UserMinus size={14} strokeWidth={1.75} />, soloGestion: true }
+    { ruta: '/equipo/retiros', label: 'Retiros', icono: <UserMinus size={14} strokeWidth={1.75} />, soloGestion: true },
+    // Información laboral de su gente y su Excel, solo para jefes y directores (asistencia.md §115).
+    { ruta: '/equipo/personal', label: 'Personal', icono: <Contact size={14} strokeWidth={1.75} />, soloGestion: true, permiso: 'ver_personal' }
 ];
 
 const SelectorVistaEquipo = () => {
     const base = useBaseEquipo();
+    // Pestañas con permiso propio del servidor (Personal: solo jefes de área y directores, no coordinadores, §115).
+    const [permisos, setPermisos] = useState({});
+    useEffect(() => {
+        let vigente = true;
+        asistenciaService.getPermisosEquipo()
+            .then(({ data }) => { if (vigente) setPermisos(data || {}); })
+            .catch(() => {});
+        return () => { vigente = false; };
+    }, []);
     // La campaña elegida (§68) sigue al pasar de Hoy a Histórico; Novedades y Retiros son solo de su equipo.
     const [searchParams] = useSearchParams();
     const campania = searchParams.get('campania');
     const sufijo = (ruta) => (campania && (ruta === '/equipo' || ruta === '/equipo/mes') ? `?campania=${encodeURIComponent(campania)}` : '');
     return (
         <div className="ai-seg" aria-label="Vista del equipo">
-            {VISTAS.filter((v) => !v.soloGestion || base === '/operaciones').map(({ ruta, label, icono }) => (
+            {VISTAS.filter((v) => (!v.soloGestion || base === '/operaciones') && (!v.permiso || permisos[v.permiso])).map(({ ruta, label, icono }) => (
                 <NavLink key={ruta} to={`${base}${ruta}${sufijo(ruta)}`} end className={({ isActive }) => (isActive ? 'is-active' : '')}>
                     {icono} {label}
                 </NavLink>

@@ -57,6 +57,7 @@ import ReporteHorasExtra from './components/asistencia/ReporteHorasExtra';
 import CambiosTurno from './components/asistencia/CambiosTurno';
 import NovedadesEquipo from './components/asistencia/NovedadesEquipo';
 import RetirosEquipo from './components/asistencia/RetirosEquipo';
+import PersonalEquipo from './components/asistencia/PersonalEquipo';
 import ReportesHorasExtra from './components/financiera/ReportesHorasExtra';
 import AsistenciaMensualFinanciera from './components/financiera/AsistenciaMensual';
 import HorariosWorkforce from './components/workforce/HorariosWorkforce';
@@ -682,6 +683,8 @@ function App() {
               <Route path="asistencia/equipo/vacaciones" element={<EmpleadoRoute><PasivoVacacional vistaEquipo /></EmpleadoRoute>} />
               {/* Retiros de Claro: solo el jefe que gestiona, en /operaciones (§61). */}
               <Route path="asistencia/equipo/retiros" element={<Navigate to="/asistencia/equipo" replace />} />
+              {/* Personal del equipo: solo jefes y directores, en /operaciones (§115). */}
+              <Route path="asistencia/equipo/personal" element={<Navigate to="/asistencia/equipo" replace />} />
               <Route path="asistencia/equipo/:empleadoId/trazabilidad" element={<EmpleadoRoute><TrazabilidadEmpleado /></EmpleadoRoute>} />
 
               {/* Rutas de asistencia — director de operaciones */}
@@ -699,6 +702,7 @@ function App() {
               <Route path="operaciones/equipo/novedades" element={<DirectorOperacionesRoute><NovedadesEquipo vistaEquipo /></DirectorOperacionesRoute>} />
               <Route path="operaciones/equipo/vacaciones" element={<DirectorOperacionesRoute><PasivoVacacional vistaEquipo /></DirectorOperacionesRoute>} />
               <Route path="operaciones/equipo/retiros" element={<DirectorOperacionesRoute><RetirosEquipo vistaEquipo /></DirectorOperacionesRoute>} />
+              <Route path="operaciones/equipo/personal" element={<DirectorOperacionesRoute><PersonalEquipo vistaEquipo /></DirectorOperacionesRoute>} />
             </Route>
 
             {/* Ruta catch-all */}
