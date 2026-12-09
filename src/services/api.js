@@ -335,6 +335,9 @@ export const asistenciaService = {
     getTrazabilidad: (fecha) => api.get(`/asistencia/mi-jornada/${fecha}/trazabilidad`),
     getMisJornadas: (params = {}) => api.get('/asistencia/mis-jornadas', { params }),
     getMisEstadisticas: (params = {}) => api.get('/asistencia/mis-estadisticas', { params }),
+    // Ajuste de SU primera marcación del molinete (backend asistencia.md §118): solo por cargo, la cédula la pone el servidor.
+    getMiAjusteMolinete: () => api.get('/asistencia/mi-jornada/molinete/ajuste'),
+    ajustarMiPrimeraMarcacion: (fecha) => api.post('/asistencia/mi-jornada/molinete/primera-marcacion', { fecha }),
     getMisHorasExtra: (params = {}) => api.get('/asistencia/mis-horas-extra', { params }),
     // Consulta del equipo (§57): coordinadores, jefes de área y directores. { puede_ver, puede_gestionar }
     getPermisosEquipo: () => api.get('/asistencia/equipo/permisos'),
