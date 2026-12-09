@@ -1,0 +1,52 @@
+// Excel de la consulta de empleados del admin (claude/modulo recursoshumanos.md §72): descarga exactamente lo
+// que la tabla muestra con los filtros aplicados (búsqueda, campaña, estado, cargo, fecha de registro, de ingreso,
+// de retiro…), en el mismo orden, con cuatro columnas: cédula, nombre completo, estado y campaña.
+
+export const ENCABEZADOS = ['Número de cédula', 'Nombre completo', 'Estado', 'Campaña'];
+
+// Activo = contrato vigente (activo, periodo de prueba o suspendido); Retirado = retirado o inactivo.
+export function estadoDe(estadoContrato) {
+    if (['retirado', 'inactivo'].includes(estadoContrato)) return 'Retirado';
+    if (['activo', 'periodo_prueba', 'suspendido'].includes(estadoContrato)) return 'Activo';
+    return 'Sin contrato';
+}
+
+const texto = (v) => (v === null || v === undefined ? '' : String(v).trim());
+
+/** Empleados de GET /users-company (ya filtrados y ordenados) → filas del Excel. */
+export function filasExcel(empleados) {
+    return (empleados || []).map((e) => ({
+        'Número de cédula': texto(e.numero_identificacion),
+        'Nombre completo': texto(e.nombre_completo),
+        'Estado': estadoDe(e.estado_contrato_nombre),
+        'Campaña': texto(e.campania_nombre)
+    }));
+}
+
+/**
+ * Empleados cuyo día (`diaDe(e)` → 'AAAA-MM-DD' o null) cae entre `desde` y `hasta`, ambos incluidos y opcionales.
+ * Sin ninguna de las dos devuelve la lista tal cual; con alguna, quien no tiene día queda fuera.
+ */
+export function filtrarPorRango(empleados, diaDe, desde, hasta) {
+    if (!desde && !hasta) return empleados;
+    return empleados.filter((e) => {
+        const dia = diaDe(e);
+        return Boolean(dia) && (!desde || dia >= desde) && (!hasta || dia <= hasta);
+    });
+}
+
+/** empleados_<AAAA-MM-DD>.xlsx con la fecha de hoy en Bogotá. */
+export function nombreArchivo(ahora = new Date()) {
+    return `empleados_${ahora.toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })}.xlsx`;
+}
+
+/** Escribe el libro con la hoja "Empleados" y lo descarga en el navegador. */
+export async function descargarExcel(empleados) {
+    const XLSX = await import('xlsx');
+    const libro = XLSX.utils.book_new();
+    const hoja = XLSX.utils.json_to_sheet(filasExcel(empleados), { header: ENCABEZADOS });
+    hoja['!cols'] = [{ wch: 18 }, { wch: 40 }, { wch: 14 }, { wch: 28 }];
+    if (hoja['!ref']) hoja['!autofilter'] = { ref: hoja['!ref'] };
+    XLSX.utils.book_append_sheet(libro, hoja, 'Empleados');
+    XLSX.writeFile(libro, nombreArchivo());
+}

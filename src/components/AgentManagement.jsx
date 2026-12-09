@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
-import api, { userCompanyService } from '../services/api';
+import api from '../services/api';
 import AgentForm from './AgentForm';
 import EmpleadoDrawer from './EmpleadoDrawer';
 import RetiroModal from './RetiroModal';
@@ -8,6 +8,7 @@ import TraspasoForm from './TraspasoForm';
 import ConfirmarEliminarModal from './ConfirmarEliminarModal';
 import ImportEmpleadosModal from './ImportEmpleadosModal';
 import DescargarEmpleadosModal from './DescargarEmpleadosModal';
+import { descargarExcel, filtrarPorRango } from '../utils/excelEmpleadosConsulta';
 import SelectorConsultaRrhh from './SelectorConsultaRrhh';
 import Pagination from './Pagination';
 import FiltroChip from './FiltroChip';
@@ -90,12 +91,14 @@ const fechaRegistro = (e) => {
 // `consultaRrhh` (con soloLectura): la Directora de Gestión Humana desde su portal (recursoshumanos §64); además
 // descarga el Excel de empleados y pasa a Novedades, Traspasos y Pasivo vacacional con el selector.
 const AgentManagement = ({ soloLectura = false, consultaRrhh = false }) => {
-    const { user, isRecursosHumanos, isFinanciera, isAdmin, canVerEmpleadosRrhh, canConsultarRrhh } = useAuth();
+    const { isRecursosHumanos, isFinanciera, isAdmin, canVerEmpleadosRrhh, canConsultarRrhh } = useAuth();
     const puedeDescargarEmpleados = !soloLectura || (consultaRrhh && canConsultarRrhh);
-    // RRHH y financiera ya no descargan jefaturas: descargan el Excel de empleados (§56). Solo la vista de
-    // solo lectura (admin / ver_empleados_rrhh) conserva el de jefaturas.
-    const puedeDescargarJefaturas = !['recursosHumanos', 'financiera'].includes(user?.role);
     const [showDescargarEmpleados, setShowDescargarEmpleados] = useState(false);
+    // Excel de lo que la tabla muestra con los filtros (cédula, nombre, estado, campaña; §72): la consulta del
+    // admin y de quien tiene ver_empleados_rrhh. La Directora de GH ya tiene la descarga completa. El Excel de
+    // jefaturas ya no se ofrece en ninguna vista.
+    const puedeDescargarFiltrados = soloLectura && !consultaRrhh;
+    const [descargandoFiltrados, setDescargandoFiltrados] = useState(false);
     // El gasto en salarios es de financiera/admin; recursosHumanos solo ve contratación.
     const puedeVerGasto = isFinanciera || isAdmin;
     const [empleados, setEmpleados] = useState([]);
@@ -156,28 +159,6 @@ const AgentManagement = ({ soloLectura = false, consultaRrhh = false }) => {
     useEffect(() => {
         setPage(1);
     }, [searchTerm, filtroCampanias, filtroEstados, filtroCargos, filtroAnalistas, filtroDocumentos, fIngreso, fRegistro, fRetiro, rangoCampo, rangoDesde, rangoHasta, pageSize]);
-
-    // Excel con la jefatura de cada empleado vigente y quién le sube el horario (backend §51).
-    const [descargandoJefaturas, setDescargandoJefaturas] = useState(false);
-    const descargarJefaturas = async () => {
-        setDescargandoJefaturas(true);
-        try {
-            const response = await userCompanyService.exportarJefaturas();
-            const disposicion = response.headers?.['content-disposition'] || '';
-            const nombre = disposicion.match(/filename="?([^"]+)"?/)?.[1] || 'jefaturas.xlsx';
-            const url = URL.createObjectURL(response.data);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = nombre;
-            a.click();
-            URL.revokeObjectURL(url);
-        } catch (err) {
-            console.error('Error al descargar jefaturas:', err);
-            setError('No se pudo descargar el Excel de jefaturas');
-        } finally {
-            setDescargandoJefaturas(false);
-        }
-    };
 
     // `silencioso`: recarga en segundo plano (socket / intervalo / botón) sin mostrar el
     // esqueleto de carga, para no parpadear la tabla que ya está en pantalla.
@@ -332,6 +313,34 @@ const AgentManagement = ({ soloLectura = false, consultaRrhh = false }) => {
         ? [...filteredEmpleados].sort((a, b) => new Date(instanteRegistro(b) || 0) - new Date(instanteRegistro(a) || 0))
         : filteredEmpleados;
 
+    // Descarga lo mismo que muestra la tabla: todos los filtros y el mismo orden, sin paginar (§72). Si no hay
+    // ninguna fecha elegida (registro, ingreso, retiro), primero se pide un rango desde/hasta por fecha de registro.
+    const descargarLista = async (lista) => {
+        setDescargandoFiltrados(true);
+        try {
+            await descargarExcel(lista);
+            return true;
+        } catch (err) {
+            console.error('Error al descargar el Excel de empleados:', err);
+            setError('No se pudo descargar el Excel');
+            return false;
+        } finally {
+            setDescargandoFiltrados(false);
+        }
+    };
+    const descargarFiltrados = () => {
+        if (fIngreso || fRegistro || fRetiro) return descargarLista(empleadosOrdenados);
+        setRangoDescarga({ desde: '', hasta: '' });
+        setPidiendoRango(true);
+    };
+    const [pidiendoRango, setPidiendoRango] = useState(false);
+    const [rangoDescarga, setRangoDescarga] = useState({ desde: '', hasta: '' });
+    const rangoDescargaInvalido = Boolean(rangoDescarga.desde && rangoDescarga.hasta && rangoDescarga.desde > rangoDescarga.hasta);
+    const enRangoDescarga = filtrarPorRango(empleadosOrdenados, fechaRegistro, rangoDescarga.desde, rangoDescarga.hasta);
+    const descargarConRango = async () => {
+        if (await descargarLista(enRangoDescarga)) setPidiendoRango(false);
+    };
+
     const totalPages = Math.max(1, Math.ceil(empleadosOrdenados.length / pageSize));
     const paginaSegura = Math.min(page, totalPages);
     const paginatedEmpleados = empleadosOrdenados.slice((paginaSegura - 1) * pageSize, paginaSegura * pageSize);
@@ -406,9 +415,9 @@ const AgentManagement = ({ soloLectura = false, consultaRrhh = false }) => {
                             <Download size={15} strokeWidth={2} /> Descargar empleados
                         </button>
                     )}
-                    {puedeDescargarJefaturas && (
-                        <button type="button" onClick={descargarJefaturas} className="ai-monitor-btn" disabled={descargandoJefaturas} title="Excel con el jefe inmediato, jefe de área, director, gestor de asistencia y quién sube el horario de cada empleado vigente">
-                            <Download size={15} strokeWidth={2} /> {descargandoJefaturas ? 'Descargando…' : 'Descargar jefaturas'}
+                    {puedeDescargarFiltrados && (
+                        <button type="button" onClick={descargarFiltrados} className="ai-monitor-btn" disabled={descargandoFiltrados || loading || empleadosOrdenados.length === 0} title="Excel con cédula, nombre, estado y campaña de los empleados que muestra la tabla con los filtros aplicados">
+                            <Download size={15} strokeWidth={2} /> {descargandoFiltrados ? 'Descargando…' : `Descargar Excel (${empleadosOrdenados.length})`}
                         </button>
                     )}
                     {soloLectura && (
@@ -705,6 +714,44 @@ const AgentManagement = ({ soloLectura = false, consultaRrhh = false }) => {
                     onClose={() => setShowImportModal(false)}
                     onImportado={handleFormSuccess}
                 />
+            )}
+
+            {pidiendoRango && puedeDescargarFiltrados && (
+                <div className="ai-overlay ai-scope" onClick={() => setPidiendoRango(false)}>
+                    <div className="ai-modal ai-modal--sm" onClick={(e) => e.stopPropagation()}>
+                        <div className="ai-modal-head">
+                            <span className="ai-modal-icon"><Download size={20} strokeWidth={1.75} /></span>
+                            <div>
+                                <h2 className="ai-modal-title">Descargar Excel</h2>
+                                <p className="ai-modal-sub">Elige el rango por fecha de registro. Se aplican también los demás filtros de la tabla; sin fechas se descarga todo lo que muestra.</p>
+                            </div>
+                        </div>
+                        <div className="ai-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                            <div className="ai-form-grid">
+                                <div className="ai-field">
+                                    <label className="ai-label">Fecha de registro desde</label>
+                                    <input type="date" className="ai-input" value={rangoDescarga.desde} max={rangoDescarga.hasta || undefined}
+                                        onChange={(e) => setRangoDescarga(r => ({ ...r, desde: e.target.value }))} />
+                                </div>
+                                <div className="ai-field">
+                                    <label className="ai-label">Hasta</label>
+                                    <input type="date" className="ai-input" value={rangoDescarga.hasta} min={rangoDescarga.desde || undefined}
+                                        onChange={(e) => setRangoDescarga(r => ({ ...r, hasta: e.target.value }))} />
+                                </div>
+                            </div>
+                            {rangoDescargaInvalido
+                                ? <p style={{ color: 'var(--danger)', fontSize: 13 }}>La fecha "desde" no puede ser posterior a "hasta".</p>
+                                : <p className="ai-muted" style={{ fontSize: 13 }}>{enRangoDescarga.length} empleado{enRangoDescarga.length === 1 ? '' : 's'} en el Excel.</p>}
+                        </div>
+                        <div className="ai-modal-foot">
+                            <button type="button" className="ai-btn ai-btn--secondary" onClick={() => setPidiendoRango(false)}>Cancelar</button>
+                            <button type="button" className="ai-btn ai-btn--primary" onClick={descargarConRango}
+                                disabled={descargandoFiltrados || rangoDescargaInvalido || enRangoDescarga.length === 0}>
+                                <Download size={16} strokeWidth={1.75} /> {descargandoFiltrados ? 'Descargando…' : 'Descargar Excel'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
             )}
 
             {showDescargarEmpleados && puedeDescargarEmpleados && (
