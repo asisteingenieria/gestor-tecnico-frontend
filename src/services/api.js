@@ -338,6 +338,9 @@ export const asistenciaService = {
     // Retiros de Claro del equipo y su fecha de retiro en la Red Maestra (backend asistencia.md §59).
     getRetirosEquipo: (params = {}) => api.get('/asistencia/retiros-equipo', { params }),
     getRetirosEquipoPendientes: () => api.get('/asistencia/retiros-equipo/pendientes'),
+    // Personal del equipo, solo información laboral, y su Excel (backend asistencia.md §115).
+    getPersonalEquipo: () => api.get('/asistencia/personal-equipo'),
+    descargarPersonalEquipo: () => api.get('/asistencia/personal-equipo/excel', { responseType: 'blob', timeout: 120000 }),
     registrarRetiroRm: (empleadoId, fecha) => api.put(`/asistencia/retiros-equipo/${empleadoId}/retiro-rm`, { fecha_retiro_rm: fecha || null }),
     // Campana: alertas de traspasos dirigidas a mí
     getMisAlertas: () => api.get('/asistencia/mis-alertas'),
