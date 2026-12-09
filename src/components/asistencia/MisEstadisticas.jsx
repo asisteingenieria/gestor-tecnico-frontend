@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Loader2, CalendarDays, BarChart3, Clock, AlertTriangle, Timer, PieChart, CalendarRange } from 'lucide-react';
+import { Loader2, CalendarDays, BarChart3, Clock, AlertTriangle, Timer, PieChart, CalendarRange, RefreshCw } from 'lucide-react';
 import { EncabezadoVista, Mosaicos, Mosaico, PanelVista, CargandoVista, VistaVacia, TONO } from '../ui';
 import { tardeExacto } from '../../utils/llegadaAsistencia';
 import { useAuth } from '../../context/AuthContext';
@@ -40,6 +40,75 @@ const PERIODOS = [
     { id: 'trimestre', label: 'Trimestre', desde: inicioTrimestre }
 ];
 
+// Ajuste de SU primera marcación del molinete (backend asistencia.md §118): solo se muestra a los cargos permitidos
+// (Director de Tecnología). La cédula es la suya, fija; elige el día y el Gestor toma la hora corregida en ZKBio.
+const hora = (texto) => (texto ? texto.slice(11, 19) : '—');
+
+const AjusteMolinete = ({ onAjustado }) => {
+    const [permiso, setPermiso] = useState(null);
+    const [fecha, setFecha] = useState(hoyIso());
+    const [enviando, setEnviando] = useState(false);
+    const [resultado, setResultado] = useState(null);
+    const [error, setError] = useState(null);
+
+    useEffect(() => {
+        asistenciaService.getMiAjusteMolinete()
+            .then(({ data }) => setPermiso(data))
+            .catch(() => setPermiso(null));
+    }, []);
+
+    if (!permiso?.permitido) return null;
+
+    const ajustar = async () => {
+        setEnviando(true);
+        setError(null);
+        setResultado(null);
+        try {
+            const { data } = await asistenciaService.ajustarMiPrimeraMarcacion(fecha);
+            setResultado(data);
+            if (data.ajustado) onAjustado?.();
+        } catch (err) {
+            setError(err.response?.data?.message || 'No se pudo ajustar la marcación');
+        } finally {
+            setEnviando(false);
+        }
+    };
+
+    return (
+        <PanelVista icono={RefreshCw} titulo="Ajustar mi marcación del molinete">
+            <div className="ai-panel-body">
+                <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginTop: 0 }}>
+                    Si tu primera marcación del día se corrigió en el biométrico, aquí el Gestor toma la hora corregida.
+                    Puede tardar unos segundos.
+                </p>
+                <div className="ai-monitor-barra" style={{ padding: 0 }}>
+                    <label className="ai-row" style={{ gap: 8, fontSize: 13, fontWeight: 600, color: 'var(--ink-muted)' }}>
+                        Cédula
+                        <input type="text" className="ai-input" style={{ width: 140, flex: 'none' }} value={permiso.cedula} readOnly disabled />
+                    </label>
+                    <label className="ai-row" style={{ gap: 8, fontSize: 13, fontWeight: 600, color: 'var(--ink-muted)' }}>
+                        Fecha
+                        <input type="date" className="ai-input" style={{ width: 'auto', flex: 'none' }} value={fecha} max={hoyIso()}
+                            onChange={(e) => { setFecha(e.target.value); setResultado(null); setError(null); }} />
+                    </label>
+                    <button type="button" className="ai-monitor-btn" disabled={enviando || !fecha} onClick={ajustar}>
+                        {enviando ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+                        {enviando ? 'Consultando el molinete…' : 'Ajustar'}
+                    </button>
+                </div>
+                {error && <p style={{ marginTop: 10, fontSize: 13, color: 'var(--danger)' }}>{error}</p>}
+                {resultado && (
+                    <p style={{ marginTop: 10, fontSize: 13, color: resultado.ajustado ? 'var(--success)' : 'var(--ink-muted)' }}>
+                        {resultado.ajustado
+                            ? `Listo: la entrada del ${resultado.fecha} pasó de ${hora(resultado.antes?.hora)} a ${hora(resultado.despues?.hora)}.`
+                            : 'La marcación del Gestor ya coincide con la del molinete; no hubo cambios.'}
+                    </p>
+                )}
+            </div>
+        </PanelVista>
+    );
+};
+
 const MisEstadisticas = () => {
     const { isDirectorOperaciones } = useAuth();
     const baseTrazabilidad = isDirectorOperaciones ? '/operaciones/trazabilidad' : '/asistencia/trazabilidad';
@@ -51,6 +120,7 @@ const MisEstadisticas = () => {
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [recarga, setRecarga] = useState(0);
 
     const [mesRef, setMesRef] = useState(() => { const d = new Date(); return { anio: d.getFullYear(), mes: d.getMonth() }; });
     const [jornadasMes, setJornadasMes] = useState([]);
@@ -76,7 +146,7 @@ const MisEstadisticas = () => {
                 setLoading(false);
             }
         })();
-    }, [desde, hasta]);
+    }, [desde, hasta, recarga]);
 
     const rangoMes = useMemo(() => {
         const inicio = new Date(mesRef.anio, mesRef.mes, 1);
@@ -96,7 +166,7 @@ const MisEstadisticas = () => {
                 setLoadingMes(false);
             }
         })();
-    }, [rangoMes]);
+    }, [rangoMes, recarga]);
 
     const mapaJornadas = useMemo(() => {
         const mapa = {};
@@ -156,6 +226,8 @@ const MisEstadisticas = () => {
                     </label>
                 </div>
             )}
+
+            <AjusteMolinete onAjustado={() => setRecarga((n) => n + 1)} />
 
             {loading && <CargandoVista />}
 

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Contact, Download, Users, UserCheck, Building2, Loader2, Eye, X } from 'lucide-react';
+import { Contact, Download, Users, UserCheck, UserX, Building2, Loader2, Eye, X } from 'lucide-react';
 import { asistenciaService } from '../../services/api';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
 import { formatearFecha } from '../../utils/fecha';
@@ -90,7 +90,10 @@ const PersonalEquipo = ({ vistaEquipo = false }) => {
     const [busqueda, setBusqueda] = useState('');
     const [campania, setCampania] = useState('');
     const [centro, setCentro] = useState('');
-    const [soloDirectos, setSoloDirectos] = useState(false);
+    // Gestión: '' = todos, 'directa' = los que gestiona (les asigna horario), 'otra' = los que ve en su equipo pero
+    // gestiona otra persona (p. ej. otro gestor de asistencia puesto por RRHH).
+    const [gestion, setGestion] = useState('');
+    const alternarGestion = (valor) => setGestion((actual) => (actual === valor ? '' : valor));
     const [descargando, setDescargando] = useState(false);
     const [errorDescarga, setErrorDescarga] = useState(null);
     const [viendo, setViendo] = useState(null);
@@ -113,22 +116,36 @@ const PersonalEquipo = ({ vistaEquipo = false }) => {
 
     useEffect(() => { cargar(); }, [cargar]);
 
-    const opciones = (campo) => [...new Set((empleados ?? []).map((e) => e[campo]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-    const campanias = useMemo(() => opciones('campania'), [empleados]); // eslint-disable-line react-hooks/exhaustive-deps
-    const centros = useMemo(() => opciones('centro_costo'), [empleados]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Opciones con cuántas personas tiene cada una: [[valor, cantidad]]. Los centros de costo dependen de la campaña
+    // elegida, para no ofrecer una combinación sin nadie (p. ej. HOGAR con un centro de T&T).
+    const contar = (lista, campo) => {
+        const mapa = new Map();
+        lista.forEach((e) => { if (e[campo]) mapa.set(e[campo], (mapa.get(e[campo]) || 0) + 1); });
+        return [...mapa.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    };
+    const campanias = useMemo(() => contar(empleados ?? [], 'campania'), [empleados]);
+    const centros = useMemo(
+        () => contar((empleados ?? []).filter((e) => !campania || e.campania === campania), 'centro_costo'),
+        [empleados, campania]
+    );
+    const totalCentros = useMemo(() => contar(empleados ?? [], 'centro_costo').length, [empleados]);
+    // Si al cambiar de campaña el centro elegido ya no está en ella, se suelta.
+    useEffect(() => {
+        if (centro && !centros.some(([c]) => c === centro)) setCentro('');
+    }, [centros, centro]);
 
     const filtrados = useMemo(() => {
         const q = sinTildes(busqueda.trim());
         return (empleados ?? []).filter((e) =>
             (!campania || e.campania === campania)
             && (!centro || e.centro_costo === centro)
-            && (!soloDirectos || e.directo)
+            && (!gestion || (gestion === 'directa' ? e.directo : !e.directo))
             && (!q || [e.nombre, e.cedula, e.cargo, e.jefe_inmediato].some((v) => sinTildes(v).includes(q)))
         );
-    }, [empleados, busqueda, campania, centro, soloDirectos]);
+    }, [empleados, busqueda, campania, centro, gestion]);
 
     // Paginada (20 por página por defecto): al cambiar un filtro o el tamaño vuelve a la primera.
-    useEffect(() => { setPagina(1); }, [busqueda, campania, centro, soloDirectos, tamanoPagina]);
+    useEffect(() => { setPagina(1); }, [busqueda, campania, centro, gestion, tamanoPagina]);
     const totalPaginas = Math.max(1, Math.ceil(filtrados.length / tamanoPagina));
     const paginaSegura = Math.min(pagina, totalPaginas);
     const visibles = filtrados.slice((paginaSegura - 1) * tamanoPagina, paginaSegura * tamanoPagina);
@@ -136,9 +153,10 @@ const PersonalEquipo = ({ vistaEquipo = false }) => {
     const resumen = useMemo(() => ({
         total: (empleados ?? []).length,
         directos: (empleados ?? []).filter((e) => e.directo).length,
+        otros: (empleados ?? []).filter((e) => !e.directo).length,
         campanias: campanias.length,
-        centros: centros.length
-    }), [empleados, campanias, centros]);
+        centros: totalCentros
+    }), [empleados, campanias, totalCentros]);
 
     const descargar = async () => {
         setErrorDescarga(null);
@@ -186,7 +204,9 @@ const PersonalEquipo = ({ vistaEquipo = false }) => {
                     <Mosaicos>
                         <Mosaico color={TONO.info} icono={Users} valor={resumen.total} label="Personas" />
                         <Mosaico color={TONO.exito} icono={UserCheck} valor={resumen.directos} label="Gestión directa"
-                            activo={soloDirectos} onClick={() => setSoloDirectos((v) => !v)} />
+                            activo={gestion === 'directa'} onClick={() => alternarGestion('directa')} />
+                        <Mosaico color={TONO.alerta} icono={UserX} valor={resumen.otros} label="Sin gestión directa"
+                            activo={gestion === 'otra'} onClick={() => alternarGestion('otra')} />
                         <Mosaico color={TONO.acento} icono={Building2} valor={resumen.campanias} label="Campañas" />
                         <Mosaico color={TONO.suave} icono={Building2} valor={resumen.centros} label="Centros de costo" />
                     </Mosaicos>
@@ -195,16 +215,18 @@ const PersonalEquipo = ({ vistaEquipo = false }) => {
                         <CampoBusqueda value={busqueda} onChange={setBusqueda} />
                         <select className="ai-input ai-monitor-select" value={campania} onChange={(e) => setCampania(e.target.value)} aria-label="Campaña">
                             <option value="">Todas las campañas</option>
-                            {campanias.map((c) => <option key={c} value={c}>{c}</option>)}
+                            {campanias.map(([c, n]) => <option key={c} value={c}>{c} ({n})</option>)}
                         </select>
                         <select className="ai-input ai-monitor-select" value={centro} onChange={(e) => setCentro(e.target.value)} aria-label="Centro de costo">
                             <option value="">Todos los centros de costo</option>
-                            {centros.map((c) => <option key={c} value={c}>{c}</option>)}
+                            {centros.map(([c, n]) => <option key={c} value={c}>{c} ({n})</option>)}
                         </select>
-                        <label className="ai-row" style={{ gap: 6, fontSize: 13, cursor: 'pointer', color: 'var(--mon-ink)' }}>
-                            <input type="checkbox" checked={soloDirectos} onChange={(e) => setSoloDirectos(e.target.checked)} />
-                            Solo gestión directa
-                        </label>
+                        <select className="ai-input ai-monitor-select" value={gestion} onChange={(e) => setGestion(e.target.value)} aria-label="Gestión"
+                            title="Gestión directa: les asignas horario. Sin gestión directa: están en tu equipo, pero los gestiona otra persona">
+                            <option value="">Toda la gestión</option>
+                            <option value="directa">Gestión directa</option>
+                            <option value="otra">Sin gestión directa</option>
+                        </select>
                     </BarraFiltros>
 
                     {filtrados.length === 0 ? (
