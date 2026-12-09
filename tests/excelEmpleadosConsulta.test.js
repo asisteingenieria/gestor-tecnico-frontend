@@ -11,14 +11,14 @@ test('estado activo/retirado', () => {
     assert.equal(estadoDe(null), 'Sin contrato');
 });
 
-test('filas con solo las cuatro columnas, en el orden recibido', () => {
+test('filas con solo las cinco columnas, en el orden recibido', () => {
     const filas = filasExcel([
-        { numero_identificacion: '222', nombre_completo: 'LUIS PAZ', estado_contrato_nombre: 'retirado', campania_nombre: null, salario: 1 },
+        { numero_identificacion: '222', nombre_completo: 'LUIS PAZ', estado_contrato_nombre: 'retirado', campania_nombre: null, cargo_nombre: 'Agente call center', salario: 1 },
         { numero_identificacion: 111, nombre_completo: ' ANA RUIZ ', estado_contrato_nombre: 'activo', campania_nombre: 'T&T' }
     ]);
     assert.deepEqual(filas, [
-        { 'Número de cédula': '222', 'Nombre completo': 'LUIS PAZ', 'Estado': 'Retirado', 'Campaña': '' },
-        { 'Número de cédula': '111', 'Nombre completo': 'ANA RUIZ', 'Estado': 'Activo', 'Campaña': 'T&T' }
+        { 'Número de cédula': '222', 'Nombre completo': 'LUIS PAZ', 'Estado': 'Retirado', 'Campaña': '', 'Cargo': 'Agente call center' },
+        { 'Número de cédula': '111', 'Nombre completo': 'ANA RUIZ', 'Estado': 'Activo', 'Campaña': 'T&T', 'Cargo': '' }
     ]);
     assert.deepEqual(Object.keys(filas[0]), ENCABEZADOS);
 });

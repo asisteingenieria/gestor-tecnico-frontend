@@ -1,8 +1,8 @@
 // Excel de la consulta de empleados del admin (claude/modulo recursoshumanos.md §72): descarga exactamente lo
 // que la tabla muestra con los filtros aplicados (búsqueda, campaña, estado, cargo, fecha de registro, de ingreso,
-// de retiro…), en el mismo orden, con cuatro columnas: cédula, nombre completo, estado y campaña.
+// de retiro…), en el mismo orden, con cinco columnas: cédula, nombre completo, estado, campaña y cargo.
 
-export const ENCABEZADOS = ['Número de cédula', 'Nombre completo', 'Estado', 'Campaña'];
+export const ENCABEZADOS = ['Número de cédula', 'Nombre completo', 'Estado', 'Campaña', 'Cargo'];
 
 // Activo = contrato vigente (activo, periodo de prueba o suspendido); Retirado = retirado o inactivo.
 export function estadoDe(estadoContrato) {
@@ -19,7 +19,8 @@ export function filasExcel(empleados) {
         'Número de cédula': texto(e.numero_identificacion),
         'Nombre completo': texto(e.nombre_completo),
         'Estado': estadoDe(e.estado_contrato_nombre),
-        'Campaña': texto(e.campania_nombre)
+        'Campaña': texto(e.campania_nombre),
+        'Cargo': texto(e.cargo_nombre)
     }));
 }
 
@@ -45,7 +46,7 @@ export async function descargarExcel(empleados) {
     const XLSX = await import('xlsx');
     const libro = XLSX.utils.book_new();
     const hoja = XLSX.utils.json_to_sheet(filasExcel(empleados), { header: ENCABEZADOS });
-    hoja['!cols'] = [{ wch: 18 }, { wch: 40 }, { wch: 14 }, { wch: 28 }];
+    hoja['!cols'] = [{ wch: 18 }, { wch: 40 }, { wch: 14 }, { wch: 28 }, { wch: 32 }];
     if (hoja['!ref']) hoja['!autofilter'] = { ref: hoja['!ref'] };
     XLSX.utils.book_append_sheet(libro, hoja, 'Empleados');
     XLSX.writeFile(libro, nombreArchivo());

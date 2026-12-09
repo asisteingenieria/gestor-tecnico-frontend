@@ -94,7 +94,7 @@ const AgentManagement = ({ soloLectura = false, consultaRrhh = false }) => {
     const { isRecursosHumanos, isFinanciera, isAdmin, canVerEmpleadosRrhh, canConsultarRrhh } = useAuth();
     const puedeDescargarEmpleados = !soloLectura || (consultaRrhh && canConsultarRrhh);
     const [showDescargarEmpleados, setShowDescargarEmpleados] = useState(false);
-    // Excel de lo que la tabla muestra con los filtros (cédula, nombre, estado, campaña; §72): la consulta del
+    // Excel de lo que la tabla muestra con los filtros (cédula, nombre, estado, campaña y cargo; §72): la consulta del
     // admin y de quien tiene ver_empleados_rrhh. La Directora de GH ya tiene la descarga completa. El Excel de
     // jefaturas ya no se ofrece en ninguna vista.
     const puedeDescargarFiltrados = soloLectura && !consultaRrhh;
@@ -416,7 +416,7 @@ const AgentManagement = ({ soloLectura = false, consultaRrhh = false }) => {
                         </button>
                     )}
                     {puedeDescargarFiltrados && (
-                        <button type="button" onClick={descargarFiltrados} className="ai-monitor-btn" disabled={descargandoFiltrados || loading || empleadosOrdenados.length === 0} title="Excel con cédula, nombre, estado y campaña de los empleados que muestra la tabla con los filtros aplicados">
+                        <button type="button" onClick={descargarFiltrados} className="ai-monitor-btn" disabled={descargandoFiltrados || loading || empleadosOrdenados.length === 0} title="Excel con cédula, nombre, estado, campaña y cargo de los empleados que muestra la tabla con los filtros aplicados">
                             <Download size={15} strokeWidth={2} /> {descargandoFiltrados ? 'Descargando…' : `Descargar Excel (${empleadosOrdenados.length})`}
                         </button>
                     )}
