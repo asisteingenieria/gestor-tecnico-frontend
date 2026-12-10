@@ -24,6 +24,21 @@ import { Network, Search, Download, Upload, ListChecks, RefreshCw, UserCheck, Us
 const campaniaRM = (r) => r.campania || r.campania_rm;
 const estadoAgenteDe = (r) => r.estado_agente || r.estado_agente_rm;
 const ESTADOS_AGENTE = { ACTIVO: 'Activos', RETIRADO: 'Retirados' };
+
+// Orden de la RM (§73.6), más reciente primero: el retirado por la última modificación de su retiro (o su registro),
+// el activo por cuándo RRHH registró la ficha. Misma regla que utils/redMaestra.instanteOrden del backend.
+const fechaOrden = (r) => (r.estado_agente === 'RETIRADO'
+    ? { v: r.retiro_modificado_en || r.retiro_registrado_en || r.registrado_en, retiro: true }
+    : { v: r.registrado_en, retiro: false });
+const instanteOrden = (r) => { const t = new Date(fechaOrden(r).v || NaN).getTime(); return Number.isNaN(t) ? null : t; };
+const diaBogota = (v) => (v ? new Date(v).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
+const textoFechaOrden = (r) => {
+    const { v, retiro } = fechaOrden(r);
+    if (!v) return '';
+    if (!retiro) return `Registrado ${diaBogota(v)}`;
+    const reg = diaBogota(r.retiro_registrado_en), mod = diaBogota(r.retiro_modificado_en);
+    return mod && mod !== reg ? `Retiro registrado ${reg} · modificado ${mod}` : `Retiro registrado ${reg || diaBogota(v)}`;
+};
 // Fecha como la muestra la plantilla en Excel: dd/mm/aaaa.
 const fechaPlantilla = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
 
@@ -147,6 +162,10 @@ const RedMaestra = () => {
             if (fPendientes && !esPendiente(r)) return false;
             if (fTipo && r.tipo_personal !== fTipo) return false;
             return true;
+        }).sort((a, b) => {
+            const ta = instanteOrden(a), tb = instanteOrden(b);
+            if (ta !== tb) return (tb ?? -Infinity) - (ta ?? -Infinity);
+            return String(a.nombre || '').localeCompare(String(b.nombre || ''));
         });
     }, [enRM, busqueda, fCampania, fEstadoRM, fEstadoAgente, fPendientes, fTipo]);
 
@@ -366,7 +385,10 @@ const RedMaestra = () => {
                                         return (
                                             <tr key={r.id}>
                                                 <td className="ai-num">{r.cedula || r.cedula_rm}</td>
-                                                <td><div className="ai-person-name">{r.nombre || r.nombre_rm}</div></td>
+                                                <td>
+                                                    <div className="ai-person-name">{r.nombre || r.nombre_rm}</div>
+                                                    {textoFechaOrden(r) && <div className="ai-person-sub">{textoFechaOrden(r)}</div>}
+                                                </td>
                                                 <td>{campaniaRM(r) || '—'}</td>
                                                 <td>
                                                     {estadoAgente
