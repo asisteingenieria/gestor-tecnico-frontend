@@ -13,8 +13,8 @@ const VISTAS = [
     { ruta: '/equipo/novedades', label: 'Novedades', icono: <ClipboardList size={14} strokeWidth={1.75} /> },
     // Pasivo vacacional de su gente en días (claude/modulo recursoshumanos.md §58.6).
     { ruta: '/equipo/vacaciones', label: 'Vacaciones', icono: <Palmtree size={14} strokeWidth={1.75} /> },
-    // Retiros solo para el jefe que gestiona (/operaciones); el coordinador no la ve (§61).
-    { ruta: '/equipo/retiros', label: 'Retiros', icono: <UserMinus size={14} strokeWidth={1.75} />, soloGestion: true },
+    // Retiros solo para el jefe que gestiona (/operaciones; el coordinador no, §61) y con retiros de T&T (§122).
+    { ruta: '/equipo/retiros', label: 'Retiros', icono: <UserMinus size={14} strokeWidth={1.75} />, soloGestion: true, permiso: 'ver_retiros' },
     // Información laboral de su gente y su Excel, solo para jefes y directores (asistencia.md §115).
     { ruta: '/equipo/personal', label: 'Personal', icono: <Contact size={14} strokeWidth={1.75} />, soloGestion: true, permiso: 'ver_personal' }
 ];

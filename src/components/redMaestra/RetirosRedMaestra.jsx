@@ -168,6 +168,9 @@ const RetirosRedMaestra = ({ onAbrir, version, onCambio }) => {
                                     <td>
                                         <CeldaFechaRm fila={r} onGuardado={alGuardar} />
                                         {r.pendiente && <span className="ai-badge ai-badge--warning" style={{ marginTop: 4 }}>Pendiente</span>}
+                                        {!r.aplica_fecha_rm && !r.fecha_retiro_rm && (
+                                            <div className="ai-person-sub" title="La fecha de retiro en la RM solo se registra para la campaña T&T">No aplica (solo T&T)</div>
+                                        )}
                                     </td>
                                 </tr>
                             ))}

@@ -43,6 +43,8 @@ const AsistenciaLayout = () => {
     const [puedeVerEquipo, setPuedeVerEquipo] = useState(false);
     // Retiros de Claro del equipo sin fecha de retiro en la Red Maestra (§59): alerta del portal.
     const [retirosPendientes, setRetirosPendientes] = useState(0);
+    // Solo quien tiene retiros de la campaña T&T registra la fecha en la RM (§122).
+    const [retirosAplica, setRetirosAplica] = useState(false);
     const [horaActual, setHoraActual] = useState(() => formatearHoraBogota(new Date()));
     const [tema, setTema] = useState(() => {
         if (typeof document === 'undefined') return 'light';
@@ -100,8 +102,8 @@ const AsistenciaLayout = () => {
         const cargarContadores = () => {
             if (isDirectorOperaciones) {
                 asistenciaService.getRetirosEquipoPendientes()
-                    .then(({ data }) => setRetirosPendientes(Number(data.pendientes) || 0))
-                    .catch(() => setRetirosPendientes(0));
+                    .then(({ data }) => { setRetirosPendientes(Number(data.pendientes) || 0); setRetirosAplica(Boolean(data.aplica)); })
+                    .catch(() => { setRetirosPendientes(0); setRetirosAplica(false); });
             }
             asistenciaService.getEquipo()
                 .then(({ data }) => {
@@ -235,7 +237,7 @@ const AsistenciaLayout = () => {
                     <CampanaAlertas
                         rutaCambiosTurno={permisosCambioTurno.puede_solicitar || permisosCambioTurno.puede_aprobar || permisosCambioTurno.puede_aprobar_novedades ? `${base}/cambios-turno` : null}
                         rutaHorasExtra={`${base}/horas-extra`}
-                        rutaRetiros={isDirectorOperaciones ? `${base}/equipo/retiros` : null}
+                        rutaRetiros={isDirectorOperaciones && retirosAplica ? `${base}/equipo/retiros` : null}
                     />
 
                     <div style={{ position: 'relative' }} ref={menuRef}>
