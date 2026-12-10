@@ -9,13 +9,16 @@ import { X, Save, Plus, Edit3, Trash2, Loader2 } from 'lucide-react';
  * y el historial de requerimientos enviados a Claro.
  */
 
-const REQ_VACIO = { numero: '', fecha_envio: '', observacion_id: '', estado_requerimiento_id: '' };
+const REQ_VACIO = { numero: '', fecha_envio: '', observacion: '', estado_requerimiento_id: '' };
 
 // Opciones activas de una lista, más la que ya tiene el registro aunque la hayan desactivado.
 const opcionesDe = (opciones, campo, actualId) =>
     opciones.filter((o) => o.campo === campo && (o.activo || o.id === Number(actualId)));
 
 const fichaDe = (e) => ({
+    sede_rm: e.sede_rm || '',
+    campania_rm: e.campania_rm || '',
+    estado_agente_rm: e.estado_agente_rm || '',
     novedades: e.novedades || '',
     cargo_rm_id: e.cargo_rm_id || '',
     estado_rm_id: e.estado_rm_id || ''
@@ -152,9 +155,9 @@ const RedMaestraDrawer = ({ empleadoId, opciones, onClose, onGuardado }) => {
 
     const editarReq = (q) => setReqForm({
         id: q.id,
-        numero: q.numero,
+        numero: q.numero || '',
         fecha_envio: q.fecha_envio || '',
-        observacion_id: q.observacion_id || '',
+        observacion: q.observacion || '',
         estado_requerimiento_id: q.estado_requerimiento_id || ''
     });
 
@@ -224,6 +227,28 @@ const RedMaestraDrawer = ({ empleadoId, opciones, onClose, onGuardado }) => {
                             <section className="ai-panel">
                                 <div className="ai-panel-head"><h3 className="ai-panel-title">Red Maestra</h3></div>
                                 <div className="ai-panel-body ai-stack">
+                                    {/* Como lo trae la plantilla RM (§73): cédula y nombre solo los cambia el cargue. */}
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14 }}>
+                                        <Dato etiqueta="Cédula en la RM" valor={empleado.cedula_rm} />
+                                        <Dato etiqueta="Nombre en la RM" valor={empleado.nombre_rm} />
+                                    </div>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+                                        <div className="ai-field">
+                                            <label className="ai-label">Sede RM</label>
+                                            <input className="ai-input" value={ficha.sede_rm} maxLength={120} placeholder="ASISTE ING"
+                                                onChange={(e) => setFicha({ ...ficha, sede_rm: e.target.value })} />
+                                        </div>
+                                        <div className="ai-field">
+                                            <label className="ai-label">Campaña RM</label>
+                                            <input className="ai-input" value={ficha.campania_rm} maxLength={120} placeholder="T&T INBOUND"
+                                                onChange={(e) => setFicha({ ...ficha, campania_rm: e.target.value })} />
+                                        </div>
+                                        <div className="ai-field">
+                                            <label className="ai-label">Estado agente RM</label>
+                                            <input className="ai-input" value={ficha.estado_agente_rm} maxLength={40} placeholder="ACTIVO"
+                                                onChange={(e) => setFicha({ ...ficha, estado_agente_rm: e.target.value })} />
+                                        </div>
+                                    </div>
                                     <div className="ai-form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
                                         <SelectOpcion etiqueta="Cargo RM" campo="cargo_rm" valor={ficha.cargo_rm_id} opciones={opciones} onChange={(v) => setFicha({ ...ficha, cargo_rm_id: v })} />
                                         <SelectOpcion etiqueta="Estado RM" campo="estado_rm" valor={ficha.estado_rm_id} opciones={opciones} onChange={(v) => setFicha({ ...ficha, estado_rm_id: v })} />
@@ -276,10 +301,15 @@ const RedMaestraDrawer = ({ empleadoId, opciones, onClose, onGuardado }) => {
                                                     <input type="date" className="ai-input" value={reqForm.fecha_envio}
                                                         onChange={(e) => setReqForm({ ...reqForm, fecha_envio: e.target.value })} />
                                                 </div>
-                                                <SelectOpcion etiqueta="Observación" campo="observacion" valor={reqForm.observacion_id} opciones={opciones}
-                                                    onChange={(v) => setReqForm({ ...reqForm, observacion_id: v })} />
                                                 <SelectOpcion etiqueta="Estado requerimiento" campo="estado_requerimiento" valor={reqForm.estado_requerimiento_id} opciones={opciones}
                                                     onChange={(v) => setReqForm({ ...reqForm, estado_requerimiento_id: v })} />
+                                            </div>
+                                            <div className="ai-field">
+                                                <label className="ai-label">Observación</label>
+                                                <textarea className="ai-input" rows={3} maxLength={500} value={reqForm.observacion}
+                                                    placeholder="Escribe la observación del requerimiento"
+                                                    style={{ resize: 'vertical', minHeight: 64, height: 'auto', paddingTop: 8 }}
+                                                    onChange={(e) => setReqForm({ ...reqForm, observacion: e.target.value })} />
                                             </div>
                                             <div className="ai-row" style={{ justifyContent: 'flex-end' }}>
                                                 <button type="button" className="ai-btn ai-btn--ghost ai-btn--sm" onClick={() => setReqForm(null)}>Cancelar</button>
@@ -297,9 +327,9 @@ const RedMaestraDrawer = ({ empleadoId, opciones, onClose, onGuardado }) => {
                                     {empleado.requerimientos.map((q) => (
                                         <div key={q.id} style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: '10px 0', borderTop: '1px solid var(--border)' }}>
                                             <div style={{ flex: 1, minWidth: 0 }}>
-                                                <div className="ai-num" style={{ fontWeight: 600, color: 'var(--ink)' }}>{q.numero}</div>
+                                                <div className="ai-num" style={{ fontWeight: 600, color: 'var(--ink)' }}>{q.numero || 'Sin número'}</div>
                                                 <div className="ai-person-sub">
-                                                    {[formatearFecha(q.fecha_envio) || 'Sin fecha', q.observacion, q.creado_por && `registró ${q.creado_por}`].filter(Boolean).join(' · ')}
+                                                    {[formatearFecha(q.fecha_envio) || q.fecha_envio_texto || 'Sin fecha', q.observacion, q.creado_por && `registró ${q.creado_por}`].filter(Boolean).join(' · ')}
                                                 </div>
                                             </div>
                                             {q.estado_requerimiento && <span className="ai-badge ai-badge--neutral">{q.estado_requerimiento}</span>}

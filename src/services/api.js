@@ -488,7 +488,7 @@ export const redMaestraService = {
     getOpciones: () => api.get('/red-maestra/opciones'),
     crearOpcion: (data) => api.post('/red-maestra/opciones', data),
     actualizarOpcion: (id, data) => api.put(`/red-maestra/opciones/${id}`, data),
-    exportar: () => api.get('/red-maestra/export', { responseType: 'blob', timeout: 60000 }),
+    exportar: (params = {}) => api.get('/red-maestra/export', { params, responseType: 'blob', timeout: 60000 }),
     previewCargue: (formData) => api.post('/red-maestra/cargue/preview', formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60000 }),
     confirmarCargue: (formData) => api.post('/red-maestra/cargue/confirmar', formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 })
 };

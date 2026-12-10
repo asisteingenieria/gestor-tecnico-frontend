@@ -1,6 +1,7 @@
 // Excel de la consulta de empleados del admin (claude/modulo recursoshumanos.md §72): descarga exactamente lo
 // que la tabla muestra con los filtros aplicados (búsqueda, campaña, estado, cargo, fecha de registro, de ingreso,
 // de retiro…), en el mismo orden, con siete columnas: cédula, nombre completo, estado, campaña, cargo, área y centro de costo.
+// El nombre completo va con los apellidos primero, igual que la descarga de la Red Maestra (§73.3).
 
 export const ENCABEZADOS = ['Número de cédula', 'Nombre completo', 'Estado', 'Campaña', 'Cargo', 'Área', 'Centro de costo'];
 
@@ -13,11 +14,17 @@ export function estadoDe(estadoContrato) {
 
 const texto = (v) => (v === null || v === undefined ? '' : String(v).trim());
 
+/** Nombre completo apellidos primero (primer apellido, segundo apellido, primer nombre, segundo nombre), como la RM. */
+export function nombreApellidosPrimero(e) {
+    const partes = [e.primer_apellido, e.segundo_apellido, e.primer_nombre, e.segundo_nombre].map(texto).filter(Boolean);
+    return partes.length ? partes.join(' ') : texto(e.nombre_completo);
+}
+
 /** Empleados de GET /users-company (ya filtrados y ordenados) → filas del Excel. */
 export function filasExcel(empleados) {
     return (empleados || []).map((e) => ({
         'Número de cédula': texto(e.numero_identificacion),
-        'Nombre completo': texto(e.nombre_completo),
+        'Nombre completo': nombreApellidosPrimero(e),
         'Estado': estadoDe(e.estado_contrato_nombre),
         'Campaña': texto(e.campania_nombre),
         'Cargo': texto(e.cargo_nombre),

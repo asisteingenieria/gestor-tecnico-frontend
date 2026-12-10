@@ -1,21 +1,31 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { redMaestraService } from '../../services/api';
 import Pagination from '../Pagination';
-import { formatearFecha } from '../../utils/fecha';
 import RedMaestraDrawer from './RedMaestraDrawer';
 import CargueRedMaestraModal from './CargueRedMaestraModal';
 import ListasRedMaestraModal from './ListasRedMaestraModal';
 import IngresosRedMaestra from './IngresosRedMaestra';
 import RetirosRedMaestra from './RetirosRedMaestra';
 import FechasJefesRedMaestra from './FechasJefesRedMaestra';
-import { TIPOS_PERSONAL, documentoRM, plano } from './redMaestraUtils';
-import { Network, Search, Download, Upload, ListChecks, RefreshCw, UserCheck, UserX, HelpCircle, Clock, Headphones, UserCog, FileStack, Users } from 'lucide-react';
+import { TIPOS_PERSONAL, plano } from './redMaestraUtils';
+import { Network, Search, Download, Upload, ListChecks, RefreshCw, UserCheck, UserX, HelpCircle, Clock, Headphones, UserCog, FileStack, Users, Eye, AlertTriangle } from 'lucide-react';
 
 /**
  * Red Maestra (RM) de Claro — solo el admin del Gestor (backend: claude/modulo recursoshumanos.md §52).
  * DOCUMENTO, CÉDULA, NOMBRE, CAMPAÑA y USUARIO SSFF vienen de la ficha de RRHH (solo lectura aquí);
  * el resto lo ingresa el admin en el panel de cada empleado o con el cargue de la plantilla en Excel.
+ * Desde §73 la tabla muestra las columnas principales de la plantilla RM, con los valores como los trajo la RM
+ * (quien no se ha cargado, con los de RRHH), sin scroll horizontal. Lo demás de la plantilla (sede, novedades,
+ * cargo RM, fecha y observación) y lo de RRHH (centro de costo, cargo, usuario SSFF, estado) se ve con el ojo.
  */
+
+// Valor de la plantilla RM tal cual; si la persona nunca se cargó, el de RRHH.
+// CEDULA, NOMBRE COMPLETO, CAMPAÑA y ESTADO AGENTE vienen de RRHH (§73.4); lo de la RM, solo si RRHH no lo tiene.
+const campaniaRM = (r) => r.campania || r.campania_rm;
+const estadoAgenteDe = (r) => r.estado_agente || r.estado_agente_rm;
+const ESTADOS_AGENTE = { ACTIVO: 'Activos', RETIRADO: 'Retirados' };
+// Fecha como la muestra la plantilla en Excel: dd/mm/aaaa.
+const fechaPlantilla = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
 
 const PAGE_SIZES = [25, 50, 100];
 const SIN_ESTADO = '__sin__';
@@ -64,7 +74,7 @@ const RedMaestra = () => {
     const [busqueda, setBusqueda] = useState('');
     const [fCampania, setFCampania] = useState('');
     const [fEstadoRM, setFEstadoRM] = useState('');
-    const [fGestor, setFGestor] = useState('');
+    const [fEstadoAgente, setFEstadoAgente] = useState('ACTIVO'); // por defecto solo activos (§73.4)
     const [fPendientes, setFPendientes] = useState(false);
     const [fTipo, setFTipo] = useState('');
     const [pestana, setPestana] = useState(PESTANAS.RM);
@@ -88,7 +98,8 @@ const RedMaestra = () => {
             ]);
             setRegistros(lista.data.data || []);
             setOpciones(ops.data.data || []);
-            setRetirosPendientes((retiros.data.data || []).filter((r) => r.pendiente).length);
+            // La alerta es por retiros de AGENTES de Claro sin fecha de retiro en la RM (§73.4).
+            setRetirosPendientes((retiros.data.data || []).filter((r) => r.pendiente && r.tipo_personal === 'agente').length);
             setFechasDeJefes((retiros.data.data || []).filter((r) => r.registrado_por_jefe).length);
             setVersion((v) => v + 1);
             setError('');
@@ -102,7 +113,7 @@ const RedMaestra = () => {
     };
 
     useEffect(() => { cargar(); }, []);
-    useEffect(() => { setPage(1); }, [busqueda, fCampania, fEstadoRM, fGestor, fPendientes, fTipo, pageSize]);
+    useEffect(() => { setPage(1); }, [busqueda, fCampania, fEstadoRM, fEstadoAgente, fPendientes, fTipo, pageSize]);
 
     // Totales del personal vigente de Claro por tipo (por el cargo del contrato).
     const totalesTipo = useMemo(() => {
@@ -112,9 +123,13 @@ const RedMaestra = () => {
         return t;
     }, [registros]);
 
+    // La tabla, sus indicadores y la descarga son solo quienes están en la Red Maestra (la plantilla de Claro);
+    // el resto del personal de Claro en RRHH solo cuenta en los totales por tipo de arriba.
+    const enRM = useMemo(() => registros.filter((r) => r.en_rm), [registros]);
+
     const campanias = useMemo(
-        () => [...new Set(registros.map((r) => r.campania).filter(Boolean))].sort(),
-        [registros]
+        () => [...new Set(enRM.map(campaniaRM).filter(Boolean))].sort(),
+        [enRM]
     );
     const estadosRM = useMemo(
         () => opciones.filter((o) => o.campo === 'estado_rm').map((o) => o.valor),
@@ -123,37 +138,43 @@ const RedMaestra = () => {
 
     const filtrados = useMemo(() => {
         const q = plano(busqueda.trim());
-        return registros.filter((r) => {
-            if (q && ![r.nombre, r.cedula, r.usuario_ssff, r.req_numero, r.centro_costo].some((v) => plano(v).includes(q))) return false;
-            if (fCampania && r.campania !== fCampania) return false;
+        return enRM.filter((r) => {
+            if (q && ![r.nombre, r.nombre_rm, r.cedula, r.cedula_rm, r.usuario_ssff, r.req_numero, r.centro_costo, campaniaRM(r)]
+                .some((v) => plano(v).includes(q))) return false;
+            if (fCampania && campaniaRM(r) !== fCampania) return false;
             if (fEstadoRM === SIN_ESTADO ? r.estado_rm : (fEstadoRM && r.estado_rm !== fEstadoRM)) return false;
-            if (fGestor === 'vigente' && !r.es_claro_vigente) return false;
-            if (fGestor === 'no_vigente' && r.es_claro_vigente) return false;
+            if (fEstadoAgente && estadoAgenteDe(r) !== fEstadoAgente) return false;
             if (fPendientes && !esPendiente(r)) return false;
             if (fTipo && r.tipo_personal !== fTipo) return false;
             return true;
         });
-    }, [registros, busqueda, fCampania, fEstadoRM, fGestor, fPendientes, fTipo]);
+    }, [enRM, busqueda, fCampania, fEstadoRM, fEstadoAgente, fPendientes, fTipo]);
 
     const totalPages = Math.max(1, Math.ceil(filtrados.length / pageSize));
     const paginaSegura = Math.min(page, totalPages);
     const visibles = filtrados.slice((paginaSegura - 1) * pageSize, paginaSegura * pageSize);
 
-    const kpis = useMemo(() => ({
-        total: registros.length,
-        activos: registros.filter((r) => plano(r.estado_rm).startsWith('activo')).length,
-        inactivos: registros.filter((r) => plano(r.estado_rm).startsWith('inactivo')).length,
-        sinEstado: registros.filter((r) => !r.estado_rm).length,
-        pendientes: registros.filter(esPendiente).length
-    }), [registros]);
+    // Los indicadores siguen el filtro de estado agente (por defecto, solo activos).
+    const kpis = useMemo(() => {
+        const base = enRM.filter((r) => !fEstadoAgente || estadoAgenteDe(r) === fEstadoAgente);
+        return {
+            total: base.length,
+            activos: base.filter((r) => plano(r.estado_rm).startsWith('activo')).length,
+            inactivos: base.filter((r) => plano(r.estado_rm).startsWith('inactivo')).length,
+            sinEstado: base.filter((r) => !r.estado_rm).length,
+            pendientes: base.filter(esPendiente).length
+        };
+    }, [enRM, fEstadoAgente]);
 
-    const hayFiltros = busqueda || fCampania || fEstadoRM || fGestor || fPendientes || fTipo;
-    const limpiarFiltros = () => { setBusqueda(''); setFCampania(''); setFEstadoRM(''); setFGestor(''); setFPendientes(false); setFTipo(''); };
+    const hayFiltros = busqueda || fCampania || fEstadoRM || fEstadoAgente !== 'ACTIVO' || fPendientes || fTipo;
+    const limpiarFiltros = () => { setBusqueda(''); setFCampania(''); setFEstadoRM(''); setFEstadoAgente('ACTIVO'); setFPendientes(false); setFTipo(''); };
 
     const descargar = async () => {
         try {
             setDescargando(true);
-            await descargarBlob(await redMaestraService.exportar(), 'red_maestra.xlsx');
+            // Baja solo el estado agente elegido (Activos / Retirados); con "Todos", los dos.
+            const sufijo = fEstadoAgente ? `_${ESTADOS_AGENTE[fEstadoAgente].toLowerCase()}` : '';
+            await descargarBlob(await redMaestraService.exportar(fEstadoAgente ? { estado_agente: fEstadoAgente } : {}), `red_maestra${sufijo}.xlsx`);
         } catch (err) {
             console.error('Error al descargar la Red Maestra:', err);
             setError('No se pudo descargar el Excel de la Red Maestra');
@@ -184,7 +205,7 @@ const RedMaestra = () => {
                             <Upload size={16} strokeWidth={1.75} /> Cargar Excel
                         </button>
                         <button onClick={descargar} className="ai-btn ai-btn--primary" disabled={descargando}>
-                            <Download size={16} strokeWidth={1.75} /> {descargando ? 'Descargando…' : 'Descargar Excel'}
+                            <Download size={16} strokeWidth={1.75} /> {descargando ? 'Descargando…' : `Descargar Excel${fEstadoAgente ? ` (${ESTADOS_AGENTE[fEstadoAgente]})` : ''}`}
                         </button>
                     </div>
                 </div>
@@ -212,7 +233,7 @@ const RedMaestra = () => {
 
                 <div className="ai-tabs" role="tablist" style={{ borderBottom: '1px solid var(--border)' }}>
                     <button type="button" role="tab" className={`ai-tab${pestana === PESTANAS.RM ? ' is-active' : ''}`} onClick={() => setPestana(PESTANAS.RM)}>
-                        Red Maestra <span className="ai-count">{registros.length}</span>
+                        Red Maestra <span className="ai-count">{enRM.length}</span>
                     </button>
                     <button type="button" role="tab" className={`ai-tab${pestana === PESTANAS.INGRESOS ? ' is-active' : ''}`} onClick={() => setPestana(PESTANAS.INGRESOS)}>
                         Nuevos ingresos
@@ -253,6 +274,16 @@ const RedMaestra = () => {
                     </div>
                 </div>
 
+                {retirosPendientes > 0 && (
+                    <div role="alert" className="ai-row" style={{ gap: 10, padding: '10px 14px', borderRadius: 10, background: 'var(--danger-soft, #fdecec)', color: 'var(--danger)', border: '1px solid var(--danger)' }}>
+                        <AlertTriangle size={18} strokeWidth={1.75} />
+                        <span style={{ flex: 1, fontSize: 13 }}>
+                            {retirosPendientes === 1 ? 'Hay 1 agente de Claro retirado' : `Hay ${retirosPendientes} agentes de Claro retirados`} sin la fecha de retiro registrada en la Red Maestra.
+                        </span>
+                        <button type="button" className="ai-btn ai-btn--secondary ai-btn--sm" onClick={() => setPestana(PESTANAS.RETIROS)}>Ver retiros</button>
+                    </div>
+                )}
+
                 {error && (
                     <div className="ai-badge ai-badge--danger" style={{ height: 'auto', padding: '10px 14px' }}>{error}</div>
                 )}
@@ -278,10 +309,9 @@ const RedMaestra = () => {
                             {estadosRM.map((v) => <option key={v} value={v}>{v}</option>)}
                             <option value={SIN_ESTADO}>Sin estado RM</option>
                         </select>
-                        <select className="ai-input" style={{ width: 'auto' }} value={fGestor} onChange={(e) => setFGestor(e.target.value)} aria-label="Estado en el Gestor">
-                            <option value="">Vigentes y no vigentes</option>
-                            <option value="vigente">Vigentes en Claro</option>
-                            <option value="no_vigente">Retirados u otro cliente</option>
+                        <select className="ai-input" style={{ width: 'auto' }} value={fEstadoAgente} onChange={(e) => setFEstadoAgente(e.target.value)} aria-label="Estado agente">
+                            {Object.entries(ESTADOS_AGENTE).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                            <option value="">Activos y retirados</option>
                         </select>
                         <select className="ai-input" style={{ width: 'auto' }} value={fTipo} onChange={(e) => setFTipo(e.target.value)} aria-label="Tipo de personal">
                             <option value="">Todo el personal</option>
@@ -316,64 +346,52 @@ const RedMaestra = () => {
                             <table className="ai-table ai-table--dense">
                                 <thead>
                                     <tr>
-                                        <th>Documento</th>
-                                        <th>Nombre completo</th>
-                                        <th>Campaña</th>
-                                        <th>Usuario SSFF</th>
-                                        <th>Novedades</th>
-                                        <th>Estado agente</th>
-                                        <th>Cargo RM</th>
-                                        <th>Estado RM</th>
-                                        <th>Último requerimiento</th>
+                                        <th>CEDULA</th>
+                                        <th>NOMBRE COMPLETO</th>
+                                        <th>CAMPAÑA</th>
+                                        <th>ESTADO AGENTE</th>
+                                        <th>ESTADO RM</th>
+                                        <th>REQUERIMIENTO</th>
+                                        <th>OBSERVACIÓN</th>
+                                        <th>ESTADO REQUERIMIENTO</th>
+                                        <th aria-label="Ver detalle" />
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {visibles.map((r) => {
                                         const est = badgeEstadoRM(r.estado_rm);
                                         const claseReq = badgeRequerimiento(r.req_estado);
+                                        const estadoAgente = estadoAgenteDe(r);
+                                        const tieneReq = r.req_id != null;
                                         return (
-                                            <tr key={r.id} onClick={() => setAbierto(r.id)} style={{ cursor: 'pointer' }} title="Ver y editar la Red Maestra de este agente">
+                                            <tr key={r.id}>
+                                                <td className="ai-num">{r.cedula || r.cedula_rm}</td>
+                                                <td><div className="ai-person-name">{r.nombre || r.nombre_rm}</div></td>
+                                                <td>{campaniaRM(r) || '—'}</td>
                                                 <td>
-                                                    <div className="ai-num">{r.cedula}</div>
-                                                    <div className="ai-person-sub">{documentoRM(r.tipo_documento)}</div>
+                                                    {estadoAgente
+                                                        ? <span className={`ai-badge ${estadoAgente === 'ACTIVO' ? 'ai-badge--success' : 'ai-badge--neutral'}`}>{estadoAgente}</span>
+                                                        : '—'}
                                                 </td>
-                                                <td>
-                                                    <div className="ai-person-name">{r.nombre}</div>
-                                                    {r.es_claro_vigente && r.cargo && (
-                                                        <div className="ai-person-sub">{r.cargo}</div>
-                                                    )}
-                                                    {!r.es_claro_vigente && (
-                                                        <div className="ai-person-sub" style={{ color: 'var(--danger)' }}>
-                                                            {r.estado_contrato !== 'activo' && r.estado_contrato !== 'periodo_prueba' ? `En el Gestor: ${r.estado_contrato}` : `Ahora en ${r.cliente || 'otro cliente'}`}
+                                                <td><span className={`ai-badge ${est.clase}`}><span className="ai-dot" />{est.texto}</span></td>
+                                                <td className="ai-num">
+                                                    {r.req_numero || (tieneReq ? 'Sin número' : '—')}
+                                                    {tieneReq && (
+                                                        <div className="ai-person-sub">
+                                                            {[fechaPlantilla(r.req_fecha_envio) || r.req_fecha_envio_texto,
+                                                                r.total_requerimientos > 1 && `${r.total_requerimientos} en total`].filter(Boolean).join(' · ')}
                                                         </div>
                                                     )}
                                                 </td>
+                                                <td style={{ maxWidth: 200, whiteSpace: 'normal', fontSize: 12, color: r.req_observacion ? 'var(--ink)' : 'var(--ink-subtle)' }} title={r.req_observacion || ''}>
+                                                    {r.req_observacion || '—'}
+                                                </td>
+                                                <td>{r.req_estado ? <span className={`ai-badge ${claseReq}`}>{r.req_estado}</span> : '—'}</td>
                                                 <td>
-                                                    <div>{r.campania || '—'}</div>
-                                                    {r.centro_costo && <div className="ai-person-sub">{r.centro_costo}</div>}
-                                                </td>
-                                                <td className="ai-num">{r.usuario_ssff || <span className="ai-muted">Sin registrar</span>}</td>
-                                                <td style={{ maxWidth: 200 }}>
-                                                    <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.novedades || ''}>{r.novedades || '—'}</div>
-                                                </td>
-                                                <td title={r.estado_contrato ? `En RRHH: ${r.estado_contrato}` : undefined}>
-                                                    {r.estado_agente
-                                                        ? <span className={`ai-badge ${r.estado_agente === 'ACTIVO' ? 'ai-badge--success' : 'ai-badge--neutral'}`}>{r.estado_agente}</span>
-                                                        : '—'}
-                                                </td>
-                                                <td>{r.cargo_rm || '—'}</td>
-                                                <td><span className={`ai-badge ${est.clase}`}><span className="ai-dot" />{est.texto}</span></td>
-                                                <td>
-                                                    {r.req_numero ? (
-                                                        <>
-                                                            <div className="ai-num">{r.req_numero}</div>
-                                                            <div className="ai-person-sub">
-                                                                {[formatearFecha(r.req_fecha_envio), r.req_observacion].filter(Boolean).join(' · ')}
-                                                                {r.total_requerimientos > 1 && ` · ${r.total_requerimientos} en total`}
-                                                            </div>
-                                                            {r.req_estado && <span className={`ai-badge ${claseReq}`} style={{ marginTop: 4 }}>{r.req_estado}</span>}
-                                                        </>
-                                                    ) : <span className="ai-muted">—</span>}
+                                                    <button className="ai-icon-btn" aria-label="Ver toda la información" title="Ver toda la información"
+                                                        onClick={() => setAbierto(r.id)}>
+                                                        <Eye size={16} strokeWidth={1.75} />
+                                                    </button>
                                                 </td>
                                             </tr>
                                         );
