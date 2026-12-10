@@ -122,6 +122,8 @@ const ContadorJornada = ({ jornada, segundosTrabajadosHoy, segundosEnJornada }) 
                             <dd>{formatearDuracion(jornada.minutos_desconexion)}</dd>
                         </div>
                     )}
+                    {/* Staff que solo marca en el molinete (§121): sin baño, break, capacitación ni almuerzo. */}
+                    {!jornada.solo_molinete && (<>
                     <div className="ai-fact">
                         <dt>Baño hoy</dt>
                         <dd>{formatearDuracion(jornada.minutos_pausa_bano)}</dd>
@@ -141,6 +143,7 @@ const ContadorJornada = ({ jornada, segundosTrabajadosHoy, segundosEnJornada }) 
                             {horario?.minutos_almuerzo != null && <span> / {horario.minutos_almuerzo}</span>} min
                         </dd>
                     </div>
+                    </>)}
                 </dl>
             </div>
         </div>

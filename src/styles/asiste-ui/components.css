@@ -323,6 +323,16 @@
 .ai-cal .fut { background: transparent; border: 1px dashed var(--border); color: var(--ink-subtle); }
 .ai-cal .today { box-shadow: 0 0 0 2px var(--primary); }
 .ai-cal .empty { background: transparent; }
+/* Calendario de Mi jornada → Estadísticas con horario y novedades por día (§120) */
+.ai-cal--detalle .d { height: auto; min-height: 84px; gap: 3px; justify-content: flex-start; }
+.ai-cal--detalle .d .cab { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
+.ai-cal--detalle .d .hor { font: 500 10px/12px var(--font-sans); color: var(--ink-muted); }
+.ai-cal--detalle .d .tag { font: 600 9.5px/12px var(--font-sans); border-radius: 4px; padding: 1px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-cal--detalle .d .tag.rrhh { background: var(--cat-hogar-soft); color: var(--cat-hogar); }
+.ai-cal--detalle .d .tag.asis { background: var(--primary-soft); color: var(--primary); }
+.ai-cal--detalle .d .tag.asis.pend { background: transparent; border: 1px dashed var(--primary); }
+.ai-cal--detalle .d .tag.desc { background: repeating-linear-gradient(135deg, #cffafe 0 5px, #ecfeff 5px 10px); color: #0e7490; }
+.ai-cal .nov { background: var(--cat-hogar-soft); color: var(--cat-hogar); }
 /* bars */
 .ai-bars { position: relative; display: flex; align-items: flex-end; gap: 10px; height: 180px; padding-top: 18px; border-bottom: 1px solid var(--border); }
 .ai-bars .b { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; font: 500 11px/14px var(--font-sans); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
