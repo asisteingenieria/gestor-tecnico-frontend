@@ -40,20 +40,22 @@ const PERIODOS = [
     { id: 'trimestre', label: 'Trimestre', desde: inicioTrimestre }
 ];
 
-// Ajuste de SU primera marcación del molinete (backend asistencia.md §118): solo se muestra a los cargos permitidos
-// (Director de Tecnología). La cédula es la suya, fija; elige el día y el Gestor toma la hora corregida en ZKBio.
+// Ajuste de la primera marcación del molinete (backend asistencia.md §118): solo se muestra a los cargos permitidos
+// (Director de Tecnología). Trae su cédula por defecto y puede escribir cualquier otra (§118.1); elige el día y el
+// Gestor toma la hora corregida en ZKBio.
 const hora = (texto) => (texto ? texto.slice(11, 19) : '—');
 
 const AjusteMolinete = ({ onAjustado }) => {
     const [permiso, setPermiso] = useState(null);
     const [fecha, setFecha] = useState(hoyIso());
+    const [cedula, setCedula] = useState('');
     const [enviando, setEnviando] = useState(false);
     const [resultado, setResultado] = useState(null);
     const [error, setError] = useState(null);
 
     useEffect(() => {
         asistenciaService.getMiAjusteMolinete()
-            .then(({ data }) => setPermiso(data))
+            .then(({ data }) => { setPermiso(data); setCedula(data.cedula || ''); })
             .catch(() => setPermiso(null));
     }, []);
 
@@ -64,9 +66,9 @@ const AjusteMolinete = ({ onAjustado }) => {
         setError(null);
         setResultado(null);
         try {
-            const { data } = await asistenciaService.ajustarMiPrimeraMarcacion(fecha);
+            const { data } = await asistenciaService.ajustarMiPrimeraMarcacion(fecha, cedula.trim());
             setResultado(data);
-            if (data.ajustado) onAjustado?.();
+            if (data.ajustado && data.empleado?.cedula === permiso.cedula) onAjustado?.();
         } catch (err) {
             setError(err.response?.data?.message || 'No se pudo ajustar la marcación');
         } finally {
@@ -75,23 +77,29 @@ const AjusteMolinete = ({ onAjustado }) => {
     };
 
     return (
-        <PanelVista icono={RefreshCw} titulo="Ajustar mi marcación del molinete">
+        <PanelVista icono={RefreshCw} titulo="Ajustar marcación del molinete">
             <div className="ai-panel-body">
                 <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginTop: 0 }}>
-                    Si tu primera marcación del día se corrigió en el biométrico, aquí el Gestor toma la hora corregida.
-                    Puede tardar unos segundos.
+                    Si la primera marcación del día se corrigió en el biométrico, aquí el Gestor toma la hora corregida.
+                    Viene con tu cédula; puedes escribir la de otra persona. Puede tardar unos segundos.
                 </p>
                 <div className="ai-monitor-barra" style={{ padding: 0 }}>
                     <label className="ai-row" style={{ gap: 8, fontSize: 13, fontWeight: 600, color: 'var(--ink-muted)' }}>
                         Cédula
-                        <input type="text" className="ai-input" style={{ width: 140, flex: 'none' }} value={permiso.cedula} readOnly disabled />
+                        <input type="text" inputMode="numeric" className="ai-input" style={{ width: 140, flex: 'none' }} value={cedula}
+                            onChange={(e) => { setCedula(e.target.value.replace(/[^0-9A-Za-z]/g, '')); setResultado(null); setError(null); }} />
                     </label>
+                    {cedula !== permiso.cedula && (
+                        <button type="button" className="ai-monitor-btn" onClick={() => { setCedula(permiso.cedula); setResultado(null); setError(null); }}>
+                            Mi cédula
+                        </button>
+                    )}
                     <label className="ai-row" style={{ gap: 8, fontSize: 13, fontWeight: 600, color: 'var(--ink-muted)' }}>
                         Fecha
                         <input type="date" className="ai-input" style={{ width: 'auto', flex: 'none' }} value={fecha} max={hoyIso()}
                             onChange={(e) => { setFecha(e.target.value); setResultado(null); setError(null); }} />
                     </label>
-                    <button type="button" className="ai-monitor-btn" disabled={enviando || !fecha} onClick={ajustar}>
+                    <button type="button" className="ai-monitor-btn" disabled={enviando || !fecha || !cedula.trim()} onClick={ajustar}>
                         {enviando ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
                         {enviando ? 'Consultando el molinete…' : 'Ajustar'}
                     </button>
@@ -100,7 +108,7 @@ const AjusteMolinete = ({ onAjustado }) => {
                 {resultado && (
                     <p style={{ marginTop: 10, fontSize: 13, color: resultado.ajustado ? 'var(--success)' : 'var(--ink-muted)' }}>
                         {resultado.ajustado
-                            ? `Listo: la entrada del ${resultado.fecha} pasó de ${hora(resultado.antes?.hora)} a ${hora(resultado.despues?.hora)}.`
+                            ? `Listo: la entrada de la cédula ${resultado.empleado?.cedula} del ${resultado.fecha} pasó de ${hora(resultado.antes?.hora)} a ${hora(resultado.despues?.hora)}.`
                             : 'La marcación del Gestor ya coincide con la del molinete; no hubo cambios.'}
                     </p>
                 )}
