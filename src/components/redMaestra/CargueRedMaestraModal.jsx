@@ -4,7 +4,7 @@ import { FileSpreadsheet, Upload, X, Loader2, AlertTriangle, CheckCircle, File }
 
 /**
  * Cargue de la Red Maestra con la plantilla en Excel (PLANTILLA RM EJEMPLO o la descarga de esta pantalla).
- * La llave es la CÉDULA; DOCUMENTO, NOMBRE y CAMPAÑA se toman del Gestor. Una celda vacía no borra lo
+ * La llave es la CÉDULA (un PPT de 7 dígitos se busca con el prefijo 600); todo lo demás se guarda tal cual (§73). Una celda vacía no borra lo
  * que ya hay. Primero se ve la vista previa y nada se guarda hasta confirmar.
  */
 
@@ -111,7 +111,7 @@ const CargueRedMaestraModal = ({ onClose, onCargado }) => {
                             </div>
                             <ul className="ai-help" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
                                 <li>Se leen las columnas por nombre: CEDULA (obligatoria), NOVEDADES, CARGO RM, ESTADO RM, REQUERIMIENTO, FECHA DE ENVIO, OBSERVACIÓN y ESTADO REQUERIMIENTO.</li>
-                                <li>DOCUMENTO, NOMBRE COMPLETO, CAMPAÑA, USUARIO SSFF y ESTADO AGENTE (activo o retirado) se toman del personal registrado en RRHH, no del archivo.</li>
+                                <li>La cédula une cada fila con el personal de RRHH (un PPT de 7 dígitos se busca con el 600 adelante). Todo lo del archivo se guarda tal cual: nombre, sede, campaña y estado agente como los escribe la RM, y una fecha de envío que no es fecha queda como texto.</li>
                                 <li>Una celda vacía no borra lo que ya está guardado. Un requerimiento que ya existe se actualiza, no se duplica.</li>
                                 <li>Los valores que no estén en las listas se agregan a ellas (por ejemplo, un cargo RM nuevo).</li>
                             </ul>
