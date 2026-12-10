@@ -327,6 +327,7 @@ export const disenoService = {
 export const asistenciaService = {
     // Empleado (y director sobre sí mismo)
     getMiHorario: (params = {}) => api.get('/asistencia/mi-horario', { params }),
+    getMiCalendario: (params = {}) => api.get('/asistencia/mi-calendario', { params }),
     getMiJornadaHoy: () => api.get('/asistencia/mi-jornada/hoy'),
     marcarEntrada: () => api.post('/asistencia/mi-jornada/entrada'),
     iniciarPausa: (tipo) => api.post('/asistencia/mi-jornada/pausa', { tipo }),

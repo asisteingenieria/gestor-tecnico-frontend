@@ -43,6 +43,17 @@ const PERIODOS = [
 // Ajuste de la primera marcación del molinete (backend asistencia.md §118): solo se muestra a los cargos permitidos
 // (Director de Tecnología). Trae su cédula por defecto y puede escribir cualquier otra (§118.1); elige el día y el
 // Gestor toma la hora corregida en ZKBio.
+const TIPO_NOVEDAD_ASISTENCIA = { cambio_turno: 'Cambio de turno', intercambio: 'Intercambio', libre: 'Libre' };
+
+// Línea del horario del día (§120): "08:00–17:00 · Virtual", "Descanso" o "Libre".
+function textoHorario(h) {
+    if (!h) return null;
+    if (h.es_libre) return 'Libre';
+    if (h.es_descanso) return 'Descanso';
+    const modalidad = h.modalidad === 'virtual' ? ' · Virtual' : '';
+    return `${h.hora_entrada}–${h.hora_salida}${modalidad}`;
+}
+
 const hora = (texto) => (texto ? texto.slice(11, 19) : '—');
 
 const AjusteMolinete = ({ onAjustado }) => {
@@ -132,6 +143,7 @@ const MisEstadisticas = () => {
 
     const [mesRef, setMesRef] = useState(() => { const d = new Date(); return { anio: d.getFullYear(), mes: d.getMonth() }; });
     const [jornadasMes, setJornadasMes] = useState([]);
+    const [calendarioMes, setCalendarioMes] = useState([]);
     const [loadingMes, setLoadingMes] = useState(true);
 
     const elegirPeriodo = (p) => {
@@ -166,10 +178,16 @@ const MisEstadisticas = () => {
         (async () => {
             setLoadingMes(true);
             try {
-                const { data } = await asistenciaService.getMisJornadas(rangoMes);
-                setJornadasMes(data);
+                // El calendario (horario y novedades) no debe tumbar las jornadas si falla.
+                const [jornadas, calendario] = await Promise.all([
+                    asistenciaService.getMisJornadas(rangoMes),
+                    asistenciaService.getMiCalendario(rangoMes).catch(() => ({ data: { dias: [] } }))
+                ]);
+                setJornadasMes(jornadas.data);
+                setCalendarioMes(calendario.data?.dias || []);
             } catch {
                 setJornadasMes([]);
+                setCalendarioMes([]);
             } finally {
                 setLoadingMes(false);
             }
@@ -181,6 +199,12 @@ const MisEstadisticas = () => {
         jornadasMes.forEach((j) => { mapa[j.fecha.slice(0, 10)] = j; });
         return mapa;
     }, [jornadasMes]);
+
+    const mapaCalendario = useMemo(() => {
+        const mapa = {};
+        calendarioMes.forEach((d) => { mapa[d.fecha] = d; });
+        return mapa;
+    }, [calendarioMes]);
 
     const celdasMes = useMemo(() => {
         const primerDia = new Date(mesRef.anio, mesRef.mes, 1);
@@ -272,36 +296,63 @@ const MisEstadisticas = () => {
                                     <span><i style={{ background: 'var(--success-soft)', border: '1px solid var(--success)' }} /> Puntual</span>
                                     <span><i style={{ background: 'var(--warning-soft)', border: '1px solid var(--warning)' }} /> Tarde</span>
                                     <span><i style={{ background: 'var(--danger-soft)', border: '1px solid var(--danger)' }} /> Ausente</span>
+                                    <span><i style={{ background: 'var(--cat-hogar-soft)', border: '1px solid var(--cat-hogar)' }} /> Novedad de RRHH</span>
+                                    <span><i style={{ background: 'var(--primary-soft)', border: '1px solid var(--primary)' }} /> Novedad de asistencia</span>
+                                    <span><i style={{ background: 'repeating-linear-gradient(135deg, #cffafe 0 5px, #ecfeff 5px 10px)', border: '1px solid #0891b2' }} /> Descanso</span>
                                 </div>
                                 {loadingMes ? (
                                     <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}>
                                         <Loader2 size={20} strokeWidth={1.75} className="animate-spin" style={{ color: 'var(--primary)' }} />
                                     </div>
                                 ) : (
-                                    <div className="ai-cal">
+                                    <div className="ai-cal ai-cal--detalle">
                                         {DIAS_LABEL.map((d) => <div key={d} className="h">{d}</div>)}
                                         {celdasMes.map((c, i) => {
                                             if (!c) return <div key={`vacio-${i}`} className="d empty" />;
                                             const esHoy = c.fecha === hoyIso();
                                             const esFuturo = c.fecha > hoyIso();
                                             const j = mapaJornadas[c.fecha];
+                                            const info = mapaCalendario[c.fecha];
+                                            const novedad = info?.novedad_rrhh;
+                                            const horario = info?.horario;
+                                            const trabajo = j && j.estado !== 'pendiente' && j.estado !== 'ausente';
                                             let clase = '';
                                             let texto = null;
                                             if (esFuturo) clase = 'fut';
+                                            // Una novedad de RRHH que cubre el día (incapacidad, vacaciones…) no es ausencia.
+                                            else if (novedad?.cubre_dia && !trabajo) clase = 'nov';
                                             else if (j?.estado === 'ausente') { clase = 'abs'; texto = 'Ausente'; }
                                             else if (j && j.minutos_tarde > 0) { clase = 'late'; texto = `+${tardeExacto(j.segundos_tarde, j.minutos_tarde)}`; }
-                                            else if (j && j.estado !== 'pendiente') { clase = 'ok'; texto = 'Puntual'; }
+                                            // Sin horario no se sabe si llegó tarde (§52-§53): "Trabajó", nunca "Puntual".
+                                            else if (trabajo) { clase = 'ok'; texto = !horario || horario.es_descanso ? 'Trabajó' : 'Puntual'; }
+                                            else if (horario?.es_descanso) clase = 'off';
+
+                                            const lineaHorario = textoHorario(horario);
+                                            const titulo = [
+                                                lineaHorario && `Horario: ${lineaHorario}${horario?.plantilla ? ` (${horario.plantilla})` : ''}`,
+                                                novedad && `Novedad de RRHH: ${novedad.tipo} (${novedad.desde}${novedad.hasta !== novedad.desde ? ` al ${novedad.hasta}` : ''})`,
+                                                ...(info?.novedades_asistencia || []).map((n) => `${TIPO_NOVEDAD_ASISTENCIA[n.tipo] || n.tipo} ${n.estado}${n.es_descanso ? '' : n.hora_entrada ? `: ${n.hora_entrada}–${n.hora_salida}` : ''}`)
+                                            ].filter(Boolean).join('\n');
 
                                             const contenido = (
                                                 <>
-                                                    {c.dia}
-                                                    {texto && <small>{texto}</small>}
+                                                    <span className="cab">{c.dia}{texto && <small>{texto}</small>}</span>
+                                                    {lineaHorario && (horario.es_descanso
+                                                        ? <span className="tag desc">{lineaHorario}</span>
+                                                        : <span className="hor">{lineaHorario}</span>)}
+                                                    {!horario && !novedad && !esFuturo && <span className="hor">Sin horario</span>}
+                                                    {novedad && <span className="tag rrhh">{novedad.tipo}</span>}
+                                                    {(info?.novedades_asistencia || []).map((n, k) => (
+                                                        <span key={k} className={`tag asis ${n.estado === 'pendiente' ? 'pend' : ''}`}>
+                                                            {TIPO_NOVEDAD_ASISTENCIA[n.tipo] || n.tipo}{n.estado === 'pendiente' ? ' · pend.' : ''}
+                                                        </span>
+                                                    ))}
                                                 </>
                                             );
                                             return esFuturo || !j ? (
-                                                <div key={c.fecha} className={`d ${clase} ${esHoy ? 'today' : ''}`}>{contenido}</div>
+                                                <div key={c.fecha} className={`d ${clase} ${esHoy ? 'today' : ''}`} title={titulo || undefined}>{contenido}</div>
                                             ) : (
-                                                <Link key={c.fecha} to={`${baseTrazabilidad}?fecha=${c.fecha}`} className={`d ${clase} ${esHoy ? 'today' : ''}`} style={{ textDecoration: 'none', cursor: 'pointer' }}>
+                                                <Link key={c.fecha} to={`${baseTrazabilidad}?fecha=${c.fecha}`} className={`d ${clase} ${esHoy ? 'today' : ''}`} title={titulo || undefined} style={{ textDecoration: 'none', cursor: 'pointer' }}>
                                                     {contenido}
                                                 </Link>
                                             );

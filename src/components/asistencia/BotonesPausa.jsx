@@ -24,7 +24,8 @@ const BotonesPausa = ({ jornada, segundosParaHabilitarSalida, onIniciarPausa, on
 
     return (
         <>
-            <div className="ai-pauses">
+            {/* Quien solo marca en el molinete (staff, §121) no usa baño ni almuerzo: solo ve la salida. */}
+            {!jornada.solo_molinete && <div className="ai-pauses">
                 <button
                     type="button"
                     className="ai-pause"
@@ -56,7 +57,7 @@ const BotonesPausa = ({ jornada, segundosParaHabilitarSalida, onIniciarPausa, on
                         </small>
                     </span>
                 </button>
-            </div>
+            </div>}
 
             <button
                 type="button"
