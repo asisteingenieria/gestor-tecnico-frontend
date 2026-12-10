@@ -8,7 +8,7 @@ import IngresosRedMaestra from './IngresosRedMaestra';
 import RetirosRedMaestra from './RetirosRedMaestra';
 import FechasJefesRedMaestra from './FechasJefesRedMaestra';
 import { TIPOS_PERSONAL, plano } from './redMaestraUtils';
-import { Network, Search, Download, Upload, ListChecks, RefreshCw, UserCheck, UserX, HelpCircle, Clock, Headphones, UserCog, FileStack, Users, Eye, AlertTriangle } from 'lucide-react';
+import { Network, Search, Download, Upload, ListChecks, RefreshCw, UserCheck, UserX, HelpCircle, Clock, Headphones, Users, Eye, AlertTriangle } from 'lucide-react';
 
 /**
  * Red Maestra (RM) de Claro — solo el admin del Gestor (backend: claude/modulo recursoshumanos.md §52).
@@ -47,7 +47,6 @@ const SIN_ESTADO = '__sin__';
 
 const PESTANAS = { RM: 'rm', INGRESOS: 'ingresos', RETIROS: 'retiros', FECHAS_JEFES: 'fechas_jefes' };
 
-const ICONO_TIPO = { agente: Headphones, coordinador: UserCog, backoffice: FileStack, otro: Users };
 
 function badgeEstadoRM(valor) {
     if (!valor) return { clase: 'ai-badge--neutral', texto: 'Sin estado' };
@@ -229,21 +228,16 @@ const RedMaestra = () => {
                     </div>
                 </div>
 
-                {/* Personal vigente de Claro por tipo (cargo del contrato), solo informativo: la tabla es de agentes (§73.7). */}
+                {/* Personal vigente de Claro y sus agentes (por el cargo del contrato), solo informativo (§73.7). */}
                 <div className="ai-kpi-strip" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
                     <div>
                         <span className="ai-kpi-icon"><Users size={18} strokeWidth={1.75} /></span>
                         <div><p className="ai-kpi-label">Personal vigente de Claro</p><p className="ai-kpi-value ai-num">{totalesTipo.total}</p></div>
                     </div>
-                    {Object.entries(TIPOS_PERSONAL).map(([clave, t]) => {
-                        const Icono = ICONO_TIPO[clave];
-                        return (
-                            <div key={clave}>
-                                <span className="ai-kpi-icon"><Icono size={18} strokeWidth={1.75} /></span>
-                                <div><p className="ai-kpi-label">{t.plural}</p><p className="ai-kpi-value ai-num">{totalesTipo[clave]}</p></div>
-                            </div>
-                        );
-                    })}
+                    <div>
+                        <span className="ai-kpi-icon"><Headphones size={18} strokeWidth={1.75} /></span>
+                        <div><p className="ai-kpi-label">{TIPOS_PERSONAL.agente.plural}</p><p className="ai-kpi-value ai-num">{totalesTipo.agente}</p></div>
+                    </div>
                 </div>
 
                 <div className="ai-tabs" role="tablist" style={{ borderBottom: '1px solid var(--border)' }}>
