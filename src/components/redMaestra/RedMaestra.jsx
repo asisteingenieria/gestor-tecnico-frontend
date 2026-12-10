@@ -91,7 +91,6 @@ const RedMaestra = () => {
     const [fEstadoRM, setFEstadoRM] = useState('');
     const [fEstadoAgente, setFEstadoAgente] = useState('ACTIVO'); // por defecto solo activos (§73.4)
     const [fPendientes, setFPendientes] = useState(false);
-    const [fTipo, setFTipo] = useState('');
     const [pestana, setPestana] = useState(PESTANAS.RM);
     const [retirosPendientes, setRetirosPendientes] = useState(null);
     // Fechas de retiro en la RM que pusieron los jefes desde su portal (§65).
@@ -128,7 +127,7 @@ const RedMaestra = () => {
     };
 
     useEffect(() => { cargar(); }, []);
-    useEffect(() => { setPage(1); }, [busqueda, fCampania, fEstadoRM, fEstadoAgente, fPendientes, fTipo, pageSize]);
+    useEffect(() => { setPage(1); }, [busqueda, fCampania, fEstadoRM, fEstadoAgente, fPendientes, pageSize]);
 
     // Totales del personal vigente de Claro por tipo (por el cargo del contrato).
     const totalesTipo = useMemo(() => {
@@ -140,7 +139,9 @@ const RedMaestra = () => {
 
     // La tabla, sus indicadores y la descarga son solo quienes están en la Red Maestra (la plantilla de Claro);
     // el resto del personal de Claro en RRHH solo cuenta en los totales por tipo de arriba.
-    const enRM = useMemo(() => registros.filter((r) => r.en_rm), [registros]);
+    // Solo AGENTES (cargo de agente/asesor en RRHH) de cualquier campaña de Claro (§73.7); coordinadores, backoffice
+    // y otros solo cuentan en los totales de arriba.
+    const enRM = useMemo(() => registros.filter((r) => r.en_rm && r.tipo_personal === 'agente'), [registros]);
 
     const campanias = useMemo(
         () => [...new Set(enRM.map(campaniaRM).filter(Boolean))].sort(),
@@ -160,14 +161,13 @@ const RedMaestra = () => {
             if (fEstadoRM === SIN_ESTADO ? r.estado_rm : (fEstadoRM && r.estado_rm !== fEstadoRM)) return false;
             if (fEstadoAgente && estadoAgenteDe(r) !== fEstadoAgente) return false;
             if (fPendientes && !esPendiente(r)) return false;
-            if (fTipo && r.tipo_personal !== fTipo) return false;
             return true;
         }).sort((a, b) => {
             const ta = instanteOrden(a), tb = instanteOrden(b);
             if (ta !== tb) return (tb ?? -Infinity) - (ta ?? -Infinity);
             return String(a.nombre || '').localeCompare(String(b.nombre || ''));
         });
-    }, [enRM, busqueda, fCampania, fEstadoRM, fEstadoAgente, fPendientes, fTipo]);
+    }, [enRM, busqueda, fCampania, fEstadoRM, fEstadoAgente, fPendientes]);
 
     const totalPages = Math.max(1, Math.ceil(filtrados.length / pageSize));
     const paginaSegura = Math.min(page, totalPages);
@@ -185,8 +185,8 @@ const RedMaestra = () => {
         };
     }, [enRM, fEstadoAgente]);
 
-    const hayFiltros = busqueda || fCampania || fEstadoRM || fEstadoAgente !== 'ACTIVO' || fPendientes || fTipo;
-    const limpiarFiltros = () => { setBusqueda(''); setFCampania(''); setFEstadoRM(''); setFEstadoAgente('ACTIVO'); setFPendientes(false); setFTipo(''); };
+    const hayFiltros = busqueda || fCampania || fEstadoRM || fEstadoAgente !== 'ACTIVO' || fPendientes;
+    const limpiarFiltros = () => { setBusqueda(''); setFCampania(''); setFEstadoRM(''); setFEstadoAgente('ACTIVO'); setFPendientes(false); };
 
     const descargar = async () => {
         try {
@@ -229,7 +229,7 @@ const RedMaestra = () => {
                     </div>
                 </div>
 
-                {/* Personal vigente de Claro por tipo (cargo del contrato). Clic = filtra la tabla. */}
+                {/* Personal vigente de Claro por tipo (cargo del contrato), solo informativo: la tabla es de agentes (§73.7). */}
                 <div className="ai-kpi-strip" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
                     <div>
                         <span className="ai-kpi-icon"><Users size={18} strokeWidth={1.75} /></span>
@@ -237,12 +237,8 @@ const RedMaestra = () => {
                     </div>
                     {Object.entries(TIPOS_PERSONAL).map(([clave, t]) => {
                         const Icono = ICONO_TIPO[clave];
-                        const activo = fTipo === clave;
                         return (
-                            <div key={clave} role="button" tabIndex={0} title={`Ver solo ${t.plural.toLowerCase()}`}
-                                onClick={() => { setFTipo(activo ? '' : clave); setPestana(PESTANAS.RM); }}
-                                onKeyDown={(e) => { if (e.key === 'Enter') { setFTipo(activo ? '' : clave); setPestana(PESTANAS.RM); } }}
-                                style={{ cursor: 'pointer', boxShadow: activo ? 'inset 0 -2px 0 var(--primary)' : undefined }}>
+                            <div key={clave}>
                                 <span className="ai-kpi-icon"><Icono size={18} strokeWidth={1.75} /></span>
                                 <div><p className="ai-kpi-label">{t.plural}</p><p className="ai-kpi-value ai-num">{totalesTipo[clave]}</p></div>
                             </div>
@@ -331,10 +327,6 @@ const RedMaestra = () => {
                         <select className="ai-input" style={{ width: 'auto' }} value={fEstadoAgente} onChange={(e) => setFEstadoAgente(e.target.value)} aria-label="Estado agente">
                             {Object.entries(ESTADOS_AGENTE).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
                             <option value="">Activos y retirados</option>
-                        </select>
-                        <select className="ai-input" style={{ width: 'auto' }} value={fTipo} onChange={(e) => setFTipo(e.target.value)} aria-label="Tipo de personal">
-                            <option value="">Todo el personal</option>
-                            {Object.entries(TIPOS_PERSONAL).map(([k, t]) => <option key={k} value={k}>{t.plural}</option>)}
                         </select>
                         <label className="ai-row" style={{ gap: 6, fontSize: 13, color: 'var(--ink-muted)', cursor: 'pointer' }}>
                             <input type="checkbox" checked={fPendientes} onChange={(e) => setFPendientes(e.target.checked)} />
