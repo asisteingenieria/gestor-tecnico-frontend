@@ -7,8 +7,8 @@ import ListasRedMaestraModal from './ListasRedMaestraModal';
 import IngresosRedMaestra from './IngresosRedMaestra';
 import RetirosRedMaestra from './RetirosRedMaestra';
 import FechasJefesRedMaestra from './FechasJefesRedMaestra';
-import { TIPOS_PERSONAL, plano } from './redMaestraUtils';
-import { Network, Search, Download, Upload, ListChecks, RefreshCw, UserCheck, UserX, HelpCircle, Clock, Headphones, Users, Eye, AlertTriangle } from 'lucide-react';
+import { plano } from './redMaestraUtils';
+import { Network, Search, Download, Upload, ListChecks, RefreshCw, UserCheck, UserX, HelpCircle, Clock, Headphones, Eye, AlertTriangle } from 'lucide-react';
 
 /**
  * Red Maestra (RM) de Claro — solo el admin del Gestor (backend: claude/modulo recursoshumanos.md §52).
@@ -128,18 +128,14 @@ const RedMaestra = () => {
     useEffect(() => { cargar(); }, []);
     useEffect(() => { setPage(1); }, [busqueda, fCampania, fEstadoRM, fEstadoAgente, fPendientes, pageSize]);
 
-    // Totales del personal vigente de Claro por tipo (por el cargo del contrato).
-    const totalesTipo = useMemo(() => {
-        const vigentes = registros.filter((r) => r.es_claro_vigente);
-        const t = { total: vigentes.length };
-        Object.keys(TIPOS_PERSONAL).forEach((k) => { t[k] = vigentes.filter((r) => r.tipo_personal === k).length; });
-        return t;
-    }, [registros]);
+    // Agentes vigentes de Claro en RRHH (por el cargo del contrato): el único total de arriba (§73.9).
+    const agentesVigentes = useMemo(
+        () => registros.filter((r) => r.es_claro_vigente && r.tipo_personal === 'agente').length,
+        [registros]
+    );
 
-    // La tabla, sus indicadores y la descarga son solo quienes están en la Red Maestra (la plantilla de Claro);
-    // el resto del personal de Claro en RRHH solo cuenta en los totales por tipo de arriba.
-    // Solo AGENTES (cargo de agente/asesor en RRHH) de cualquier campaña de Claro (§73.7); coordinadores, backoffice
-    // y otros solo cuentan en los totales de arriba.
+    // La tabla, sus indicadores y la descarga son solo quienes están en la Red Maestra (la plantilla de Claro),
+    // y solo AGENTES (cargo de agente/asesor en RRHH) de cualquier campaña de Claro (§73.7).
     const enRM = useMemo(() => registros.filter((r) => r.en_rm && r.tipo_personal === 'agente'), [registros]);
 
     const campanias = useMemo(
@@ -228,15 +224,11 @@ const RedMaestra = () => {
                     </div>
                 </div>
 
-                {/* Personal vigente de Claro y sus agentes (por el cargo del contrato), solo informativo (§73.7). */}
+                {/* La Red Maestra es solo de agentes: arriba solo los agentes vigentes de Claro, por el cargo del contrato (§73.7, §73.9). */}
                 <div className="ai-kpi-strip" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
                     <div>
-                        <span className="ai-kpi-icon"><Users size={18} strokeWidth={1.75} /></span>
-                        <div><p className="ai-kpi-label">Personal vigente de Claro</p><p className="ai-kpi-value ai-num">{totalesTipo.total}</p></div>
-                    </div>
-                    <div>
                         <span className="ai-kpi-icon"><Headphones size={18} strokeWidth={1.75} /></span>
-                        <div><p className="ai-kpi-label">{TIPOS_PERSONAL.agente.plural}</p><p className="ai-kpi-value ai-num">{totalesTipo.agente}</p></div>
+                        <div><p className="ai-kpi-label">Agentes vigentes de Claro</p><p className="ai-kpi-value ai-num">{agentesVigentes}</p></div>
                     </div>
                 </div>
 
