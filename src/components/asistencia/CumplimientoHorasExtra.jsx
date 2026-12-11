@@ -9,6 +9,9 @@ import { CUMPLIMIENTO, formatearHoras, formatearMinutos, diaMes, textoCumplimien
 
 const VISIBLES = 3;
 
+// Domingo de la malla o festivo trabajado de lunes a sábado (§130): "Dom 27/12" / "Festivo 25/12".
+const diaCorto = (d) => `${d.tipo === 'festivo' ? 'Festivo' : 'Dom'} ${diaMes(d.fecha)}`;
+
 const hm = (hora) => (hora ? String(hora).slice(0, 5) : null);
 
 // "Llegó 08:57 · último registro 15:34 · trabajó 6 h de 6 h · 6 h al 90 %".
@@ -56,7 +59,7 @@ const CumplimientoHorasExtra = ({ cumplimiento }) => {
             )}
             {domingos.length > 0 && (
                 <span style={{ fontSize: 12, fontWeight: 600 }}>
-                    {domingos.length} domingo{domingos.length === 1 ? '' : 's'} de la malla · {formatearMinutos(pagadosDomingo)} pagados
+                    {domingos.length} {domingos.length === 1 ? 'domingo o festivo' : 'domingos y festivos'} de la malla ·{formatearMinutos(pagadosDomingo)} pagados
                 </span>
             )}
             {lista.map((item) => {
@@ -81,10 +84,10 @@ const CumplimientoHorasExtra = ({ cumplimiento }) => {
                     <span
                         key={`d${d.fecha}`}
                         style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, flexWrap: 'wrap' }}
-                        title={[`Domingo ${diaMes(d.fecha)} de la malla, turno ${turno}`, textoDomingo(d), `Semana: ${formatearMinutos(d.minutos_semana)} programadas`].join('\n')}
+                        title={[`${diaCorto(d)} de la malla, turno ${turno}`, textoDomingo(d), d.minutos_semana != null && `Semana: ${formatearMinutos(d.minutos_semana)} ordinarias`].filter(Boolean).join('\n')}
                     >
                         <Etiqueta estado={d.estado} />
-                        <span>Dom {diaMes(d.fecha)} {turno}</span>
+                        <span>{diaCorto(d)} {turno}</span>
                         <span className="ai-muted">{textoDomingo(d)}</span>
                     </span>
                 );
