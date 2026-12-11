@@ -16,7 +16,9 @@ function textoDomingo(d) {
     const partes = [];
     if (d.entrada) partes.push(`llegó ${hm(d.entrada)}`);
     if (d.ultimo_registro) partes.push(`último registro ${hm(d.ultimo_registro)}`);
-    if (d.estado === 'no_cumplio' && !d.entrada) partes.push('sin registros ese día');
+    // §127: si ese día tenía novedad de RRHH, se dice por qué no cumplió.
+    if (d.novedad) partes.push(`con novedad: ${d.novedad}`);
+    else if (d.estado === 'no_cumplio' && !d.entrada) partes.push('sin registros ese día');
     partes.push(`trabajó ${formatearMinutos(d.minutos_trabajados)} de ${formatearMinutos(d.minutos_programados)}`);
     if (d.minutos_dominical > 0) partes.push(`${formatearMinutos(d.minutos_dominical)} al 90 %`);
     if (d.minutos_extra_dominical > 0) partes.push(`${formatearMinutos(d.minutos_extra_dominical)} al 115 %`);
@@ -69,7 +71,7 @@ const CumplimientoHorasExtra = ({ cumplimiento }) => {
                         >
                             <Etiqueta estado={h.estado} />
                             <span>{diaMes(h.fecha)} {franja}</span>
-                            <span className="ai-muted">{textoCumplimiento(h).split(' · ').slice(1).join(' · ')}</span>
+                            <span className="ai-muted">{[h.novedad && `con novedad: ${h.novedad}`, ...textoCumplimiento(h).split(' · ').slice(1)].filter(Boolean).join(' · ')}</span>
                         </span>
                     );
                 }

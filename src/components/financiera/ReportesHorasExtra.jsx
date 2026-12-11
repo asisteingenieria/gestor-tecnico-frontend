@@ -203,8 +203,10 @@ const ReportesHorasExtra = () => {
                                                     <td style={{ fontSize: 12 }}>
                                                         {e && <span className={`ai-badge ${e.badge}`} style={{ height: 20, padding: '0 8px', fontSize: 11 }}>{e.label}</span>}
                                                         {pago && <span className="ai-muted"> {pago}</span>}
+                                                        {/* §127: por qué no cumplió, si ese día tenía novedad de RRHH */}
+                                                        {d.novedad && <span className="ai-muted"> con novedad: {d.novedad}</span>}
                                                         {d.estado === 'abierta' && <span className="ai-muted"> no se paga hasta cerrar la jornada</span>}
-                                                        {d.estado === 'no_cumplio' && !d.entrada && <span className="ai-muted"> sin registros ese día</span>}
+                                                        {d.estado === 'no_cumplio' && !d.entrada && !d.novedad && <span className="ai-muted"> sin registros ese día</span>}
                                                     </td>
                                                 </tr>
                                             );
@@ -264,6 +266,7 @@ const ReportesHorasExtra = () => {
                                                     <td className="ai-num" style={{ fontWeight: 600 }}>{horasDe(h.minutos_cumplidos)}</td>
                                                     <td style={{ fontSize: 12 }}>
                                                         {detalle && <span className={`ai-badge ${detalle.badge}`} style={{ height: 20, padding: '0 8px', fontSize: 11 }}>{detalle.label}</span>}
+                                                        {h.novedad && <span className="ai-muted"> con novedad: {h.novedad}</span>}
                                                         {h.ultimo_registro && <span className="ai-muted"> último registro {h.ultimo_registro}</span>}
                                                         {!detalle && !h.ultimo_registro && <span className="ai-muted">—</span>}
                                                     </td>
