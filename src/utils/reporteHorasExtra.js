@@ -46,7 +46,9 @@ export const CUMPLIMIENTO = {
     parcial: { label: 'Parcial', badge: 'ai-badge--warning' },
     no_cumplio: { label: 'No cumplió', badge: 'ai-badge--danger' },
     programada: { label: 'Programada', badge: 'ai-badge--info' },
-    sin_franja: { label: 'Sin franja', badge: 'ai-badge--neutral' }
+    sin_franja: { label: 'Sin franja', badge: 'ai-badge--neutral' },
+    // Domingo de la malla cuya jornada nunca se cerró (§125): no se paga hasta cerrarla.
+    abierta: { label: 'Sin cerrar', badge: 'ai-badge--warning' }
 };
 
 // 70 → '1 h 10 min'; 120 → '2 h'; 45 → '45 min'; 0 → '0 min'.
