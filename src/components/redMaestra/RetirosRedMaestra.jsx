@@ -163,6 +163,12 @@ const RetirosRedMaestra = ({ onAbrir, version, onCambio }) => {
                                     <td>
                                         <div className="ai-num">{formatearFecha(r.fecha_retiro)}</div>
                                         {r.tipo_retiro && <div className="ai-person-sub">{r.tipo_retiro}</div>}
+                                        {/* La lista va por cuándo RRHH registró el retiro, el más reciente primero (§122.3). */}
+                                        {r.retiro_registrado_en && (
+                                            <div className="ai-person-sub" title="Cuándo RRHH registró el retiro">
+                                                Registrado {new Date(r.retiro_registrado_en).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' })}
+                                            </div>
+                                        )}
                                     </td>
                                     <td>{r.estado_rm ? <span className="ai-badge ai-badge--neutral">{r.estado_rm}</span> : <span className="ai-muted">—</span>}</td>
                                     <td>

@@ -2,10 +2,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { redMaestraService } from '../../services/api';
 import { formatearFecha } from '../../utils/fecha';
 import { UserPlus, Loader2, Search } from 'lucide-react';
-import { TIPOS_PERSONAL, documentoRM, plano } from './redMaestraUtils';
+import { documentoRM, plano } from './redMaestraUtils';
 
 /**
- * Historial de registros nuevos de RRHH en Claro (backend claude/modulo recursoshumanos.md §53): las fichas
+ * Historial de ingresos de AGENTES de Claro registrados en RRHH (§73.8, solo agentes) (backend claude/modulo recursoshumanos.md §53): las fichas
  * que RRHH creó en el rango, para tramitar su ingreso en la Red Maestra. Por defecto, los últimos 30 días.
  * "Sin requerimiento" = todavía no tiene ningún requerimiento registrado en la RM.
  */
@@ -86,7 +86,7 @@ const IngresosRedMaestra = ({ onAbrir, version }) => {
             ) : filas.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '48px 16px' }}>
                     <UserPlus size={40} strokeWidth={1.5} style={{ color: 'var(--ink-subtle)', margin: '0 auto 12px' }} />
-                    <p style={{ font: '600 14px var(--font-sans)', color: 'var(--ink)' }}>No hay registros nuevos de Claro en ese rango</p>
+                    <p style={{ font: '600 14px var(--font-sans)', color: 'var(--ink)' }}>No hay ingresos de agentes de Claro en ese rango</p>
                 </div>
             ) : (
                 <div style={{ overflowX: 'auto' }}>
@@ -96,7 +96,6 @@ const IngresosRedMaestra = ({ onAbrir, version }) => {
                                 <th>Registrado en RRHH</th>
                                 <th>Documento</th>
                                 <th>Nombre completo</th>
-                                <th>Tipo</th>
                                 <th>Campaña</th>
                                 <th>Usuario SSFF</th>
                                 <th>Ingreso</th>
@@ -115,7 +114,6 @@ const IngresosRedMaestra = ({ onAbrir, version }) => {
                                         <div className="ai-person-name">{r.nombre}</div>
                                         {r.estado_contrato !== 'activo' && <div className="ai-person-sub">En el Gestor: {r.estado_contrato}</div>}
                                     </td>
-                                    <td>{TIPOS_PERSONAL[r.tipo_personal]?.singular || '—'}</td>
                                     <td>
                                         <div>{r.campania || '—'}</div>
                                         {r.centro_costo && <div className="ai-person-sub">{r.centro_costo}</div>}
