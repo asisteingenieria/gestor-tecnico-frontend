@@ -26,8 +26,8 @@ const ESTADOS = [
     { id: 'rechazada', label: 'Rechazadas', singular: 'rechazada', color: COLOR_SOLICITUD.rechazada, icono: XCircle },
     // Domingos de la malla (§126): cumplidos (cumplió o parcial, se pagan: horas pagadas) y no cumplidos (no vino o la
     // jornada quedó sin cerrar: horas programadas).
-    { id: 'domingo_cumplido', label: 'Domingos cumplidos', singular: 'cumplido', domingo: true, color: TONO.exito, icono: Sun },
-    { id: 'domingo_no_cumplido', label: 'Domingos no cumplidos', singular: 'no cumplido', domingo: true, color: TONO.novedad, icono: CalendarX }
+    { id: 'domingo_cumplido', label: 'Domingos y festivos cumplidos', singular: 'cumplido', domingo: true, color: TONO.exito, icono: Sun },
+    { id: 'domingo_no_cumplido', label: 'Domingos y festivos no cumplidos', singular: 'no cumplido', domingo: true, color: TONO.novedad, icono: CalendarX }
 ];
 const ESTADO_POR_ID = Object.fromEntries(ESTADOS.map((e) => [e.id, e]));
 const horasDe = (minutos) => formatearHoras((Number(minutos) || 0) / 60);
@@ -150,7 +150,7 @@ const ReportesHorasExtra = () => {
                 <>
                     <BarraFiltros>
                         <CampoBusqueda value={busqueda} onChange={setBusqueda} placeholder="Buscar por nombre o cédula..." />
-                        <span className="ai-muted" style={{ fontSize: 12 }}>{domingos.length} domingo{domingos.length === 1 ? '' : 's'} {domingos.length === 1 ? estadoActual.singular : estadoActual.label.toLowerCase().replace('domingos ', '')}</span>
+                        <span className="ai-muted" style={{ fontSize: 12 }}>{domingos.length} {domingos.length === 1 ? `día ${estadoActual.singular}` : `días ${estadoActual.label.toLowerCase().replace('domingos y festivos ', '')}`}</span>
                     </BarraFiltros>
                     {domingos.length === 0 ? (
                         <VistaVacia icono={estadoActual.icono}>
@@ -164,7 +164,7 @@ const ReportesHorasExtra = () => {
                                         <tr>
                                             <th>Empleado</th>
                                             <th>Campaña · Centro de costo</th>
-                                            <th>Domingo</th>
+                                            <th>Día</th>
                                             <th>Turno</th>
                                             <th>Llegada</th>
                                             <th>Último registro</th>
@@ -193,7 +193,7 @@ const ReportesHorasExtra = () => {
                                                         </span>
                                                     </td>
                                                     <td className="ai-muted" style={{ fontSize: 12 }}>{[d.campania, d.centro_costo].filter(Boolean).map(primeraMayuscula).join(' · ') || '—'}</td>
-                                                    <td className="ai-num">Dom {diaMes(d.fecha)}</td>
+                                                    <td className="ai-num">{d.tipo === 'festivo' ? 'Festivo' : 'Dom'} {diaMes(d.fecha)}</td>
                                                     <td className="ai-num">{d.hora_entrada && d.hora_salida ? `${d.hora_entrada}–${d.hora_salida}` : '—'}</td>
                                                     <td className="ai-num">{d.entrada ? d.entrada.slice(0, 5) : '—'}</td>
                                                     <td className="ai-num">{d.ultimo_registro ? d.ultimo_registro.slice(0, 5) : '—'}</td>
@@ -326,7 +326,7 @@ const ReportesHorasExtra = () => {
                     </div>
                     {filas.length === 0 ? (
                         <VistaVacia icono={FileSpreadsheet}>
-                            No hay horas extra aprobadas ni domingos de malla en {nombrePeriodo(periodo).toLowerCase()}{campaniaId ? ' para esta campaña' : ''}.
+                            No hay horas extra aprobadas ni domingos o festivos de la malla en {nombrePeriodo(periodo).toLowerCase()}{campaniaId ? ' para esta campaña' : ''}.
                         </VistaVacia>
                     ) : (
                             <div className="ai-monitor-tabla-wrap" style={{ marginBottom: 12 }}>
