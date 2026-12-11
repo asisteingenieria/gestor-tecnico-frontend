@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FileSpreadsheet, Download, DollarSign, Clock, Users, Building2, ListOrdered, Loader2, Clock3, CalendarClock, CheckCircle2, UserX, XCircle, ListChecks } from 'lucide-react';
+import { FileSpreadsheet, Download, DollarSign, Clock, Users, Building2, ListOrdered, Loader2, Clock3, CalendarClock, CheckCircle2, UserX, XCircle, ListChecks, Sun, CalendarX } from 'lucide-react';
 import { financieraService } from '../../services/api';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
 import { guardarRespuesta, mensajeDeErrorBlob } from '../../utils/descargaExcel';
-import { CLASES_HORAS, CUMPLIMIENTO, formatearHoras, formatearPesos, periodoActual, nombrePeriodo, diaMes } from '../../utils/reporteHorasExtra';
+import { CLASES_HORAS, CUMPLIMIENTO, formatearHoras, formatearMinutos, formatearPesos, periodoActual, nombrePeriodo, diaMes } from '../../utils/reporteHorasExtra';
 import CumplimientoHorasExtra from '../asistencia/CumplimientoHorasExtra';
 import { EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, CampoBusqueda, PanelVista, AvatarVista, CargandoVista, VistaVacia, COLOR_SOLICITUD, TONO } from '../ui';
 
@@ -23,7 +23,11 @@ const ESTADOS = [
     { id: 'por_cumplir', label: 'Programadas', singular: 'programada', color: TONO.info, icono: CalendarClock },
     { id: 'cumplida', label: 'Cumplidas', singular: 'cumplida', color: TONO.exito, icono: CheckCircle2 },
     { id: 'no_cumplida', label: 'No cumplidas', singular: 'no cumplida', color: TONO.novedad, icono: UserX },
-    { id: 'rechazada', label: 'Rechazadas', singular: 'rechazada', color: COLOR_SOLICITUD.rechazada, icono: XCircle }
+    { id: 'rechazada', label: 'Rechazadas', singular: 'rechazada', color: COLOR_SOLICITUD.rechazada, icono: XCircle },
+    // Domingos de la malla (§126): cumplidos (cumplió o parcial, se pagan: horas pagadas) y no cumplidos (no vino o la
+    // jornada quedó sin cerrar: horas programadas).
+    { id: 'domingo_cumplido', label: 'Domingos cumplidos', singular: 'cumplido', domingo: true, color: TONO.exito, icono: Sun },
+    { id: 'domingo_no_cumplido', label: 'Domingos no cumplidos', singular: 'no cumplido', domingo: true, color: TONO.novedad, icono: CalendarX }
 ];
 const ESTADO_POR_ID = Object.fromEntries(ESTADOS.map((e) => [e.id, e]));
 const horasDe = (minutos) => formatearHoras((Number(minutos) || 0) / 60);
@@ -75,6 +79,10 @@ const ReportesHorasExtra = () => {
         const q = busqueda.trim().toLowerCase();
         return (datos?.horas_extra ?? []).filter((h) => !q || (h.nombre || '').toLowerCase().includes(q) || String(h.documento || '').includes(q));
     }, [datos, busqueda]);
+    const domingos = useMemo(() => {
+        const q = busqueda.trim().toLowerCase();
+        return (datos?.domingos ?? []).filter((d) => !q || (d.nombre || '').toLowerCase().includes(q) || String(d.documento || '').includes(q));
+    }, [datos, busqueda]);
     const estadoActual = ESTADO_POR_ID[estado];
     const hayParaDescargar = estado ? (porEstado?.[estado]?.cantidad ?? 0) > 0 : filas.length > 0;
     const totales = datos?.totales;
@@ -99,7 +107,9 @@ const ReportesHorasExtra = () => {
             <EncabezadoVista
                 icono={FileSpreadsheet}
                 titulo="Reporte de horas extras"
-                subtitulo={estadoActual
+                subtitulo={estadoActual?.domingo
+                    ? `${nombrePeriodo(periodo)} · ${estadoActual.label.toLowerCase()} de la malla, uno por fila con llegada y último registro · el Excel trae solo estos`
+                    : estadoActual
                     ? `${nombrePeriodo(periodo)} · horas extra ${estadoActual.label.toLowerCase()}, una por fila · el Excel trae solo estas`
                     : `${nombrePeriodo(periodo)} · ${conDinero ? 'horas y costo en dinero' : 'horas por clase'}, en tiempo real · todas las aprobadas con su cumplimiento: los totales suman solo lo cumplido`}
             >
@@ -127,7 +137,7 @@ const ReportesHorasExtra = () => {
                         <Mosaico key={e.id} color={e.color} icono={e.icono} valor={porEstado[e.id]?.cantidad ?? 0} label={e.label}
                             detalle={porEstado[e.id]?.cantidad ? `${formatearHoras(porEstado[e.id].horas)} h` : null}
                             activo={estado === e.id} onClick={() => cambiar('estado', estado === e.id ? '' : e.id)}
-                            title={estado === e.id ? 'Quitar el filtro' : `Ver solo las ${e.label.toLowerCase()}`} />
+                            title={estado === e.id ? 'Quitar el filtro' : `Ver solo ${e.domingo ? 'los' : 'las'} ${e.label.toLowerCase()}`} />
                     ))}
                 </Mosaicos>
             )}
@@ -136,6 +146,75 @@ const ReportesHorasExtra = () => {
                 <CargandoVista />
             ) : !datos ? (
                 <VistaVacia error>{error}</VistaVacia>
+            ) : estadoActual?.domingo ? (
+                <>
+                    <BarraFiltros>
+                        <CampoBusqueda value={busqueda} onChange={setBusqueda} placeholder="Buscar por nombre o cédula..." />
+                        <span className="ai-muted" style={{ fontSize: 12 }}>{domingos.length} domingo{domingos.length === 1 ? '' : 's'} {domingos.length === 1 ? estadoActual.singular : estadoActual.label.toLowerCase().replace('domingos ', '')}</span>
+                    </BarraFiltros>
+                    {domingos.length === 0 ? (
+                        <VistaVacia icono={estadoActual.icono}>
+                            {busqueda ? 'Nadie con esa búsqueda.' : `No hay ${estadoActual.label.toLowerCase()} en ${nombrePeriodo(periodo).toLowerCase()}${campaniaId ? ' para esta campaña' : ''}.`}
+                        </VistaVacia>
+                    ) : (
+                        <PanelVista icono={estadoActual.icono} titulo={estadoActual.label}>
+                            <div className="ai-monitor-tabla-wrap">
+                                <table className="ai-monitor-tabla ai-monitor-tabla--simple">
+                                    <thead>
+                                        <tr>
+                                            <th>Empleado</th>
+                                            <th>Campaña · Centro de costo</th>
+                                            <th>Domingo</th>
+                                            <th>Turno</th>
+                                            <th>Llegada</th>
+                                            <th>Último registro</th>
+                                            <th className="ai-num">Programadas h</th>
+                                            <th className="ai-num">Trabajadas h</th>
+                                            <th className="ai-num">Pagadas h</th>
+                                            <th>Estado</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {domingos.map((d) => {
+                                            const e = CUMPLIMIENTO[d.estado];
+                                            const pago = [
+                                                d.minutos_dominical > 0 && `${formatearMinutos(d.minutos_dominical)} al 90 %`,
+                                                d.minutos_extra_dominical > 0 && `${formatearMinutos(d.minutos_extra_dominical)} al 115 %`
+                                            ].filter(Boolean).join(' · ');
+                                            return (
+                                                <tr key={`${d.users_company_id}-${d.fecha}`}>
+                                                    <td className="ai-monitor-nombre">
+                                                        <span>
+                                                            <AvatarVista />
+                                                            <span>
+                                                                {nombrePropio(d.nombre).toUpperCase()}
+                                                                <span className="ai-monitor-sub">CC {d.documento}</span>
+                                                            </span>
+                                                        </span>
+                                                    </td>
+                                                    <td className="ai-muted" style={{ fontSize: 12 }}>{[d.campania, d.centro_costo].filter(Boolean).map(primeraMayuscula).join(' · ') || '—'}</td>
+                                                    <td className="ai-num">Dom {diaMes(d.fecha)}</td>
+                                                    <td className="ai-num">{d.hora_entrada && d.hora_salida ? `${d.hora_entrada}–${d.hora_salida}` : '—'}</td>
+                                                    <td className="ai-num">{d.entrada ? d.entrada.slice(0, 5) : '—'}</td>
+                                                    <td className="ai-num">{d.ultimo_registro ? d.ultimo_registro.slice(0, 5) : '—'}</td>
+                                                    <td className="ai-num">{horasDe(d.minutos_programados)}</td>
+                                                    <td className="ai-num">{horasDe(d.minutos_trabajados)}</td>
+                                                    <td className="ai-num" style={{ fontWeight: 600 }}>{horasDe(d.minutos_pagados)}</td>
+                                                    <td style={{ fontSize: 12 }}>
+                                                        {e && <span className={`ai-badge ${e.badge}`} style={{ height: 20, padding: '0 8px', fontSize: 11 }}>{e.label}</span>}
+                                                        {pago && <span className="ai-muted"> {pago}</span>}
+                                                        {d.estado === 'abierta' && <span className="ai-muted"> no se paga hasta cerrar la jornada</span>}
+                                                        {d.estado === 'no_cumplio' && !d.entrada && <span className="ai-muted"> sin registros ese día</span>}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </PanelVista>
+                    )}
+                </>
             ) : estadoActual ? (
                 <>
                     <BarraFiltros>
