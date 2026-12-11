@@ -1,12 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FileSpreadsheet, Download, DollarSign, Clock, Users, Building2, ListOrdered, Loader2 } from 'lucide-react';
+import { FileSpreadsheet, Download, DollarSign, Clock, Users, Building2, ListOrdered, Loader2, Clock3, CalendarClock, CheckCircle2, UserX, XCircle, ListChecks } from 'lucide-react';
 import { financieraService } from '../../services/api';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
 import { guardarRespuesta, mensajeDeErrorBlob } from '../../utils/descargaExcel';
-import { CLASES_HORAS, formatearHoras, formatearPesos, periodoActual, nombrePeriodo } from '../../utils/reporteHorasExtra';
+import { CLASES_HORAS, CUMPLIMIENTO, formatearHoras, formatearPesos, periodoActual, nombrePeriodo, diaMes } from '../../utils/reporteHorasExtra';
 import CumplimientoHorasExtra from '../asistencia/CumplimientoHorasExtra';
-import { EncabezadoVista, Mosaicos, Mosaico, PanelVista, AvatarVista, CargandoVista, VistaVacia, TONO } from '../ui';
+import { EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, CampoBusqueda, PanelVista, AvatarVista, CargandoVista, VistaVacia, COLOR_SOLICITUD, TONO } from '../ui';
 
 // Reporte de horas extras para financiera (asistencia.md §32). Es el mismo reporte que ve el jefe
 // pero de todos los empleados (o de una campaña), con el valor en dinero de cada hora, en vivo a
@@ -15,12 +15,28 @@ import { EncabezadoVista, Mosaicos, Mosaico, PanelVista, AvatarVista, CargandoVi
 // Workforce (recursoshumanos §65) ve el mismo reporte solo en horas: el servidor no le manda dinero ni
 // salario (`con_dinero: false`) y su Excel tampoco los trae.
 
+// Estados de la hora extra para el filtro (§124): pendiente de aprobación y, ya aprobada, programada (la franja no ha
+// terminado), cumplida o no cumplida. Las rechazadas también. Las horas: cumplidas = lo cumplido; pendientes y
+// rechazadas = lo solicitado; programadas y no cumplidas = lo aprobado (las calcula el servidor).
+const ESTADOS = [
+    { id: 'pendiente', label: 'Pendientes de aprobación', singular: 'pendiente de aprobación', color: COLOR_SOLICITUD.pendiente, icono: Clock3 },
+    { id: 'por_cumplir', label: 'Programadas', singular: 'programada', color: TONO.info, icono: CalendarClock },
+    { id: 'cumplida', label: 'Cumplidas', singular: 'cumplida', color: TONO.exito, icono: CheckCircle2 },
+    { id: 'no_cumplida', label: 'No cumplidas', singular: 'no cumplida', color: TONO.novedad, icono: UserX },
+    { id: 'rechazada', label: 'Rechazadas', singular: 'rechazada', color: COLOR_SOLICITUD.rechazada, icono: XCircle }
+];
+const ESTADO_POR_ID = Object.fromEntries(ESTADOS.map((e) => [e.id, e]));
+const horasDe = (minutos) => formatearHoras((Number(minutos) || 0) / 60);
+
 const ReportesHorasExtra = () => {
     const [searchParams, setSearchParams] = useSearchParams();
     // El reporte es en vivo: por defecto el mes en curso (igual que el del jefe), para ver las
     // horas extra a medida que se aprueban. El selector permite ir a meses anteriores.
     const periodo = searchParams.get('periodo') || periodoActual();
     const campaniaId = searchParams.get('campania') || '';
+    // Filtro por estado (§124): sin él, el reporte por empleado con lo que se paga.
+    const estado = ESTADO_POR_ID[searchParams.get('estado')] ? searchParams.get('estado') : '';
+    const [busqueda, setBusqueda] = useState('');
     const [datos, setDatos] = useState(null);
     const [campanias, setCampanias] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -35,7 +51,7 @@ const ReportesHorasExtra = () => {
         setLoading(true);
         setError(null);
         try {
-            const { data } = await financieraService.getReporteHorasExtra(periodo, campaniaId || undefined);
+            const { data } = await financieraService.getReporteHorasExtra(periodo, campaniaId || undefined, estado || undefined);
             setDatos(data);
         } catch (err) {
             setDatos(null);
@@ -43,7 +59,7 @@ const ReportesHorasExtra = () => {
         } finally {
             setLoading(false);
         }
-    }, [periodo, campaniaId]);
+    }, [periodo, campaniaId, estado]);
 
     useEffect(() => { cargar(); }, [cargar]);
 
@@ -54,6 +70,13 @@ const ReportesHorasExtra = () => {
     };
 
     const filas = datos?.filas ?? [];
+    const porEstado = datos?.por_estado;
+    const horasExtra = useMemo(() => {
+        const q = busqueda.trim().toLowerCase();
+        return (datos?.horas_extra ?? []).filter((h) => !q || (h.nombre || '').toLowerCase().includes(q) || String(h.documento || '').includes(q));
+    }, [datos, busqueda]);
+    const estadoActual = ESTADO_POR_ID[estado];
+    const hayParaDescargar = estado ? (porEstado?.[estado]?.cantidad ?? 0) > 0 : filas.length > 0;
     const totales = datos?.totales;
     // Financiera recibe el dinero; Workforce no (el servidor decide por el rol).
     const conDinero = datos?.con_dinero !== false;
@@ -62,8 +85,8 @@ const ReportesHorasExtra = () => {
     const exportar = async () => {
         setDescargando(true);
         try {
-            const response = await financieraService.exportarReporteHorasExtra(periodo, campaniaId || undefined);
-            guardarRespuesta(response, `horas_extra_${periodo}.xlsx`);
+            const response = await financieraService.exportarReporteHorasExtra(periodo, campaniaId || undefined, estado || undefined);
+            guardarRespuesta(response, `horas_extra_${periodo}${estado ? `_${estado}` : ''}.xlsx`);
         } catch (err) {
             setError(await mensajeDeErrorBlob(err, 'No se pudo descargar el reporte'));
         } finally {
@@ -76,7 +99,9 @@ const ReportesHorasExtra = () => {
             <EncabezadoVista
                 icono={FileSpreadsheet}
                 titulo="Reporte de horas extras"
-                subtitulo={`${nombrePeriodo(periodo)} · ${conDinero ? 'horas y costo en dinero' : 'horas por clase'}, en tiempo real · todas las aprobadas con su cumplimiento: los totales suman solo lo cumplido`}
+                subtitulo={estadoActual
+                    ? `${nombrePeriodo(periodo)} · horas extra ${estadoActual.label.toLowerCase()}, una por fila · el Excel trae solo estas`
+                    : `${nombrePeriodo(periodo)} · ${conDinero ? 'horas y costo en dinero' : 'horas por clase'}, en tiempo real · todas las aprobadas con su cumplimiento: los totales suman solo lo cumplido`}
             >
                 <select className="ai-monitor-btn ai-monitor-select" value={campaniaId} onChange={(e) => cambiar('campania', e.target.value)} aria-label="Campaña">
                     <option value="">Todas las campañas</option>
@@ -86,16 +111,96 @@ const ReportesHorasExtra = () => {
                     type="month" className="ai-monitor-btn ai-monitor-mes" value={periodo} max={periodoActual()}
                     onChange={(e) => e.target.value && cambiar('periodo', e.target.value)} aria-label="Mes"
                 />
-                <button type="button" className="ai-monitor-btn" onClick={exportar} disabled={filas.length === 0 || descargando}>
+                <button type="button" className="ai-monitor-btn" onClick={exportar} disabled={!hayParaDescargar || descargando}>
                     {descargando ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} strokeWidth={2} />}
-                    {descargando ? 'Descargando…' : 'Descargar Excel'}
+                    {descargando ? 'Descargando…' : estadoActual ? `Descargar Excel (${estadoActual.label.toLowerCase()})` : 'Descargar Excel'}
                 </button>
             </EncabezadoVista>
+
+            {/* Filtro por estado (§124): cada mosaico deja solo las horas extra de ese estado; "Reporte" vuelve al reporte por empleado. */}
+            {porEstado && (
+                <Mosaicos>
+                    <Mosaico color={TONO.acento} icono={ListChecks} valor={estado ? 'Ver' : `${formatearHoras(datos?.totales?.total_horas)} h`} label="Reporte del mes"
+                        detalle={estado ? 'ver el reporte por empleado' : 'por empleado, lo cumplido'}
+                        activo={!estado} onClick={() => cambiar('estado', '')} title="Ver el reporte por empleado" />
+                    {ESTADOS.map((e) => (
+                        <Mosaico key={e.id} color={e.color} icono={e.icono} valor={porEstado[e.id]?.cantidad ?? 0} label={e.label}
+                            detalle={porEstado[e.id]?.cantidad ? `${formatearHoras(porEstado[e.id].horas)} h` : null}
+                            activo={estado === e.id} onClick={() => cambiar('estado', estado === e.id ? '' : e.id)}
+                            title={estado === e.id ? 'Quitar el filtro' : `Ver solo las ${e.label.toLowerCase()}`} />
+                    ))}
+                </Mosaicos>
+            )}
 
             {loading ? (
                 <CargandoVista />
             ) : !datos ? (
                 <VistaVacia error>{error}</VistaVacia>
+            ) : estadoActual ? (
+                <>
+                    <BarraFiltros>
+                        <CampoBusqueda value={busqueda} onChange={setBusqueda} placeholder="Buscar por nombre o cédula..." />
+                        <span className="ai-muted" style={{ fontSize: 12 }}>{horasExtra.length} hora{horasExtra.length === 1 ? '' : 's'} extra {horasExtra.length === 1 ? estadoActual.singular : estadoActual.label.toLowerCase()}</span>
+                    </BarraFiltros>
+                    {horasExtra.length === 0 ? (
+                        <VistaVacia icono={estadoActual.icono}>
+                            {busqueda ? 'Nadie con esa búsqueda.' : `No hay horas extra ${estadoActual.label.toLowerCase()} en ${nombrePeriodo(periodo).toLowerCase()}${campaniaId ? ' para esta campaña' : ''}.`}
+                        </VistaVacia>
+                    ) : (
+                        <PanelVista icono={estadoActual.icono} titulo={estadoActual.label}>
+                            <div className="ai-monitor-tabla-wrap">
+                                <table className="ai-monitor-tabla ai-monitor-tabla--simple">
+                                    <thead>
+                                        <tr>
+                                            <th>Empleado</th>
+                                            <th>Campaña · Centro de costo</th>
+                                            <th>Fecha</th>
+                                            <th>Franja</th>
+                                            <th className="ai-num">Solicitadas h</th>
+                                            <th className="ai-num">Aprobadas h</th>
+                                            <th className="ai-num">Cumplidas h</th>
+                                            <th>Detalle</th>
+                                            <th>Motivo</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {horasExtra.map((h, i) => {
+                                            const detalle = CUMPLIMIENTO[h.estado_cumplimiento];
+                                            return (
+                                                <tr key={`${h.users_company_id}-${h.fecha}-${h.hora_inicio}-${i}`}>
+                                                    <td className="ai-monitor-nombre">
+                                                        <span>
+                                                            <AvatarVista />
+                                                            <span>
+                                                                {nombrePropio(h.nombre).toUpperCase()}
+                                                                <span className="ai-monitor-sub">CC {h.documento}</span>
+                                                            </span>
+                                                        </span>
+                                                    </td>
+                                                    <td className="ai-muted" style={{ fontSize: 12 }}>{[h.campania, h.centro_costo].filter(Boolean).map(primeraMayuscula).join(' · ') || '—'}</td>
+                                                    <td className="ai-num">{diaMes(h.fecha)}</td>
+                                                    <td className="ai-num">{h.hora_inicio && h.hora_fin ? `${h.hora_inicio}–${h.hora_fin}` : 'Sin franja'}</td>
+                                                    <td className="ai-num">{horasDe(h.minutos_solicitados)}</td>
+                                                    <td className="ai-num">{horasDe(h.minutos_aprobados)}</td>
+                                                    <td className="ai-num" style={{ fontWeight: 600 }}>{horasDe(h.minutos_cumplidos)}</td>
+                                                    <td style={{ fontSize: 12 }}>
+                                                        {detalle && <span className={`ai-badge ${detalle.badge}`} style={{ height: 20, padding: '0 8px', fontSize: 11 }}>{detalle.label}</span>}
+                                                        {h.ultimo_registro && <span className="ai-muted"> último registro {h.ultimo_registro}</span>}
+                                                        {!detalle && !h.ultimo_registro && <span className="ai-muted">—</span>}
+                                                    </td>
+                                                    <td className="ai-muted" style={{ fontSize: 12, maxWidth: 260, whiteSpace: 'normal' }}>
+                                                        {h.motivo || '—'}
+                                                        {h.comentario_director && <div>Director: {h.comentario_director}</div>}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </PanelVista>
+                    )}
+                </>
             ) : (
                 <>
                     <Mosaicos>

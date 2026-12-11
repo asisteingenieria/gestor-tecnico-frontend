@@ -438,9 +438,10 @@ export const cambioTurnoService = {
 // Rol financiera (asistencia.md §32): reporte de horas extras con dinero (en vivo) y trazabilidad
 // de todos los empleados por campaña.
 export const financieraService = {
-    getReporteHorasExtra: (periodo, campaniaId) => api.get('/asistencia/financiera/reporte-horas-extra', { params: { periodo, ...(campaniaId ? { campania_id: campaniaId } : {}) } }),
-    // El mismo reporte en Excel; Workforce lo recibe sin dinero (§65).
-    exportarReporteHorasExtra: (periodo, campaniaId) => api.get('/asistencia/financiera/reporte-horas-extra/excel', { params: { periodo, ...(campaniaId ? { campania_id: campaniaId } : {}) }, responseType: 'blob', timeout: 120000 }),
+    // `estado` (§124): pendiente | por_cumplir | cumplida | no_cumplida | rechazada; sin él, el reporte por empleado.
+    getReporteHorasExtra: (periodo, campaniaId, estado) => api.get('/asistencia/financiera/reporte-horas-extra', { params: { periodo, ...(campaniaId ? { campania_id: campaniaId } : {}), ...(estado ? { estado } : {}) } }),
+    // El mismo reporte en Excel; Workforce lo recibe sin dinero (§65). Con `estado`, solo las de ese estado.
+    exportarReporteHorasExtra: (periodo, campaniaId, estado) => api.get('/asistencia/financiera/reporte-horas-extra/excel', { params: { periodo, ...(campaniaId ? { campania_id: campaniaId } : {}), ...(estado ? { estado } : {}) }, responseType: 'blob', timeout: 120000 }),
     getHome: (periodo) => api.get('/asistencia/financiera/home', { params: { periodo } }),
     getResumenMensual: (periodo, campaniaId) => api.get('/asistencia/financiera/resumen-mensual', { params: { periodo, ...(campaniaId ? { campania_id: campaniaId } : {}) } }),
     // Excel del histórico de asistencia del mes: campañas, empleados y días (financiera y Workforce, recursoshumanos §66).
