@@ -372,6 +372,8 @@ export const asistenciaService = {
     getHorarios: (params = {}) => api.get('/asistencia/horarios', { params }),
     // Cambios, intercambios, libres y horas extra de la semana, para la grilla de Horarios (§108).
     getMarcasHorarios: (params = {}) => api.get('/asistencia/horarios/marcas', { params }),
+    // Quién no tiene horario en todas las campañas, solo para quien las consulta todas (Director de Tecnología, §123).
+    getSinHorarioTodas: (params) => api.get('/asistencia/horarios/sin-horario', { params }),
     asignarHorarios: (data) => api.post('/asistencia/horarios', data),
     actualizarHorario: (id, data) => api.put(`/asistencia/horarios/${id}`, data),
     eliminarHorario: (id) => api.delete(`/asistencia/horarios/${id}`),

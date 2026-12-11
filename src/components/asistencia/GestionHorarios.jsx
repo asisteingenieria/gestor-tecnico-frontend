@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Plus, Pencil, Trash2, ChevronLeft, ChevronRight, X, FileSpreadsheet, Users, LayoutTemplate, CalendarCheck, Moon, CalendarX, CalendarDays } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarClock, Plus, Pencil, Trash2, ChevronLeft, ChevronRight, X, FileSpreadsheet, Users, LayoutTemplate, CalendarCheck, Moon, CalendarX, CalendarDays, SearchX } from 'lucide-react';
 import { asistenciaService } from '../../services/api';
 import CargarMallaModal from './CargarMallaModal';
 import AlertaSinHorario from './AlertaSinHorario';
+import ModalSinHorario from './ModalSinHorario';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
 import FiltroCampaniaEquipo from './FiltroCampaniaEquipo';
 import { useAlcanceEquipo, paramsAlcance, TODAS } from '../../hooks/useAlcanceEquipo';
@@ -108,6 +109,12 @@ function lunesDe(fecha) {
     return d;
 }
 function aIso(d) { return d.toISOString().slice(0, 10); }
+// Lunes de una fecha 'AAAA-MM-DD', sin pasar por la zona horaria del navegador.
+function lunesIso(iso) {
+    const d = new Date(`${iso}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return aIso(d);
+}
 function sumarDias(iso, n) {
     const d = new Date(`${iso}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() + n);
@@ -134,6 +141,11 @@ const GestionHorarios = () => {
     const [cobertura, setCobertura] = useState(null);
     const [busqueda, setBusqueda] = useState('');
     const [centroFiltro, setCentroFiltro] = useState('');
+    // Sin horario (§123): filtro de la grilla y, para quien ve todas las campañas, el modal de quién no tiene horario.
+    const [soloSinHorario, setSoloSinHorario] = useState(false);
+    const [modalSin, setModalSin] = useState(false);
+    // Al saltar desde "Sin horario" a otra campaña, el centro y la búsqueda se aplican cuando cambia el alcance.
+    const pendienteSin = useRef(null);
 
     const [modalPlantilla, setModalPlantilla] = useState(null); // null | 'nueva' | plantilla obj
     const [formPlantilla, setFormPlantilla] = useState(PLANTILLA_VACIA);
@@ -182,8 +194,12 @@ const GestionHorarios = () => {
         }
     };
 
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    useEffect(() => { setCentroFiltro(''); cargarTodo(); }, [alcance]);
+    useEffect(() => {
+        setCentroFiltro(pendienteSin.current?.centro ?? '');
+        if (pendienteSin.current) setBusqueda(pendienteSin.current.busqueda);
+        pendienteSin.current = null;
+        cargarTodo();
+    }, [alcance]); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => { if (!loading) cargarSemana(semanaInicio); }, [semanaInicio]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const conteoPorPlantilla = useMemo(() => {
@@ -249,7 +265,27 @@ const GestionHorarios = () => {
 
     const q = busqueda.trim().toLowerCase();
     const gruposSemana = agruparPorCentro(equipo.filter((e) => (!centroFiltro || claveCentro(e.centro_costo_id) === centroFiltro)
-        && (!q || (e.nombre || '').toLowerCase().includes(q))));
+        && (!q || (e.nombre || '').toLowerCase().includes(q) || String(e.cedula || '').includes(q))
+        && (!soloSinHorario || dias.some((fecha) => !mapaCeldas[`${e.users_company_id}_${fecha}`]))));
+
+    // "Ver" desde el modal de Sin horario (§123): la campaña, el centro y la persona, en la semana del "desde", con el
+    // filtro "Solo personas sin horario" prendido.
+    const verSinHorario = ({ idcampania, centro, persona, desde }) => {
+        if (idcampania == null) return;
+        const id = String(idcampania);
+        const clave = centro === '' ? '' : claveCentro(centro);
+        const busquedaPersona = persona ? String(persona.numero_identificacion || '') : '';
+        setSemanaInicio(lunesIso(desde));
+        setSoloSinHorario(true);
+        setModalSin(false);
+        if (id === alcance) {
+            setCentroFiltro(clave);
+            setBusqueda(busquedaPersona);
+        } else {
+            pendienteSin.current = { centro: clave, busqueda: busquedaPersona };
+            cambiarAlcance(id);
+        }
+    };
 
     // Con un centro filtrado, el panel muestra las plantillas de ese centro y las generales.
     const plantillasVisibles = centroFiltro && !soloLectura
@@ -471,6 +507,11 @@ const GestionHorarios = () => {
                 subtitulo={soloLectura ? `${primeraMayuscula(nombreAlcance)} · ${equipo.length} persona${equipo.length === 1 ? '' : 's'} · solo consulta` : 'Plantillas de turno y asignación semanal'}
             >
                 {verTodas && <FiltroCampaniaEquipo alcance={alcance} campanias={campanias} onChange={cambiarAlcance} incluirTodas={incluirTodas} />}
+                {incluirTodas && (
+                    <button type="button" className="ai-monitor-btn" onClick={() => setModalSin(true)}>
+                        <SearchX size={15} strokeWidth={2} /> Sin horario
+                    </button>
+                )}
                 {!soloLectura && (<>
                     <button type="button" className="ai-monitor-btn" onClick={abrirNuevaPlantilla}>
                         <Plus size={15} strokeWidth={2} /> Nueva plantilla
@@ -528,7 +569,21 @@ const GestionHorarios = () => {
                     <option value="">Todos los centros de costo ({equipo.length})</option>
                     {centros.map((c) => <option key={c.clave} value={c.clave}>{c.nombre} ({c.total})</option>)}
                 </select>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                    <input type="checkbox" checked={soloSinHorario} onChange={(e) => setSoloSinHorario(e.target.checked)} />
+                    Solo personas sin horario
+                </label>
             </BarraFiltros>
+
+            {modalSin && (
+                <ModalSinHorario
+                    consultar={asistenciaService.getSinHorarioTodas}
+                    desdeInicial={dias[0]}
+                    hastaInicial={dias[6]}
+                    onVer={verSinHorario}
+                    onClose={() => setModalSin(false)}
+                />
+            )}
 
             <div style={{ display: 'grid', gridTemplateColumns: '340px minmax(0, 1fr)', gap: 'var(--space-5)', alignItems: 'start' }}>
                 <PanelVista

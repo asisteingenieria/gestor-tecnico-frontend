@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarClock, ChevronLeft, ChevronRight, X, FileSpreadsheet, Users, CalendarCheck, Moon, CalendarX, CalendarDays, Loader2, History, Download, SearchX } from 'lucide-react';
 import { financieraService, workforceHorarioService } from '../../services/api';
 import CargarMallaModal from '../asistencia/CargarMallaModal';
+import ModalSinHorario from '../asistencia/ModalSinHorario';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
 import { guardarRespuesta, mensajeDeErrorBlob } from '../../utils/descargaExcel';
 import { EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, CampoBusqueda, PanelVista, Pastilla, CargandoVista, TONO } from '../ui';
@@ -106,8 +107,6 @@ const HorariosWorkforce = () => {
     // Sin horario (§70): filtro de la grilla y vista de todas las campañas con quién no tiene horario.
     const [soloSinHorario, setSoloSinHorario] = useState(false);
     const [modalSin, setModalSin] = useState(false);
-    const [sin, setSin] = useState({ desde: '', hasta: '', campania: '', centro: '', q: '', soloSinNinguno: false });
-    const [sinDatos, setSinDatos] = useState({ cargando: false, datos: null, error: null });
     // Al saltar desde "Sin horario" a una campaña, el centro y la búsqueda se aplican después de que cargue.
     const pendiente = useRef(null);
     const [excel, setExcel] = useState({ desde: '', hasta: '', todas: false });
@@ -321,39 +320,12 @@ const HorariosWorkforce = () => {
     const alcanceTexto = `${nombreCampania ? primeraMayuscula(nombreCampania) : 'todas las campañas'}${centroId !== '' ? ` · ${centros.find((c) => String(c.idcentro_costo) === centroId)?.nombre || ''}` : ''}`;
     const editable = celda && celda.fecha >= hoy;
 
-    // ---- Sin horario (§70) ----
-    const consultarSin = useCallback(async (filtro) => {
-        setSinDatos((s) => ({ ...s, cargando: true, error: null }));
-        try {
-            const { data } = await workforceHorarioService.getSinHorario({ desde: filtro.desde, hasta: filtro.hasta });
-            setSinDatos({ cargando: false, datos: data, error: null });
-        } catch (err) {
-            setSinDatos({ cargando: false, datos: null, error: err.response?.data?.message || 'No se pudo consultar quién no tiene horario' });
-        }
-    }, []);
-    const abrirSin = () => {
-        const filtro = { desde: dias[0], hasta: dias[6], campania: '', centro: '', q: '', soloSinNinguno: false };
-        setSin(filtro);
-        setModalSin(true);
-        consultarSin(filtro);
-    };
-    const sinCampanias = sinDatos.datos?.campanias ?? [];
-    const sinCentros = sin.campania === '' ? [] : (sinCampanias.find((c) => String(c.idcampania) === sin.campania)?.centros ?? []);
-    const sinPersonas = useMemo(() => {
-        const q = sin.q.trim().toLowerCase();
-        return (sinDatos.datos?.personas ?? []).filter((x) =>
-            (sin.campania === '' || String(x.idcampania) === sin.campania)
-            && (sin.centro === '' || String(x.centro_costo_id) === sin.centro)
-            && (!sin.soloSinNinguno || x.dias_con_horario === 0)
-            && (!q || (x.nombre_propio || '').toLowerCase().includes(q) || String(x.numero_identificacion || '').includes(q)));
-    }, [sinDatos, sin]);
-    const sinFilasResumen = sin.campania === ''
-        ? sinCampanias.map((c) => ({ clave: `c${c.idcampania}`, nombre: primeraMayuscula(c.campania), g: c, idcampania: c.idcampania, centro: '' }))
-        : sinCentros.map((c) => ({ clave: `cc${c.centro_costo_id}`, nombre: c.centro_costo, g: c, idcampania: Number(sin.campania), centro: c.centro_costo_id == null ? '' : String(c.centro_costo_id) }));
-    const verEnGrilla = ({ idcampania, centro = '', busqueda: q = '' }) => {
+    // ---- Sin horario (§70): el modal es compartido con el Director de Tecnología (ModalSinHorario) ----
+    const verEnGrilla = ({ idcampania, centro = '', persona, desde }) => {
         if (idcampania == null) return;
         const id = String(idcampania);
-        setSemana(lunesDe(sin.desde));
+        const q = persona ? String(persona.numero_identificacion || '') : '';
+        setSemana(lunesDe(desde));
         setSoloSinHorario(true);
         setModalSin(false);
         if (id === campaniaId) {
@@ -392,7 +364,7 @@ const HorariosWorkforce = () => {
         <div className="ai-scope">
             <div className="ai-content">
                 <EncabezadoVista icono={CalendarClock} titulo="Horarios" subtitulo={`${primeraMayuscula(alcanceTexto)} · asigna y edita de hoy en adelante`}>
-                    <button type="button" className="ai-monitor-btn" onClick={abrirSin} disabled={!campanias.length}>
+                    <button type="button" className="ai-monitor-btn" onClick={() => setModalSin(true)} disabled={!campanias.length}>
                         <SearchX size={15} strokeWidth={2} /> Sin horario
                     </button>
                     <button type="button" className="ai-monitor-btn" onClick={abrirExcel} disabled={!campaniaId}>
@@ -602,121 +574,13 @@ const HorariosWorkforce = () => {
                 )}
 
                 {modalSin && (
-                    <div className="ai-overlay" onClick={() => setModalSin(false)}>
-                        <div className="ai-modal ai-modal--lg" style={{ maxWidth: 1000, width: '95vw' }} onClick={(ev) => ev.stopPropagation()}>
-                            <div className="ai-modal-head">
-                                <span className="ai-modal-icon"><SearchX size={20} strokeWidth={1.75} /></span>
-                                <div>
-                                    <h3 className="ai-modal-title">¿Quién no tiene horario?</h3>
-                                    <p className="ai-modal-sub">Empleados vigentes de todas las campañas con días sin turno, descanso ni libre en el rango. Máximo 31 días.</p>
-                                </div>
-                                <button type="button" className="ai-icon-btn" onClick={() => setModalSin(false)} aria-label="Cerrar"><X size={18} strokeWidth={1.75} /></button>
-                            </div>
-                            <div className="ai-modal-body ai-stack" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
-                                <div className="ai-row" style={{ gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-                                    <div>
-                                        <label className="ai-label">Desde</label>
-                                        <input type="date" className="ai-input" style={{ width: 150 }} value={sin.desde} onChange={(e) => e.target.value && setSin({ ...sin, desde: e.target.value })} />
-                                    </div>
-                                    <div>
-                                        <label className="ai-label">Hasta</label>
-                                        <input type="date" className="ai-input" style={{ width: 150 }} value={sin.hasta} min={sin.desde} max={sumarDias(sin.desde, 30)} onChange={(e) => e.target.value && setSin({ ...sin, hasta: e.target.value })} />
-                                    </div>
-                                    <button type="button" className="ai-btn ai-btn--secondary" onClick={() => consultarSin(sin)} disabled={sinDatos.cargando || !sin.desde || !sin.hasta || sin.hasta < sin.desde}>
-                                        {sinDatos.cargando ? <Loader2 size={16} className="animate-spin" /> : <SearchX size={16} />} Consultar
-                                    </button>
-                                    <div style={{ minWidth: 180 }}>
-                                        <label className="ai-label">Campaña</label>
-                                        <select className="ai-input" value={sin.campania} onChange={(e) => setSin({ ...sin, campania: e.target.value, centro: '' })}>
-                                            <option value="">Todas las campañas</option>
-                                            {sinCampanias.filter((c) => c.idcampania != null).map((c) => <option key={c.idcampania} value={c.idcampania}>{primeraMayuscula(c.campania)} ({c.sin_horario})</option>)}
-                                        </select>
-                                    </div>
-                                    <div style={{ minWidth: 180 }}>
-                                        <label className="ai-label">Centro de costo</label>
-                                        <select className="ai-input" value={sin.centro} onChange={(e) => setSin({ ...sin, centro: e.target.value })} disabled={sin.campania === ''}>
-                                            <option value="">Todos los centros</option>
-                                            {sinCentros.filter((c) => c.centro_costo_id != null).map((c) => <option key={c.centro_costo_id} value={c.centro_costo_id}>{c.centro_costo} ({c.sin_horario})</option>)}
-                                        </select>
-                                    </div>
-                                </div>
-
-                                {sinDatos.error && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{sinDatos.error}</p>}
-                                {sinDatos.cargando && !sinDatos.datos && <CargandoVista />}
-                                {sinDatos.datos && (
-                                    <>
-                                        <div className="ai-row" style={{ gap: 8, flexWrap: 'wrap', opacity: sinDatos.cargando ? 0.5 : 1 }}>
-                                            <Pastilla color={TONO.info}>{sinDatos.datos.totales.empleados} empleados vigentes</Pastilla>
-                                            <Pastilla color={sinDatos.datos.totales.sin_horario ? TONO.peligro : TONO.exito} punto>{sinDatos.datos.totales.sin_horario} con días sin horario</Pastilla>
-                                            <Pastilla color={sinDatos.datos.totales.sin_ningun_horario ? TONO.peligro : TONO.exito}>{sinDatos.datos.totales.sin_ningun_horario} sin ningún horario</Pastilla>
-                                            <Pastilla color={TONO.suave}>{sinDatos.datos.totales.dias_sin_horario} días sin horario</Pastilla>
-                                        </div>
-
-                                        <div style={{ fontWeight: 600, fontSize: 14 }}>{sin.campania === '' ? 'Por campaña' : 'Por centro de costo'}</div>
-                                        <div style={{ overflowX: 'auto', flexShrink: 0 }}>
-                                            <table className="ai-table" style={{ fontSize: 13 }}>
-                                                <thead><tr><th>{sin.campania === '' ? 'Campaña' : 'Centro de costo'}</th><th className="ai-num">Empleados</th><th className="ai-num">Con días sin horario</th><th className="ai-num">Sin ningún horario</th><th className="ai-num">Días sin horario</th><th /></tr></thead>
-                                                <tbody>
-                                                    {sinFilasResumen.map((f) => (
-                                                        <tr key={f.clave} style={f.g.sin_horario ? undefined : { opacity: 0.55 }}>
-                                                            <td>{f.nombre}</td>
-                                                            <td className="ai-num">{f.g.empleados}</td>
-                                                            <td className="ai-num" style={{ fontWeight: f.g.sin_horario ? 700 : 400, color: f.g.sin_horario ? 'var(--danger)' : undefined }}>{f.g.sin_horario}</td>
-                                                            <td className="ai-num">{f.g.sin_ningun_horario}</td>
-                                                            <td className="ai-num">{f.g.dias_sin_horario}</td>
-                                                            <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
-                                                                {sin.campania === '' && f.idcampania != null && f.g.sin_horario > 0 && (
-                                                                    <button type="button" className="ai-btn ai-btn--secondary ai-btn--sm" onClick={() => setSin({ ...sin, campania: String(f.idcampania), centro: '' })}>Centros</button>
-                                                                )}{' '}
-                                                                {f.idcampania != null && f.g.sin_horario > 0 && (
-                                                                    <button type="button" className="ai-btn ai-btn--secondary ai-btn--sm" onClick={() => verEnGrilla({ idcampania: f.idcampania, centro: f.centro })}>Ver</button>
-                                                                )}
-                                                            </td>
-                                                        </tr>
-                                                    ))}
-                                                </tbody>
-                                            </table>
-                                        </div>
-
-                                        <div className="ai-row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
-                                            <div style={{ fontWeight: 600, fontSize: 14 }}>Personas sin horario ({sinPersonas.length})</div>
-                                            <div className="ai-row" style={{ gap: 10, alignItems: 'center' }}>
-                                                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
-                                                    <input type="checkbox" checked={sin.soloSinNinguno} onChange={(e) => setSin({ ...sin, soloSinNinguno: e.target.checked })} />
-                                                    Solo sin ningún horario
-                                                </label>
-                                                <CampoBusqueda value={sin.q} onChange={(q) => setSin({ ...sin, q })} placeholder="Buscar persona por nombre o cédula..." />
-                                            </div>
-                                        </div>
-                                        <div style={{ overflowX: 'auto', maxHeight: 320, overflowY: 'auto', flexShrink: 0 }}>
-                                            {sinPersonas.length === 0 ? <p className="ai-muted" style={{ fontSize: 13 }}>Nadie sin horario con ese filtro.</p> : (
-                                                <table className="ai-table" style={{ fontSize: 13 }}>
-                                                    <thead><tr><th>Nombre</th><th>Cédula</th><th>Cargo</th><th>Campaña</th><th>Centro de costo</th><th className="ai-num">Días sin horario</th><th /></tr></thead>
-                                                    <tbody>
-                                                        {sinPersonas.map((x) => (
-                                                            <tr key={x.users_company_id}>
-                                                                <td>{nombrePropio(x.nombre_propio)}</td>
-                                                                <td className="ai-num">{x.numero_identificacion}</td>
-                                                                <td>{x.cargo}</td>
-                                                                <td>{primeraMayuscula(x.campania)}</td>
-                                                                <td>{x.centro_costo}</td>
-                                                                <td className="ai-num" style={{ color: x.dias_con_horario === 0 ? 'var(--danger)' : undefined, fontWeight: 600 }}>{x.dias_sin_horario} de {x.dias_con_horario + x.dias_sin_horario}</td>
-                                                                <td style={{ textAlign: 'right' }}>
-                                                                    {x.idcampania != null && (
-                                                                        <button type="button" className="ai-btn ai-btn--secondary ai-btn--sm" onClick={() => verEnGrilla({ idcampania: x.idcampania, centro: x.centro_costo_id == null ? '' : String(x.centro_costo_id), busqueda: String(x.numero_identificacion || '') })}>Ver</button>
-                                                                    )}
-                                                                </td>
-                                                            </tr>
-                                                        ))}
-                                                    </tbody>
-                                                </table>
-                                            )}
-                                        </div>
-                                    </>
-                                )}
-                            </div>
-                        </div>
-                    </div>
+                    <ModalSinHorario
+                        consultar={workforceHorarioService.getSinHorario}
+                        desdeInicial={dias[0]}
+                        hastaInicial={dias[6]}
+                        onVer={verEnGrilla}
+                        onClose={() => setModalSin(false)}
+                    />
                 )}
 
                 {modalExcel && (
