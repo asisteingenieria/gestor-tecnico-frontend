@@ -138,10 +138,11 @@ const CargueBajasModal = ({ onClose, onCargado }) => {
                                 </div>
                             </div>
 
-                            <div className="ai-kpi-strip" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                            <div className="ai-kpi-strip" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
                                 <div><div><p className="ai-kpi-label">Hechas</p><p className="ai-kpi-value ai-num" style={{ color: 'var(--success)' }}>{preview.hechas}</p></div></div>
                                 <div><div><p className="ai-kpi-label">En trámite</p><p className="ai-kpi-value ai-num" style={{ color: 'var(--warning)' }}>{preview.en_tramite}</p></div></div>
                                 <div><div><p className="ai-kpi-label">Falta acción</p><p className="ai-kpi-value ai-num" style={{ color: 'var(--danger)' }}>{preview.falta}</p></div></div>
+                                <div><div><p className="ai-kpi-label">Histórico sin ficha</p><p className="ai-kpi-value ai-num">{preview.historico}</p></div></div>
                             </div>
 
                             <div className="ai-badge ai-badge--info" style={{ height: 'auto', padding: '10px 14px', whiteSpace: 'normal', display: 'block' }}>

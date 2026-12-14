@@ -21,7 +21,9 @@ export const hoyBogota = () => new Date().toLocaleDateString('en-CA', { timeZone
 export const ACCIONES_RM = {
     falta: { texto: 'Falta acción', clase: 'ai-badge--danger', orden: 0 },
     en_tramite: { texto: 'En trámite', clase: 'ai-badge--warning', orden: 1 },
-    hecha: { texto: 'Hecha', clase: 'ai-badge--success', orden: 2 }
+    hecha: { texto: 'Hecha', clase: 'ai-badge--success', orden: 2 },
+    // Baja del Excel sin ficha en RRHH: solo histórico, sin acción en la RM (§74.5).
+    historico: { texto: 'Histórico', clase: 'ai-badge--neutral', orden: 3 }
 };
 
 // Fecha 'YYYY-MM-DD' como la escribe la plantilla: dd/mm/aaaa.
