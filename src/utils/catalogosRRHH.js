@@ -83,8 +83,10 @@ function dedupePorId(lista) {
 export function jefesCandidatos(lista, campaniaId, cargoId) {
     if (!campaniaId) return dedupePorId(lista);
     const deCampania = lista.filter(j => mismo(j.campania_id, campaniaId));
-    const exactos = cargoId ? deCampania.filter(j => mismo(j.cargo_id, cargoId)) : [];
-    if (exactos.length > 0) return dedupePorId(exactos);
+    const exactos = cargoId ? deCampania.filter(j => j.cargo_id != null && mismo(j.cargo_id, cargoId)) : [];
+    // Líderes vigentes de la campaña sin equipo todavía (cargo_id null, backend §77): van con los exactos.
+    const lideres = deCampania.filter(j => j.cargo_id == null);
+    if (exactos.length > 0) return dedupePorId([...exactos, ...lideres]);
     return dedupePorId(deCampania.length > 0 ? deCampania : lista);
 }
 
