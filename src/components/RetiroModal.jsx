@@ -10,7 +10,7 @@ const nombreDe = (lista, id) => {
 };
 
 const FORM_VACIO = {
-    fecha_retiro: '', fecha_ultima_conexion: '', tipo_retiro_id: '',
+    fecha_retiro: '', fecha_retiro_ssff: '', fecha_ultima_conexion: '', tipo_retiro_id: '',
     motivo_retiro: '', justificacion: '', equipo_entregado: false,
     fecha_entrega_certificacion: ''
 };
@@ -48,6 +48,7 @@ const RetiroModal = ({ isOpen, onClose, empleadoId, onSuccess }) => {
                 setRetiroExistente(r);
                 setForm(r ? {
                     fecha_retiro: fecha(r.fecha_retiro),
+                    fecha_retiro_ssff: fecha(r.fecha_retiro_ssff),
                     fecha_ultima_conexion: fecha(r.fecha_ultima_conexion),
                     tipo_retiro_id: r.tipo_retiro_idtipo_retiro || '',
                     motivo_retiro: r.motivo_retiro || '',
@@ -97,6 +98,7 @@ const RetiroModal = ({ isOpen, onClose, empleadoId, onSuccess }) => {
 
         const payload = {
             fecha_retiro: form.fecha_retiro,
+            fecha_retiro_ssff: form.fecha_retiro_ssff || null,
             fecha_ultima_conexion: form.fecha_ultima_conexion || null,
             tipo_retiro_id: form.tipo_retiro_id,
             motivo_retiro: form.motivo_retiro || null,
@@ -190,6 +192,11 @@ const RetiroModal = ({ isOpen, onClose, empleadoId, onSuccess }) => {
                                 <div className="ai-field">
                                     <label className="ai-label">Fecha de retiro<em>*</em></label>
                                     <input type="date" name="fecha_retiro" value={form.fecha_retiro} onChange={onChange} required className="ai-input" />
+                                </div>
+                                <div className="ai-field">
+                                    <label className="ai-label">Fecha de retiro SSFF</label>
+                                    <input type="date" name="fecha_retiro_ssff" value={form.fecha_retiro_ssff} onChange={onChange} className="ai-input"
+                                        title="Fecha en que se retiró en SSFF (SuccessFactors de Claro). Opcional" />
                                 </div>
                                 <div className="ai-field">
                                     <label className="ai-label">Fecha última conexión</label>

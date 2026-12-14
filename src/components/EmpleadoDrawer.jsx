@@ -317,6 +317,7 @@ const EmpleadoDrawer = ({ isOpen, onClose, empleadoId, onEditar, onRetiro, onTra
                                 <>
                                     <Overline>Retiro</Overline>
                                     <Dl icon={UserX} etiqueta={retiro.tipo_retiro_nombre} valor={formatearFecha(retiro.fecha_retiro)} />
+                                    <Dl icon={Calendar} etiqueta="Retiro en SSFF" valor={formatearFecha(retiro.fecha_retiro_ssff)} />
                                     <Dl icon={Calendar} etiqueta="Última conexión" valor={formatearFecha(retiro.fecha_ultima_conexion)} />
                                     <Dl icon={FileText} etiqueta="Motivo" valor={retiro.motivo_retiro} />
                                     <Dl icon={FileText} etiqueta="Justificación" valor={retiro.justificacion} />
