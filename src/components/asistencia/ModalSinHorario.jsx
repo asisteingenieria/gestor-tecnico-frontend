@@ -20,6 +20,13 @@ function sumarDias(iso, n) {
 const fechaDMA = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
 const DIAS_SEMANA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const conDia = (iso) => `${DIAS_SEMANA[new Date(`${iso}T12:00:00Z`).getUTCDay()]} ${fechaDMA(iso)}`;
+// Quién debe cargarle el horario: el gestor de su asistencia (jefe de área, gestor puesto a mano, Jefe de Backoffice
+// o Director de Formación), igual que domain/asistencia/horarioWorkforce.quienCargaHorario del backend (§132).
+const quienCarga = (x) => {
+    if (!x.gestor_nombre) return 'Sin jefe asignado';
+    if (x.gestor_vigente === false) return `${nombrePropio(x.gestor_nombre)} — retirado, revisar jefe`;
+    return `${nombrePropio(x.gestor_nombre)}${x.gestor_cargo ? ` (${primeraMayuscula(x.gestor_cargo)})` : ''}`;
+};
 const archivo = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '').toLowerCase();
 
 /**
@@ -44,15 +51,28 @@ async function descargarExcelSinHorario({ datos, personas, filtro }) {
         Cargo: x.cargo || '',
         'Campaña': primeraMayuscula(x.campania),
         'Centro de costo': x.centro_costo,
+        'Debe cargar el horario': quienCarga(x),
+        'Cédula de quien carga': x.gestor_cedula || '',
         'Días del rango': x.dias_con_horario + x.dias_sin_horario,
         'Días con horario': x.dias_con_horario,
         'Días sin horario': x.dias_sin_horario,
         'Fechas sin horario': (x.fechas_sin_horario || []).map(fechaDMA).join(', ')
-    })), { 'Cédula': 14, Nombre: 34, Cargo: 28, 'Campaña': 24, 'Centro de costo': 24, 'Días del rango': 9, 'Días con horario': 9, 'Días sin horario': 9, 'Fechas sin horario': 60 }, 'Personas sin horario');
+    })), { 'Cédula': 14, Nombre: 34, Cargo: 28, 'Campaña': 24, 'Centro de costo': 24, 'Debe cargar el horario': 44, 'Cédula de quien carga': 14, 'Días del rango': 9, 'Días con horario': 9, 'Días sin horario': 9, 'Fechas sin horario': 60 }, 'Personas sin horario');
     hoja(personas.flatMap((x) => (x.fechas_sin_horario || []).map((f) => ({
         Fecha: conDia(f), 'Cédula': x.numero_identificacion, Nombre: nombrePropio(x.nombre_propio), Cargo: x.cargo || '',
-        'Campaña': primeraMayuscula(x.campania), 'Centro de costo': x.centro_costo
-    }))), { Fecha: 16, 'Cédula': 14, Nombre: 34, Cargo: 28, 'Campaña': 24, 'Centro de costo': 24 }, 'Días sin horario');
+        'Campaña': primeraMayuscula(x.campania), 'Centro de costo': x.centro_costo, 'Debe cargar el horario': quienCarga(x)
+    }))), { Fecha: 16, 'Cédula': 14, Nombre: 34, Cargo: 28, 'Campaña': 24, 'Centro de costo': 24, 'Debe cargar el horario': 44 }, 'Días sin horario');
+    // A quién reportarle: cuántas personas y días le faltan a cada responsable.
+    const porResp = new Map();
+    for (const x of personas) {
+        const k = quienCarga(x);
+        const r = porResp.get(k) ?? { 'Debe cargar el horario': k, 'Cédula de quien carga': x.gestor_cedula || '', Personas: 0, 'Sin ningún horario': 0, 'Días sin horario': 0 };
+        r.Personas += 1;
+        if (x.dias_con_horario === 0) r['Sin ningún horario'] += 1;
+        r['Días sin horario'] += x.dias_sin_horario;
+        porResp.set(k, r);
+    }
+    hoja([...porResp.values()].sort((a, b) => b.Personas - a.Personas), { 'Debe cargar el horario': 44, 'Cédula de quien carga': 14, Personas: 10, 'Sin ningún horario': 12, 'Días sin horario': 12 }, 'Por responsable');
     hoja(datos.campanias.flatMap((c) => c.centros.map((cc) => ({
         'Campaña': primeraMayuscula(c.campania), 'Centro de costo': cc.centro_costo, Empleados: cc.empleados,
         'Con días sin horario': cc.sin_horario, 'Sin ningún horario': cc.sin_ningun_horario, 'Días sin horario': cc.dias_sin_horario
@@ -63,7 +83,8 @@ async function descargarExcelSinHorario({ datos, personas, filtro }) {
         ['Búsqueda', filtro.q.trim() || '—'], ['Solo sin ningún horario', filtro.soloSinNinguno ? 'Sí' : 'No'],
         ['Personas en el Excel', personas.length], ['Empleados vigentes (todas las campañas)', datos.totales.empleados],
         ['Generado', new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota' })],
-        ['Nota', 'Sin horario = día sin turno, descanso ni libre asignado. Solo empleados vigentes.']
+        ['Nota', 'Sin horario = día sin turno, descanso ni libre asignado. Solo empleados vigentes.'],
+        ['Debe cargar el horario', 'Quien gestiona su asistencia: el jefe de área, salvo gestor asignado; los backoffice, la Jefe de Backoffice; los formadores, el Director de Formación.']
     ]);
     filtros['!cols'] = [{ wch: 36 }, { wch: 70 }];
     XLSX.utils.book_append_sheet(libro, filtros, 'Filtros');
