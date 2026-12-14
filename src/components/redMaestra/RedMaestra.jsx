@@ -2,19 +2,19 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { redMaestraService } from '../../services/api';
 import Pagination from '../Pagination';
 import RedMaestraDrawer from './RedMaestraDrawer';
-import CargueRedMaestraModal from './CargueRedMaestraModal';
-import ListasRedMaestraModal from './ListasRedMaestraModal';
 import IngresosRedMaestra from './IngresosRedMaestra';
 import RetirosRedMaestra from './RetirosRedMaestra';
 import FechasJefesRedMaestra from './FechasJefesRedMaestra';
 import BajasRedMaestra from './BajasRedMaestra';
 import { plano } from './redMaestraUtils';
-import { Network, Search, Download, Upload, ListChecks, RefreshCw, UserCheck, UserX, HelpCircle, Clock, Headphones, Eye, AlertTriangle } from 'lucide-react';
+import { Network, Search, Download, RefreshCw, UserCheck, UserX, HelpCircle, Clock, Headphones, Eye, AlertTriangle } from 'lucide-react';
 
 /**
  * Red Maestra (RM) de Claro — solo el admin del Gestor (backend: claude/modulo recursoshumanos.md §52).
  * DOCUMENTO, CÉDULA, NOMBRE, CAMPAÑA y USUARIO SSFF vienen de la ficha de RRHH (solo lectura aquí);
  * el resto lo ingresa el admin en el panel de cada empleado o con el cargue de la plantilla en Excel.
+ * Desde §74.4 la pantalla no tiene "Listas" ni el cargue de la plantilla RM (pedido del usuario); el único cargue es el
+ * Excel de bajas, en la pestaña Bajas.
  * Desde §74.2 la pestaña Red Maestra trae solo agentes con datos de la RM; los que no tienen nada van en Nuevos ingresos.
  * Desde §73 la tabla muestra las columnas principales de la plantilla RM, con los valores como los trajo la RM
  * (quien no se ha cargado, con los de RRHH), sin scroll horizontal. Lo demás de la plantilla (sede, novedades,
@@ -104,8 +104,6 @@ const RedMaestra = () => {
     const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
 
     const [abierto, setAbierto] = useState(null); // users_company_id del panel
-    const [mostrarCargue, setMostrarCargue] = useState(false);
-    const [mostrarListas, setMostrarListas] = useState(false);
 
     const cargar = async ({ silencioso = false } = {}) => {
         try {
@@ -217,12 +215,6 @@ const RedMaestra = () => {
                     <div className="ai-row">
                         <button onClick={() => cargar({ silencioso: true })} className="ai-btn ai-btn--secondary" disabled={refrescando} title="Actualizar la lista">
                             <RefreshCw size={16} strokeWidth={1.75} className={refrescando ? 'animate-spin' : ''} />
-                        </button>
-                        <button onClick={() => setMostrarListas(true)} className="ai-btn ai-btn--secondary" title="Valores de las listas desplegables">
-                            <ListChecks size={16} strokeWidth={1.75} /> Listas
-                        </button>
-                        <button onClick={() => setMostrarCargue(true)} className="ai-btn ai-btn--secondary">
-                            <Upload size={16} strokeWidth={1.75} /> Cargar Excel
                         </button>
                         <button onClick={descargar} className="ai-btn ai-btn--primary" disabled={descargando}>
                             <Download size={16} strokeWidth={1.75} /> {descargando ? 'Descargando…' : `Descargar Excel${fEstadoAgente ? ` (${ESTADOS_AGENTE[fEstadoAgente]})` : ''}`}
@@ -442,18 +434,6 @@ const RedMaestra = () => {
                     opciones={opciones}
                     onClose={() => setAbierto(null)}
                     onGuardado={alGuardar}
-                />
-            )}
-            {mostrarCargue && (
-                <CargueRedMaestraModal
-                    onClose={() => setMostrarCargue(false)}
-                    onCargado={() => cargar({ silencioso: true })}
-                />
-            )}
-            {mostrarListas && (
-                <ListasRedMaestraModal
-                    onClose={() => setMostrarListas(false)}
-                    onCambio={() => cargar({ silencioso: true })}
                 />
             )}
         </div>

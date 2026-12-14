@@ -13,6 +13,15 @@ const fechaHora = (v) => (v ? new Date(v).toLocaleString('es-CO', {
     timeZone: 'America/Bogota', day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit'
 }) : '');
 
+// Mensaje del error con la causa real: sin respuesta (red), ruta inexistente (backend sin desplegar) o el del servidor.
+const mensajeError = (err, porDefecto) => {
+    if (err.response?.data?.message) return err.response.data.message;
+    if (!err.response) return 'No hubo respuesta del servidor. Revisa la conexión y vuelve a intentarlo.';
+    if (err.response.status === 404) return 'El servidor todavía no tiene el cargue de bajas: falta desplegar el backend nuevo (§74) y correr la migración 119.';
+    if (err.response.status === 413) return 'El archivo es demasiado grande para el servidor.';
+    return `${porDefecto} (error ${err.response.status}).`;
+};
+
 const CargueBajasModal = ({ onClose, onCargado }) => {
     const inputRef = useRef(null);
     const [paso, setPaso] = useState(PASO.SELECCION);
@@ -42,7 +51,7 @@ const CargueBajasModal = ({ onClose, onCargado }) => {
             setPreview(data.data);
             setPaso(PASO.PREVIEW);
         } catch (err) {
-            setError(err.response?.data?.message || 'No se pudo leer el archivo');
+            setError(mensajeError(err, 'No se pudo leer el archivo'));
         } finally {
             setCargando(false);
         }
@@ -57,7 +66,7 @@ const CargueBajasModal = ({ onClose, onCargado }) => {
             setPaso(PASO.LISTO);
             onCargado?.();
         } catch (err) {
-            setError(err.response?.data?.message || 'No se pudo cargar el archivo');
+            setError(mensajeError(err, 'No se pudo cargar el archivo'));
         } finally {
             setCargando(false);
         }
@@ -129,10 +138,11 @@ const CargueBajasModal = ({ onClose, onCargado }) => {
                                 </div>
                             </div>
 
-                            <div className="ai-kpi-strip" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                            <div className="ai-kpi-strip" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
                                 <div><div><p className="ai-kpi-label">Hechas</p><p className="ai-kpi-value ai-num" style={{ color: 'var(--success)' }}>{preview.hechas}</p></div></div>
                                 <div><div><p className="ai-kpi-label">En trámite</p><p className="ai-kpi-value ai-num" style={{ color: 'var(--warning)' }}>{preview.en_tramite}</p></div></div>
                                 <div><div><p className="ai-kpi-label">Falta acción</p><p className="ai-kpi-value ai-num" style={{ color: 'var(--danger)' }}>{preview.falta}</p></div></div>
+                                <div><div><p className="ai-kpi-label">Histórico sin ficha</p><p className="ai-kpi-value ai-num">{preview.historico}</p></div></div>
                             </div>
 
                             <div className="ai-badge ai-badge--info" style={{ height: 'auto', padding: '10px 14px', whiteSpace: 'normal', display: 'block' }}>

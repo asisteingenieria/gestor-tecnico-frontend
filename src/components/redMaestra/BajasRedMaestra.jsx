@@ -55,7 +55,8 @@ const BajasRedMaestra = ({ onAbrir, version }) => {
             setDatos(data.data || { cargue: null, filas: [] });
             setError('');
         } catch (err) {
-            setError(err.response?.data?.message || 'No se pudieron cargar las bajas');
+            setError(err.response?.data?.message
+                || (err.response?.status === 404 ? 'El servidor todavía no tiene la pestaña Bajas: falta desplegar el backend nuevo (§74) y correr la migración 119.' : 'No se pudieron cargar las bajas'));
         } finally {
             setLoading(false);
         }
@@ -70,6 +71,7 @@ const BajasRedMaestra = ({ onAbrir, version }) => {
         falta: datos.filas.filter((f) => f.accion_rm === 'falta').length,
         en_tramite: datos.filas.filter((f) => f.accion_rm === 'en_tramite').length,
         hecha: datos.filas.filter((f) => f.accion_rm === 'hecha').length,
+        historico: datos.filas.filter((f) => f.accion_rm === 'historico').length,
         gestor: datos.filas.filter((f) => f.origen === ORIGEN.GESTOR).length
     }), [datos.filas]);
 
@@ -111,6 +113,8 @@ const BajasRedMaestra = ({ onAbrir, version }) => {
                     activo={fAccion === 'en_tramite'} onClick={() => alternar(setFAccion, fAccion, 'en_tramite')} />
                 <Kpi icono={<CheckCircle2 size={18} strokeWidth={1.75} />} etiqueta="Hechas" valor={kpis.hecha} color="var(--success)"
                     activo={fAccion === 'hecha'} onClick={() => alternar(setFAccion, fAccion, 'hecha')} />
+                <Kpi icono={<Archive size={18} strokeWidth={1.75} />} etiqueta="Histórico sin ficha en RRHH" valor={kpis.historico}
+                    activo={fAccion === 'historico'} onClick={() => alternar(setFAccion, fAccion, 'historico')} />
                 <Kpi icono={<Database size={18} strokeWidth={1.75} />} etiqueta="Retiros que no están en el Excel" valor={kpis.gestor}
                     color={kpis.gestor ? 'var(--danger)' : undefined}
                     activo={fOrigen === ORIGEN.GESTOR} onClick={() => alternar(setFOrigen, fOrigen, ORIGEN.GESTOR)} />
@@ -192,14 +196,14 @@ const BajasRedMaestra = ({ onAbrir, version }) => {
                                             {f.estado_rq || '—'}
                                             {f.observacion && <div className="ai-person-sub">{f.observacion}</div>}
                                         </td>
-                                        <td><AccionRM accion={f.accion_rm} /></td>
+                                        <td><AccionRM accion={f.accion_rm} titulo={f.accion_rm === 'historico' ? 'Sin ficha en RRHH: solo histórico, no se le agrega nada en la Red Maestra' : undefined} /></td>
                                         <td>
                                             {f.users_company_id ? (
                                                 <button className="ai-icon-btn" aria-label="Ver la Red Maestra del agente" title="Ver la Red Maestra del agente"
                                                     onClick={() => onAbrir(f.users_company_id)}>
                                                     <Eye size={16} strokeWidth={1.75} />
                                                 </button>
-                                            ) : <span className="ai-muted" title="La cédula no tiene ficha en RRHH" style={{ fontSize: 12 }}>Sin ficha</span>}
+                                            ) : null}
                                         </td>
                                     </tr>
                                 ))}
