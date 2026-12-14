@@ -2,12 +2,14 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { redMaestraService } from '../../services/api';
 import { formatearFecha } from '../../utils/fecha';
 import { UserMinus, Loader2, Search, Check } from 'lucide-react';
-import { documentoRM, plano, hoyBogota } from './redMaestraUtils';
+import { documentoRM, plano, hoyBogota, fechaDMA, mesEnCurso, ACCIONES_RM } from './redMaestraUtils';
+import AccionRM from './AccionRM';
 
 /**
- * Retirados de Claro (RRHH registró su retiro) y la fecha de su retiro en la Red Maestra, que registran sus
- * jefes desde el portal de asistencia (Equipo → Retiros) o el admin aquí. Pendiente = sin esa fecha.
- * Backend: claude/modulo recursoshumanos.md §53 y asistencia.md §59.
+ * Retirados de Claro del MES EN CURSO (§74; los de meses anteriores están en la pestaña Bajas) con su acción en la
+ * Red Maestra (hecha / en trámite / falta, cruzando la RM del Gestor y el Excel de bajas) y la fecha de su retiro en
+ * la RM, que registra el jefe autorizado desde su portal (Equipo → Retiros) o el admin aquí (solo T&T).
+ * Backend: claude/modulo recursoshumanos.md §53 y §74, asistencia.md §59.
  */
 
 const CeldaFechaRm = ({ fila, onGuardado }) => {
@@ -57,16 +59,13 @@ const RetirosRedMaestra = ({ onAbrir, version, onCambio }) => {
     const [busqueda, setBusqueda] = useState('');
     // Por defecto todos: así el admin ve la fecha que registró el jefe (con quién la puso), no solo los pendientes (§64).
     const [soloPendientes, setSoloPendientes] = useState(false);
-    const [desde, setDesde] = useState('');
-    const [hasta, setHasta] = useState('');
+    const [fAccion, setFAccion] = useState('');
 
     const cargar = useCallback(async ({ silencioso = false } = {}) => {
         try {
             if (!silencioso) setLoading(true);
-            const params = {};
-            if (desde) params.desde = desde;
-            if (hasta) params.hasta = hasta;
-            const { data } = await redMaestraService.retiros(params);
+            // Solo los retiros del mes en curso (§74).
+            const { data } = await redMaestraService.retiros({ mes: 'actual' });
             setDatos(data.data || []);
             setError('');
         } catch (err) {
@@ -74,37 +73,41 @@ const RetirosRedMaestra = ({ onAbrir, version, onCambio }) => {
         } finally {
             setLoading(false);
         }
-    }, [desde, hasta]);
+    }, []);
 
     useEffect(() => { cargar(); }, [cargar, version]);
 
     const pendientes = datos.filter((r) => r.pendiente).length;
+    const porAccion = (a) => datos.filter((r) => r.accion_rm === a).length;
     const filas = useMemo(() => {
         const q = plano(busqueda.trim());
         return datos.filter((r) =>
             (!soloPendientes || r.pendiente)
-            && (!q || [r.nombre, r.cedula, r.campania, r.jefe_inmediato, r.jefe_area].some((v) => plano(v).includes(q)))
-        );
-    }, [datos, busqueda, soloPendientes]);
+            && (!fAccion || r.accion_rm === fAccion)
+            && (!q || [r.nombre, r.cedula, r.campania, r.jefe_inmediato, r.jefe_area, r.req_numero].some((v) => plano(v).includes(q)))
+        ).sort((a, b) => (ACCIONES_RM[a.accion_rm]?.orden ?? 9) - (ACCIONES_RM[b.accion_rm]?.orden ?? 9));
+    }, [datos, busqueda, soloPendientes, fAccion]);
 
     const alGuardar = () => { cargar({ silencioso: true }); onCambio?.(); };
 
     return (
         <div className="ai-card">
-            <div className="ai-toolbar" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                <div>
-                    <label className="ai-overline" style={{ display: 'block', marginBottom: 4 }}>Retirados desde</label>
-                    <input type="date" className="ai-input" value={desde} onChange={(e) => setDesde(e.target.value)} />
-                </div>
-                <div>
-                    <label className="ai-overline" style={{ display: 'block', marginBottom: 4 }}>Hasta</label>
-                    <input type="date" className="ai-input" value={hasta} onChange={(e) => setHasta(e.target.value)} />
+            <div className="ai-toolbar" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+                <div style={{ flexBasis: '100%', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span style={{ font: '600 14px var(--font-sans)', color: 'var(--ink)' }}>Retiros de {mesEnCurso()}</span>
+                    <span className="ai-help">· solo los que necesitan algo en la RM; los hechos y los de meses anteriores están en Bajas ·</span>
+                    {Object.entries(ACCIONES_RM).filter(([v]) => v !== 'hecha').map(([v, a]) => (
+                        <button key={v} type="button" onClick={() => setFAccion(fAccion === v ? '' : v)} aria-pressed={fAccion === v}
+                            className={`ai-badge ${a.clase}`} style={{ cursor: 'pointer', border: fAccion === v ? '2px solid currentColor' : undefined }}>
+                            {a.texto}: {porAccion(v)}
+                        </button>
+                    ))}
                 </div>
                 <div className="ai-search" style={{ flex: 1, minWidth: 220 }}>
                     <Search size={16} strokeWidth={1.75} />
                     <input
                         type="text"
-                        placeholder="Buscar por nombre, cédula, campaña o jefe…"
+                        placeholder="Buscar por nombre, cédula, campaña, jefe o requerimiento…"
                         value={busqueda}
                         onChange={(e) => setBusqueda(e.target.value)}
                         style={{ border: 0, outline: 'none', background: 'transparent', flex: 1, font: 'inherit', color: 'var(--ink)' }}
@@ -112,7 +115,7 @@ const RetirosRedMaestra = ({ onAbrir, version, onCambio }) => {
                 </div>
                 <label className="ai-row" style={{ gap: 6, fontSize: 13, color: 'var(--ink-muted)', cursor: 'pointer' }}>
                     <input type="checkbox" checked={soloPendientes} onChange={(e) => setSoloPendientes(e.target.checked)} />
-                    Solo pendientes de retiro en RM ({pendientes})
+                    Sin fecha de retiro en RM, T&T ({pendientes})
                 </label>
             </div>
 
@@ -124,7 +127,7 @@ const RetirosRedMaestra = ({ onAbrir, version, onCambio }) => {
                 <div style={{ textAlign: 'center', padding: '48px 16px' }}>
                     <UserMinus size={40} strokeWidth={1.5} style={{ color: 'var(--ink-subtle)', margin: '0 auto 12px' }} />
                     <p style={{ font: '600 14px var(--font-sans)', color: 'var(--ink)' }}>
-                        {soloPendientes ? 'No hay retiros pendientes de registrar en la Red Maestra' : 'No hay retiros de Claro en ese rango'}
+                        {soloPendientes || fAccion ? 'No hay retiros del mes que coincidan con los filtros' : 'No hay retiros de este mes pendientes en la Red Maestra'}
                     </p>
                 </div>
             ) : (
@@ -137,13 +140,14 @@ const RetirosRedMaestra = ({ onAbrir, version, onCambio }) => {
                                 <th>Campaña</th>
                                 <th>Jefes</th>
                                 <th>Retiro RRHH</th>
-                                <th>Estado RM</th>
+                                <th>Acción en RM</th>
                                 <th>Retiro Red Maestra</th>
                             </tr>
                         </thead>
                         <tbody>
                             {filas.map((r) => (
-                                <tr key={r.id} onClick={() => onAbrir(r.id)} style={{ cursor: 'pointer' }}>
+                                <tr key={r.id} onClick={() => onAbrir(r.id)}
+                                    style={{ cursor: 'pointer', ...(r.accion_rm === 'falta' ? { background: 'var(--danger-soft, rgba(220, 38, 38, .06))' } : {}) }}>
                                     <td>
                                         <div className="ai-num">{r.cedula}</div>
                                         <div className="ai-person-sub">{documentoRM(r.tipo_documento)}</div>
@@ -156,7 +160,7 @@ const RetirosRedMaestra = ({ onAbrir, version, onCambio }) => {
                                         <div>{r.campania || '—'}</div>
                                         {r.centro_costo && <div className="ai-person-sub">{r.centro_costo}</div>}
                                     </td>
-                                    <td style={{ fontSize: 13 }}>
+                                    <td style={{ fontSize: 12, maxWidth: 220, whiteSpace: 'normal' }}>
                                         <div>{r.jefe_inmediato ? `Coord.: ${r.jefe_inmediato}` : '—'}</div>
                                         {r.jefe_area && <div className="ai-person-sub">Área: {r.jefe_area}</div>}
                                     </td>
@@ -170,7 +174,13 @@ const RetirosRedMaestra = ({ onAbrir, version, onCambio }) => {
                                             </div>
                                         )}
                                     </td>
-                                    <td>{r.estado_rm ? <span className="ai-badge ai-badge--neutral">{r.estado_rm}</span> : <span className="ai-muted">—</span>}</td>
+                                    <td style={{ maxWidth: 190, whiteSpace: 'normal' }}>
+                                        <AccionRM accion={r.accion_rm} titulo={r.fuente_accion === 'excel' ? 'Según el Excel de bajas' : 'Según la Red Maestra'} />
+                                        <div className="ai-person-sub" style={{ marginTop: 2, fontSize: 11 }}>
+                                            {[r.estado_rm_excel || r.estado_rm, r.req_numero, fechaDMA(r.req_fecha_envio), r.req_estado].filter(Boolean).join(' · ')
+                                                || 'Sin requerimiento de retiro'}
+                                        </div>
+                                    </td>
                                     <td>
                                         <CeldaFechaRm fila={r} onGuardado={alGuardar} />
                                         {r.pendiente && <span className="ai-badge ai-badge--warning" style={{ marginTop: 4 }}>Pendiente</span>}

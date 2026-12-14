@@ -479,6 +479,10 @@ export const redMaestraService = {
     guardarRetiroRm: (id, fecha) => api.put(`/red-maestra/${id}/retiro-rm`, { fecha_retiro_rm: fecha || null }),
     ingresos: (params = {}) => api.get('/red-maestra/ingresos', { params }),
     retiros: (params = {}) => api.get('/red-maestra/retiros', { params }),
+    // Bajas: histórico del Excel de bajas de la RM (§74).
+    bajas: () => api.get('/red-maestra/bajas', { timeout: 60000 }),
+    previewCargueBajas: (formData) => api.post('/red-maestra/bajas/cargue/preview', formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60000 }),
+    confirmarCargueBajas: (formData) => api.post('/red-maestra/bajas/cargue/confirmar', formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 }),
     actualizarRequerimiento: (reqId, data) => api.put(`/red-maestra/requerimientos/${reqId}`, data),
     eliminarRequerimiento: (reqId) => api.delete(`/red-maestra/requerimientos/${reqId}`),
     getOpciones: () => api.get('/red-maestra/opciones'),
