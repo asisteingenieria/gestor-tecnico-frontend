@@ -7,6 +7,7 @@ import ListasRedMaestraModal from './ListasRedMaestraModal';
 import IngresosRedMaestra from './IngresosRedMaestra';
 import RetirosRedMaestra from './RetirosRedMaestra';
 import FechasJefesRedMaestra from './FechasJefesRedMaestra';
+import BajasRedMaestra from './BajasRedMaestra';
 import { plano } from './redMaestraUtils';
 import { Network, Search, Download, Upload, ListChecks, RefreshCw, UserCheck, UserX, HelpCircle, Clock, Headphones, Eye, AlertTriangle } from 'lucide-react';
 
@@ -14,6 +15,7 @@ import { Network, Search, Download, Upload, ListChecks, RefreshCw, UserCheck, Us
  * Red Maestra (RM) de Claro — solo el admin del Gestor (backend: claude/modulo recursoshumanos.md §52).
  * DOCUMENTO, CÉDULA, NOMBRE, CAMPAÑA y USUARIO SSFF vienen de la ficha de RRHH (solo lectura aquí);
  * el resto lo ingresa el admin en el panel de cada empleado o con el cargue de la plantilla en Excel.
+ * Desde §74.2 la pestaña Red Maestra trae solo agentes con datos de la RM; los que no tienen nada van en Nuevos ingresos.
  * Desde §73 la tabla muestra las columnas principales de la plantilla RM, con los valores como los trajo la RM
  * (quien no se ha cargado, con los de RRHH), sin scroll horizontal. Lo demás de la plantilla (sede, novedades,
  * cargo RM, fecha y observación) y lo de RRHH (centro de costo, cargo, usuario SSFF, estado) se ve con el ojo.
@@ -45,7 +47,7 @@ const fechaPlantilla = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().joi
 const PAGE_SIZES = [25, 50, 100];
 const SIN_ESTADO = '__sin__';
 
-const PESTANAS = { RM: 'rm', INGRESOS: 'ingresos', RETIROS: 'retiros', FECHAS_JEFES: 'fechas_jefes' };
+const PESTANAS = { RM: 'rm', INGRESOS: 'ingresos', RETIROS: 'retiros', BAJAS: 'bajas', FECHAS_JEFES: 'fechas_jefes' };
 
 
 function badgeEstadoRM(valor) {
@@ -91,7 +93,9 @@ const RedMaestra = () => {
     const [fEstadoAgente, setFEstadoAgente] = useState('ACTIVO'); // por defecto solo activos (§73.4)
     const [fPendientes, setFPendientes] = useState(false);
     const [pestana, setPestana] = useState(PESTANAS.RM);
+    // Retiros de agentes del mes en curso y nuevos ingresos que todavía no tienen acción en la RM (§74).
     const [retirosPendientes, setRetirosPendientes] = useState(null);
+    const [ingresosPendientes, setIngresosPendientes] = useState(null);
     // Fechas de retiro en la RM que pusieron los jefes desde su portal (§65).
     const [fechasDeJefes, setFechasDeJefes] = useState(null);
     // Sube con cada recarga para que las pestañas de ingresos y retiros vuelvan a pedir sus datos.
@@ -106,13 +110,15 @@ const RedMaestra = () => {
     const cargar = async ({ silencioso = false } = {}) => {
         try {
             silencioso ? setRefrescando(true) : setLoading(true);
-            const [lista, ops, retiros] = await Promise.all([
-                redMaestraService.listar(), redMaestraService.getOpciones(), redMaestraService.retiros()
+            const [lista, ops, retiros, ingresos] = await Promise.all([
+                redMaestraService.listar(), redMaestraService.getOpciones(), redMaestraService.retiros(), redMaestraService.ingresos()
             ]);
             setRegistros(lista.data.data || []);
             setOpciones(ops.data.data || []);
-            // La alerta es por retiros de AGENTES de Claro sin fecha de retiro en la RM (§73.4).
-            setRetirosPendientes((retiros.data.data || []).filter((r) => r.pendiente && r.tipo_personal === 'agente').length);
+            // La alerta es por retiros de AGENTES de Claro del mes en curso sin acción en la RM (§74); los de meses
+            // anteriores se ven en Bajas.
+            setRetirosPendientes((retiros.data.data || []).filter((r) => r.mes_en_curso && r.accion_rm === 'falta' && r.tipo_personal === 'agente').length);
+            setIngresosPendientes((ingresos.data.data || []).filter((r) => r.accion_rm === 'falta').length);
             setFechasDeJefes((retiros.data.data || []).filter((r) => r.registrado_por_jefe).length);
             setVersion((v) => v + 1);
             setError('');
@@ -237,10 +243,13 @@ const RedMaestra = () => {
                         Red Maestra <span className="ai-count">{enRM.length}</span>
                     </button>
                     <button type="button" role="tab" className={`ai-tab${pestana === PESTANAS.INGRESOS ? ' is-active' : ''}`} onClick={() => setPestana(PESTANAS.INGRESOS)}>
-                        Nuevos ingresos
+                        Nuevos ingresos {ingresosPendientes > 0 && <span className="ai-count is-alert" title="Agentes vigentes sin acción de ingreso en la Red Maestra">{ingresosPendientes}</span>}
                     </button>
                     <button type="button" role="tab" className={`ai-tab${pestana === PESTANAS.RETIROS ? ' is-active' : ''}`} onClick={() => setPestana(PESTANAS.RETIROS)}>
-                        Retiros {retirosPendientes > 0 && <span className="ai-count is-alert" title="Pendientes de registrar el retiro en la Red Maestra">{retirosPendientes}</span>}
+                        Retiros {retirosPendientes > 0 && <span className="ai-count is-alert" title="Retiros del mes sin acción en la Red Maestra">{retirosPendientes}</span>}
+                    </button>
+                    <button type="button" role="tab" className={`ai-tab${pestana === PESTANAS.BAJAS ? ' is-active' : ''}`} onClick={() => setPestana(PESTANAS.BAJAS)}>
+                        Bajas
                     </button>
                     <button type="button" role="tab" className={`ai-tab${pestana === PESTANAS.FECHAS_JEFES ? ' is-active' : ''}`} onClick={() => setPestana(PESTANAS.FECHAS_JEFES)}>
                         Fechas de jefes {fechasDeJefes > 0 && <span className="ai-count" title="Fechas de retiro en la Red Maestra registradas por los jefes">{fechasDeJefes}</span>}
@@ -250,6 +259,7 @@ const RedMaestra = () => {
                 {pestana === PESTANAS.INGRESOS && <IngresosRedMaestra onAbrir={setAbierto} version={version} />}
                 {pestana === PESTANAS.FECHAS_JEFES && <FechasJefesRedMaestra onAbrir={setAbierto} version={version} />}
                 {pestana === PESTANAS.RETIROS && <RetirosRedMaestra onAbrir={setAbierto} version={version} onCambio={() => cargar({ silencioso: true })} />}
+                {pestana === PESTANAS.BAJAS && <BajasRedMaestra onAbrir={setAbierto} version={version} />}
 
                 {pestana === PESTANAS.RM && (<>
                 <div className="ai-kpi-strip" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
@@ -279,9 +289,18 @@ const RedMaestra = () => {
                     <div role="alert" className="ai-row" style={{ gap: 10, padding: '10px 14px', borderRadius: 10, background: 'var(--danger-soft, #fdecec)', color: 'var(--danger)', border: '1px solid var(--danger)' }}>
                         <AlertTriangle size={18} strokeWidth={1.75} />
                         <span style={{ flex: 1, fontSize: 13 }}>
-                            {retirosPendientes === 1 ? 'Hay 1 agente de Claro retirado' : `Hay ${retirosPendientes} agentes de Claro retirados`} sin la fecha de retiro registrada en la Red Maestra.
+                            {retirosPendientes === 1 ? 'Hay 1 agente de Claro retirado este mes' : `Hay ${retirosPendientes} agentes de Claro retirados este mes`} sin acción en la Red Maestra (sin requerimiento de retiro ni INACTIVO RM).
                         </span>
                         <button type="button" className="ai-btn ai-btn--secondary ai-btn--sm" onClick={() => setPestana(PESTANAS.RETIROS)}>Ver retiros</button>
+                    </div>
+                )}
+                {ingresosPendientes > 0 && (
+                    <div role="alert" className="ai-row" style={{ gap: 10, padding: '10px 14px', borderRadius: 10, background: 'var(--danger-soft, #fdecec)', color: 'var(--danger)', border: '1px solid var(--danger)' }}>
+                        <AlertTriangle size={18} strokeWidth={1.75} />
+                        <span style={{ flex: 1, fontSize: 13 }}>
+                            {ingresosPendientes === 1 ? 'Hay 1 agente vigente' : `Hay ${ingresosPendientes} agentes vigentes`} de Claro sin acción de ingreso en la Red Maestra (sin requerimiento de ingreso ni ACTIVO RM).
+                        </span>
+                        <button type="button" className="ai-btn ai-btn--secondary ai-btn--sm" onClick={() => setPestana(PESTANAS.INGRESOS)}>Ver ingresos</button>
                     </div>
                 )}
 
