@@ -41,7 +41,7 @@ const SECCIONES = [
         ['piso', 'Piso'], ['modalidad', 'Modalidad'], ['oleada', 'Oleada']]],
     ['Jefaturas', [['director_area', 'Director de área'], ['jefe_area', 'Jefe de área'], ['jefe_inmediato', 'Jefe inmediato'],
         ['gestor_asistencia', 'Gestor de asistencia'], ['analista_encargado', 'Analista encargado']]],
-    ['Retiro', [['fecha_retiro', 'Fecha de retiro', true], ['retiro_registrado_en', 'Retiro registrado en el sistema', true],
+    ['Retiro', [['fecha_retiro', 'Fecha de retiro', true], ['fecha_ultima_conexion', 'Fecha última conexión', true], ['retiro_registrado_en', 'Retiro registrado en el sistema', true],
         ['tipo_retiro', 'Tipo de retiro'], ['motivo_retiro', 'Motivo de retiro']]]
 ];
 
