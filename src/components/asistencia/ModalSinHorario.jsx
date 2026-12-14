@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { SearchX, X, Loader2 } from 'lucide-react';
+import { SearchX, X, Loader2, Download } from 'lucide-react';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
 import { CampoBusqueda, Pastilla, CargandoVista, TONO } from '../ui';
 
@@ -17,6 +17,60 @@ function sumarDias(iso, n) {
  * - `onVer({ idcampania, centro, persona, desde })`: lleva a la grilla. `centro` = id en texto ('' = todos) y
  *   `persona` = la fila de la persona (o null).
  */
+const fechaDMA = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+const DIAS_SEMANA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const conDia = (iso) => `${DIAS_SEMANA[new Date(`${iso}T12:00:00Z`).getUTCDay()]} ${fechaDMA(iso)}`;
+const archivo = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '').toLowerCase();
+
+/**
+ * Excel para reportar a las personas sin horario (asistencia.md §132): las personas con los filtros de la pantalla
+ * (campaña, centro, búsqueda, "solo sin ningún horario"), una fila por persona y otra hoja con una fila por persona y
+ * día sin horario; más el resumen por campaña y centro y los filtros usados.
+ */
+async function descargarExcelSinHorario({ datos, personas, filtro }) {
+    const XLSX = await import('xlsx');
+    const camp = datos.campanias.find((c) => String(c.idcampania) === filtro.campania);
+    const centro = camp?.centros.find((c) => String(c.centro_costo_id) === filtro.centro);
+    const libro = XLSX.utils.book_new();
+    const hoja = (filas, anchos, nombre) => {
+        const ws = XLSX.utils.json_to_sheet(filas.length ? filas : [{}], { header: Object.keys(anchos) });
+        ws['!cols'] = Object.values(anchos).map((wch) => ({ wch }));
+        if (filas.length) ws['!autofilter'] = { ref: ws['!ref'] };
+        XLSX.utils.book_append_sheet(libro, ws, nombre);
+    };
+    hoja(personas.map((x) => ({
+        'Cédula': x.numero_identificacion,
+        Nombre: nombrePropio(x.nombre_propio),
+        Cargo: x.cargo || '',
+        'Campaña': primeraMayuscula(x.campania),
+        'Centro de costo': x.centro_costo,
+        'Días del rango': x.dias_con_horario + x.dias_sin_horario,
+        'Días con horario': x.dias_con_horario,
+        'Días sin horario': x.dias_sin_horario,
+        'Fechas sin horario': (x.fechas_sin_horario || []).map(fechaDMA).join(', ')
+    })), { 'Cédula': 14, Nombre: 34, Cargo: 28, 'Campaña': 24, 'Centro de costo': 24, 'Días del rango': 9, 'Días con horario': 9, 'Días sin horario': 9, 'Fechas sin horario': 60 }, 'Personas sin horario');
+    hoja(personas.flatMap((x) => (x.fechas_sin_horario || []).map((f) => ({
+        Fecha: conDia(f), 'Cédula': x.numero_identificacion, Nombre: nombrePropio(x.nombre_propio), Cargo: x.cargo || '',
+        'Campaña': primeraMayuscula(x.campania), 'Centro de costo': x.centro_costo
+    }))), { Fecha: 16, 'Cédula': 14, Nombre: 34, Cargo: 28, 'Campaña': 24, 'Centro de costo': 24 }, 'Días sin horario');
+    hoja(datos.campanias.flatMap((c) => c.centros.map((cc) => ({
+        'Campaña': primeraMayuscula(c.campania), 'Centro de costo': cc.centro_costo, Empleados: cc.empleados,
+        'Con días sin horario': cc.sin_horario, 'Sin ningún horario': cc.sin_ningun_horario, 'Días sin horario': cc.dias_sin_horario
+    }))), { 'Campaña': 24, 'Centro de costo': 26, Empleados: 11, 'Con días sin horario': 12, 'Sin ningún horario': 12, 'Días sin horario': 12 }, 'Por campaña y centro');
+    const filtros = XLSX.utils.aoa_to_sheet([
+        ['Desde', fechaDMA(datos.desde)], ['Hasta', fechaDMA(datos.hasta)],
+        ['Campaña', camp ? primeraMayuscula(camp.campania) : 'Todas'], ['Centro de costo', centro ? centro.centro_costo : 'Todos'],
+        ['Búsqueda', filtro.q.trim() || '—'], ['Solo sin ningún horario', filtro.soloSinNinguno ? 'Sí' : 'No'],
+        ['Personas en el Excel', personas.length], ['Empleados vigentes (todas las campañas)', datos.totales.empleados],
+        ['Generado', new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota' })],
+        ['Nota', 'Sin horario = día sin turno, descanso ni libre asignado. Solo empleados vigentes.']
+    ]);
+    filtros['!cols'] = [{ wch: 36 }, { wch: 70 }];
+    XLSX.utils.book_append_sheet(libro, filtros, 'Filtros');
+    const sufijo = [camp && archivo(camp.campania), centro && archivo(centro.centro_costo)].filter(Boolean).join('_');
+    XLSX.writeFile(libro, `sin_horario${sufijo ? `_${sufijo}` : ''}_${datos.desde}_a_${datos.hasta}.xlsx`, { compression: true });
+}
+
 const ModalSinHorario = ({ consultar, desdeInicial, hastaInicial, onVer, onClose }) => {
     const [sin, setSin] = useState({ desde: desdeInicial, hasta: hastaInicial, campania: '', centro: '', q: '', soloSinNinguno: false });
     const [sinDatos, setSinDatos] = useState({ cargando: false, datos: null, error: null });
@@ -47,6 +101,18 @@ const ModalSinHorario = ({ consultar, desdeInicial, hastaInicial, onVer, onClose
         ? sinCampanias.map((c) => ({ clave: `c${c.idcampania}`, nombre: primeraMayuscula(c.campania), g: c, idcampania: c.idcampania, centro: '' }))
         : sinCentros.map((c) => ({ clave: `cc${c.centro_costo_id}`, nombre: c.centro_costo, g: c, idcampania: Number(sin.campania), centro: c.centro_costo_id == null ? '' : String(c.centro_costo_id) }));
     const ver = (idcampania, centro, persona = null) => onVer({ idcampania, centro, persona, desde: sin.desde });
+    const [descargando, setDescargando] = useState(false);
+    const descargar = async () => {
+        setDescargando(true);
+        try {
+            await descargarExcelSinHorario({ datos: sinDatos.datos, personas: sinPersonas, filtro: sin });
+        } catch (err) {
+            console.error('Error al generar el Excel de sin horario:', err);
+            setSinDatos((s) => ({ ...s, error: 'No se pudo generar el Excel' }));
+        } finally {
+            setDescargando(false);
+        }
+    };
 
     return (
         <div className="ai-overlay" onClick={onClose}>
@@ -133,6 +199,11 @@ const ModalSinHorario = ({ consultar, desdeInicial, hastaInicial, onVer, onClose
                                         Solo sin ningún horario
                                     </label>
                                     <CampoBusqueda value={sin.q} onChange={(q) => setSin({ ...sin, q })} placeholder="Buscar persona por nombre o cédula..." />
+                                    <button type="button" className="ai-btn ai-btn--primary ai-btn--sm" onClick={descargar}
+                                        disabled={descargando || sinDatos.cargando || sinPersonas.length === 0}
+                                        title="Las personas de la lista, con los filtros de arriba, y sus fechas sin horario">
+                                        {descargando ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Descargar Excel
+                                    </button>
                                 </div>
                             </div>
                             <div style={{ overflowX: 'auto', maxHeight: 320, overflowY: 'auto', flexShrink: 0 }}>
