@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Contact, Download, Users, UserCheck, UserX, Building2, Loader2, Eye, X } from 'lucide-react';
+import { Contact, Download, Users, UserCheck, UserX, UserMinus, Building2, Loader2, Eye, X } from 'lucide-react';
 import { asistenciaService } from '../../services/api';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
 import { formatearFecha } from '../../utils/fecha';
@@ -30,6 +30,11 @@ const SECCIONES_FICHA = [
     ]]
 ];
 
+// Solo para los retirados (§133): fecha, tipo y día de registro del retiro; sin el motivo.
+const SECCION_RETIRO = ['Retiro', [
+    ['Fecha de retiro', 'fecha_retiro', 'fecha'], ['Tipo de retiro', 'tipo_retiro'], ['Retiro registrado el', 'retiro_registrado_en', 'fecha']
+]];
+
 const valorFicha = (e, campo, tipo) => {
     const v = e[campo];
     if (v === null || v === undefined || v === '') return '—';
@@ -50,7 +55,7 @@ const FichaLaboral = ({ empleado, onClose }) => (
                 <button type="button" className="ai-btn ai-btn--ghost ai-btn--sm" onClick={onClose} aria-label="Cerrar"><X size={18} /></button>
             </div>
             <div className="ai-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 18, maxHeight: '70vh', overflowY: 'auto' }}>
-                {SECCIONES_FICHA.map(([titulo, campos]) => (
+                {(empleado.retirado ? [SECCION_RETIRO, ...SECCIONES_FICHA] : SECCIONES_FICHA).map(([titulo, campos]) => (
                     <section key={titulo}>
                         <h3 style={{ fontSize: 13, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--ink-muted)', margin: '0 0 8px' }}>{titulo}</h3>
                         <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '10px 18px', margin: 0 }}>
@@ -85,6 +90,9 @@ async function mensajeDeError(err, porDefecto) {
 
 const PersonalEquipo = ({ vistaEquipo = false }) => {
     const [empleados, setEmpleados] = useState(null);
+    // Retirados que tenía a cargo (§133) y cuál lista se ve: 'activos' (por defecto) o 'retirados'.
+    const [retirados, setRetirados] = useState([]);
+    const [estado, setEstado] = useState('activos');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [busqueda, setBusqueda] = useState('');
@@ -106,6 +114,7 @@ const PersonalEquipo = ({ vistaEquipo = false }) => {
         try {
             const { data } = await asistenciaService.getPersonalEquipo();
             setEmpleados(data.empleados || []);
+            setRetirados(data.retirados || []);
         } catch (err) {
             setEmpleados(null);
             setError(await mensajeDeError(err, 'No se pudo cargar el personal del equipo'));
@@ -123,12 +132,18 @@ const PersonalEquipo = ({ vistaEquipo = false }) => {
         lista.forEach((e) => { if (e[campo]) mapa.set(e[campo], (mapa.get(e[campo]) || 0) + 1); });
         return [...mapa.entries()].sort((a, b) => a[0].localeCompare(b[0]));
     };
-    const campanias = useMemo(() => contar(empleados ?? [], 'campania'), [empleados]);
+    const base = useMemo(() => (estado === 'retirados' ? retirados : (empleados ?? [])), [estado, retirados, empleados]);
+    const campanias = useMemo(() => contar(base, 'campania'), [base]);
     const centros = useMemo(
-        () => contar((empleados ?? []).filter((e) => !campania || e.campania === campania), 'centro_costo'),
-        [empleados, campania]
+        () => contar(base.filter((e) => !campania || e.campania === campania), 'centro_costo'),
+        [base, campania]
     );
     const totalCentros = useMemo(() => contar(empleados ?? [], 'centro_costo').length, [empleados]);
+    const totalCampanias = useMemo(() => contar(empleados ?? [], 'campania').length, [empleados]);
+    // Al cambiar entre activos y retirados, la campaña elegida puede no existir en la otra lista.
+    useEffect(() => {
+        if (campania && !campanias.some(([c]) => c === campania)) setCampania('');
+    }, [campanias, campania]);
     // Si al cambiar de campaña el centro elegido ya no está en ella, se suelta.
     useEffect(() => {
         if (centro && !centros.some(([c]) => c === centro)) setCentro('');
@@ -136,16 +151,16 @@ const PersonalEquipo = ({ vistaEquipo = false }) => {
 
     const filtrados = useMemo(() => {
         const q = sinTildes(busqueda.trim());
-        return (empleados ?? []).filter((e) =>
+        return base.filter((e) =>
             (!campania || e.campania === campania)
             && (!centro || e.centro_costo === centro)
             && (!gestion || (gestion === 'directa' ? e.directo : !e.directo))
             && (!q || [e.nombre, e.cedula, e.cargo, e.jefe_inmediato].some((v) => sinTildes(v).includes(q)))
         );
-    }, [empleados, busqueda, campania, centro, gestion]);
+    }, [base, busqueda, campania, centro, gestion]);
 
     // Paginada (20 por página por defecto): al cambiar un filtro o el tamaño vuelve a la primera.
-    useEffect(() => { setPagina(1); }, [busqueda, campania, centro, gestion, tamanoPagina]);
+    useEffect(() => { setPagina(1); }, [busqueda, campania, centro, gestion, tamanoPagina, estado]);
     const totalPaginas = Math.max(1, Math.ceil(filtrados.length / tamanoPagina));
     const paginaSegura = Math.min(pagina, totalPaginas);
     const visibles = filtrados.slice((paginaSegura - 1) * tamanoPagina, paginaSegura * tamanoPagina);
@@ -154,9 +169,11 @@ const PersonalEquipo = ({ vistaEquipo = false }) => {
         total: (empleados ?? []).length,
         directos: (empleados ?? []).filter((e) => e.directo).length,
         otros: (empleados ?? []).filter((e) => !e.directo).length,
-        campanias: campanias.length,
+        retirados: retirados.length,
+        campanias: totalCampanias,
         centros: totalCentros
-    }), [empleados, campanias, totalCentros]);
+    }), [empleados, retirados, totalCampanias, totalCentros]);
+    const verRetirados = estado === 'retirados';
 
     const descargar = async () => {
         setErrorDescarga(null);
@@ -183,11 +200,11 @@ const PersonalEquipo = ({ vistaEquipo = false }) => {
             <EncabezadoVista
                 icono={Contact}
                 titulo="Personal del equipo"
-                subtitulo="Información laboral de tu gente: campaña, cargo, centro de costo, contrato y jefes. Sin datos personales ni documentos"
+                subtitulo="Información laboral de tu gente, activa y retirada: campaña, cargo, centro de costo, contrato y jefes. Sin datos personales ni documentos"
             >
                 {vistaEquipo && <SelectorVistaEquipo />}
                 <button type="button" className="ai-monitor-btn" onClick={descargar} disabled={descargando || !empleados?.length}
-                    title="Excel con toda la información laboral de tu equipo">
+                    title="Excel con la información laboral de tu equipo: hoja Activos y hoja Retiros">
                     {descargando ? <Loader2 size={15} strokeWidth={2} className="animate-spin" /> : <Download size={15} strokeWidth={2} />}
                     {descargando ? 'Descargando…' : 'Personal'}
                 </button>
@@ -202,17 +219,25 @@ const PersonalEquipo = ({ vistaEquipo = false }) => {
             ) : (
                 <>
                     <Mosaicos>
-                        <Mosaico color={TONO.info} icono={Users} valor={resumen.total} label="Personas" />
-                        <Mosaico color={TONO.exito} icono={UserCheck} valor={resumen.directos} label="Gestión directa"
-                            activo={gestion === 'directa'} onClick={() => alternarGestion('directa')} />
-                        <Mosaico color={TONO.alerta} icono={UserX} valor={resumen.otros} label="Sin gestión directa"
-                            activo={gestion === 'otra'} onClick={() => alternarGestion('otra')} />
+                        <Mosaico color={TONO.info} icono={Users} valor={resumen.total} label="Activos"
+                            activo={!verRetirados} onClick={() => setEstado('activos')} />
+                        <Mosaico color={resumen.retirados ? TONO.peligro : TONO.suave} icono={UserMinus} valor={resumen.retirados} label="Retirados a cargo"
+                            activo={verRetirados} onClick={() => setEstado(verRetirados ? 'activos' : 'retirados')} />
+                        {!verRetirados && <Mosaico color={TONO.exito} icono={UserCheck} valor={resumen.directos} label="Gestión directa"
+                            activo={gestion === 'directa'} onClick={() => alternarGestion('directa')} />}
+                        {!verRetirados && <Mosaico color={TONO.alerta} icono={UserX} valor={resumen.otros} label="Sin gestión directa"
+                            activo={gestion === 'otra'} onClick={() => alternarGestion('otra')} />}
                         <Mosaico color={TONO.acento} icono={Building2} valor={resumen.campanias} label="Campañas" />
                         <Mosaico color={TONO.suave} icono={Building2} valor={resumen.centros} label="Centros de costo" />
                     </Mosaicos>
 
                     <BarraFiltros>
                         <CampoBusqueda value={busqueda} onChange={setBusqueda} />
+                        <select className="ai-input ai-monitor-select" value={estado} onChange={(e) => setEstado(e.target.value)} aria-label="Estado"
+                            title="Retirados: quienes tenías a cargo (tú o alguien de tu equipo) cuando se retiraron">
+                            <option value="activos">Activos ({resumen.total})</option>
+                            <option value="retirados">Retirados ({resumen.retirados})</option>
+                        </select>
                         <select className="ai-input ai-monitor-select" value={campania} onChange={(e) => setCampania(e.target.value)} aria-label="Campaña">
                             <option value="">Todas las campañas</option>
                             {campanias.map(([c, n]) => <option key={c} value={c}>{c} ({n})</option>)}
@@ -231,14 +256,18 @@ const PersonalEquipo = ({ vistaEquipo = false }) => {
 
                     {filtrados.length === 0 ? (
                         <VistaVacia icono={Contact}>
-                            {empleados.length === 0 ? 'No tienes personal vigente a cargo.' : 'Nadie coincide con los filtros.'}
+                            {base.length === 0
+                                ? (verRetirados ? 'No hay retirados que hayas tenido a cargo.' : 'No tienes personal vigente a cargo.')
+                                : 'Nadie coincide con los filtros.'}
                         </VistaVacia>
                     ) : (
                         <div className="ai-monitor-tabla-wrap">
                             <table className="ai-monitor-tabla ai-monitor-tabla--simple">
                                 <thead>
                                     <tr>
-                                        <th title="Día en que se creó la ficha en el sistema; la lista va del más reciente al más antiguo">Registro</th>
+                                        {verRetirados
+                                            ? <th title="Fecha del retiro; la lista va del más reciente al más antiguo">Retiro</th>
+                                            : <th title="Día en que se creó la ficha en el sistema; la lista va del más reciente al más antiguo">Registro</th>}
                                         <th>Empleado</th>
                                         <th>Campaña · C. costo</th>
                                         <th>Cargo · Área</th>
@@ -252,7 +281,14 @@ const PersonalEquipo = ({ vistaEquipo = false }) => {
                                 <tbody>
                                     {visibles.map((e) => (
                                         <tr key={e.id}>
-                                            <td className="ai-num" style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{formatearFecha(e.registrado_en) || '—'}</td>
+                                            {verRetirados ? (
+                                                <td style={{ fontSize: 13 }}>
+                                                    <div className="ai-num" style={{ whiteSpace: 'nowrap' }}>{formatearFecha(e.fecha_retiro) || '—'}</div>
+                                                    {e.tipo_retiro && <span className="ai-monitor-sub">{primeraMayuscula(e.tipo_retiro)}</span>}
+                                                </td>
+                                            ) : (
+                                                <td className="ai-num" style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{formatearFecha(e.registrado_en) || '—'}</td>
+                                            )}
                                             <td>
                                                 <div style={{ fontWeight: 700 }}>{nombrePropio(e.nombre)}</div>
                                                 <span className="ai-monitor-sub">CC {e.cedula}{e.directo ? ' · Gestión directa' : ''}</span>
@@ -271,7 +307,7 @@ const PersonalEquipo = ({ vistaEquipo = false }) => {
                                             <td className="ai-muted" style={{ fontSize: 12 }}>
                                                 {[e.tipo_contrato, e.modalidad].filter(Boolean).map(primeraMayuscula).join(' · ') || '—'}
                                             </td>
-                                            <td><Pastilla color={e.estado === 'Activo' ? TONO.exito : TONO.info} punto>{e.estado}</Pastilla></td>
+                                            <td><Pastilla color={e.retirado ? TONO.peligro : e.estado === 'Activo' ? TONO.exito : TONO.info} punto>{e.estado}</Pastilla></td>
                                             <td>
                                                 <button type="button" className="ai-btn ai-btn--ghost ai-btn--sm" onClick={() => setViendo(e)}
                                                     title="Ver toda la información laboral" aria-label={`Ver la información laboral de ${nombrePropio(e.nombre)}`}>
