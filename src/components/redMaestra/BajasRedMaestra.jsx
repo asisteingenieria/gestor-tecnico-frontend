@@ -55,7 +55,8 @@ const BajasRedMaestra = ({ onAbrir, version }) => {
             setDatos(data.data || { cargue: null, filas: [] });
             setError('');
         } catch (err) {
-            setError(err.response?.data?.message || 'No se pudieron cargar las bajas');
+            setError(err.response?.data?.message
+                || (err.response?.status === 404 ? 'El servidor todavía no tiene la pestaña Bajas: falta desplegar el backend nuevo (§74) y correr la migración 119.' : 'No se pudieron cargar las bajas'));
         } finally {
             setLoading(false);
         }
