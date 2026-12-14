@@ -41,7 +41,7 @@ const SECCIONES = [
         ['piso', 'Piso'], ['modalidad', 'Modalidad'], ['oleada', 'Oleada']]],
     ['Jefaturas', [['director_area', 'Director de área'], ['jefe_area', 'Jefe de área'], ['jefe_inmediato', 'Jefe inmediato'],
         ['gestor_asistencia', 'Gestor de asistencia'], ['analista_encargado', 'Analista encargado']]],
-    ['Retiro', [['fecha_retiro', 'Fecha de retiro', true], ['retiro_registrado_en', 'Retiro registrado en el sistema', true],
+    ['Retiro', [['fecha_retiro', 'Fecha de retiro', true], ['fecha_ultima_conexion', 'Fecha última conexión', true], ['retiro_registrado_en', 'Retiro registrado en el sistema', true],
         ['tipo_retiro', 'Tipo de retiro'], ['motivo_retiro', 'Motivo de retiro']]]
 ];
 
@@ -238,6 +238,7 @@ const PersonalLaboral = () => {
                                     <th>Ingreso</th>
                                     <th>Jefe inmediato</th>
                                     {verRetiroRegistrado && <th>Retiro registrado</th>}
+                                    {verRetiroRegistrado && <th>Última conexión</th>}
                                 </tr>
                             </thead>
                             <tbody>
@@ -259,6 +260,7 @@ const PersonalLaboral = () => {
                                         <td className="ai-muted">{fmtFecha(e.fecha_ingreso)}</td>
                                         <td className="ai-muted">{e.jefe_inmediato ? nombrePropio(e.jefe_inmediato) : '—'}</td>
                                         {verRetiroRegistrado && <td className="ai-muted" title="Día en que RRHH lo pasó a retirado en el sistema">{fmtFecha(e.retiro_registrado_en)}</td>}
+                                        {verRetiroRegistrado && <td className="ai-muted" title="Fecha última conexión que RRHH registró en el retiro">{fmtFecha(e.fecha_ultima_conexion)}</td>}
                                     </tr>
                                 ))}
                             </tbody>
