@@ -221,8 +221,8 @@ const RedMaestra = () => {
                         <button onClick={() => setMostrarListas(true)} className="ai-btn ai-btn--secondary" title="Valores de las listas desplegables">
                             <ListChecks size={16} strokeWidth={1.75} /> Listas
                         </button>
-                        <button onClick={() => setMostrarCargue(true)} className="ai-btn ai-btn--secondary">
-                            <Upload size={16} strokeWidth={1.75} /> Cargar Excel
+                        <button onClick={() => setMostrarCargue(true)} className="ai-btn ai-btn--secondary" title="Plantilla RM de los activos. El Excel de bajas se carga en la pestaña Bajas">
+                            <Upload size={16} strokeWidth={1.75} /> Cargar plantilla RM
                         </button>
                         <button onClick={descargar} className="ai-btn ai-btn--primary" disabled={descargando}>
                             <Download size={16} strokeWidth={1.75} /> {descargando ? 'Descargando…' : `Descargar Excel${fEstadoAgente ? ` (${ESTADOS_AGENTE[fEstadoAgente]})` : ''}`}
