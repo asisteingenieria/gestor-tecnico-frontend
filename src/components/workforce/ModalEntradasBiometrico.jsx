@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Fingerprint, X, Download, Loader2 } from 'lucide-react';
+import { Fingerprint, MonitorSmartphone, X, Download, Loader2 } from 'lucide-react';
 import { workforceHorarioService } from '../../services/api';
 import { guardarRespuesta, mensajeDeErrorBlob } from '../../utils/descargaExcel';
 import { primeraMayuscula } from '../../utils/formatoRRHH';
@@ -10,11 +10,33 @@ const primeroDelMes = (iso) => `${iso.slice(0, 8)}01`;
 const MAX_DIAS = 62;
 const diasEntre = (desde, hasta) => Math.round((Date.parse(`${hasta}T00:00:00Z`) - Date.parse(`${desde}T00:00:00Z`)) / 86400000) + 1;
 
+// Las dos descargas de Workforce con campaña y rango (backend asistencia.md §136 y §138).
+const TIPOS = {
+    biometrico: {
+        icono: Fingerprint,
+        titulo: 'Entradas y salidas · biométrico',
+        sub: 'Personal que se mide solo por el biométrico (staff y campañas sin AsisLock, como Pymes): hora de entrada y de salida de cada día.',
+        nota: 'La jornada de hoy aún no tiene salida: el Excel trae también la última marcación del biométrico.',
+        descargar: (params) => workforceHorarioService.descargarEntradasBiometrico(params),
+        archivo: 'entradas_salidas_biometrico'
+    },
+    agentes: {
+        icono: MonitorSmartphone,
+        titulo: 'Conexiones de agentes',
+        sub: 'Agentes que marcan por AsisLock: primer login y último registro de AsisLock, y primera y última marcación del molinete de cada día.',
+        nota: 'La asistencia del agente sale del primer login de AsisLock; el molinete es informativo. Trae los minutos entre la llegada al molinete y la conexión.',
+        descargar: (params) => workforceHorarioService.descargarConexionesAgentes(params),
+        archivo: 'conexiones_agentes'
+    }
+};
+
 /**
- * Excel de Workforce (backend asistencia.md §136): hora de entrada y de salida, día a día, del personal que se mide
- * solo por biométrico (staff y campañas sin AsisLock, como Pymes), de una campaña o de todas, en un rango.
+ * Excel de Workforce con campaña (o todas) y rango de fechas: `tipo` = 'biometrico' (§136, entradas y salidas del
+ * personal que se mide solo por biométrico) o 'agentes' (§138, conexiones de AsisLock y del molinete de los agentes).
  */
-const ModalEntradasBiometrico = ({ campanias, campaniaInicial = '', onClose }) => {
+const ModalEntradasBiometrico = ({ campanias, campaniaInicial = '', tipo = 'biometrico', onClose }) => {
+    const cfg = TIPOS[tipo] || TIPOS.biometrico;
+    const Icono = cfg.icono;
     const hoy = hoyBogota();
     const [campania, setCampania] = useState(campaniaInicial);
     const [desde, setDesde] = useState(primeroDelMes(hoy));
@@ -32,10 +54,8 @@ const ModalEntradasBiometrico = ({ campanias, campaniaInicial = '', onClose }) =
         setDescargando(true);
         setError(null);
         try {
-            const respuesta = await workforceHorarioService.descargarEntradasBiometrico({
-                desde, hasta, ...(campania ? { campania_id: campania } : {})
-            });
-            guardarRespuesta(respuesta, `entradas_salidas_biometrico_${desde}_a_${hasta}.xlsx`);
+            const respuesta = await cfg.descargar({ desde, hasta, ...(campania ? { campania_id: campania } : {}) });
+            guardarRespuesta(respuesta, `${cfg.archivo}_${desde}_a_${hasta}.xlsx`);
             onClose();
         } catch (err) {
             setError(await mensajeDeErrorBlob(err, 'No se pudo descargar el Excel'));
@@ -47,12 +67,12 @@ const ModalEntradasBiometrico = ({ campanias, campaniaInicial = '', onClose }) =
     return (
         <div className="ai-overlay" onClick={onClose}>
             <form className="ai-modal" style={{ maxWidth: 520, width: '95vw' }} onClick={(ev) => ev.stopPropagation()} onSubmit={descargar}
-                role="dialog" aria-modal="true" aria-label="Entradas y salidas del biométrico">
+                role="dialog" aria-modal="true" aria-label={cfg.titulo}>
                 <div className="ai-modal-head">
-                    <span className="ai-modal-icon"><Fingerprint size={20} strokeWidth={1.75} /></span>
+                    <span className="ai-modal-icon"><Icono size={20} strokeWidth={1.75} /></span>
                     <div>
-                        <h3 className="ai-modal-title">Entradas y salidas · biométrico</h3>
-                        <p className="ai-modal-sub">Personal que se mide solo por el biométrico (staff y campañas sin AsisLock, como Pymes): hora de entrada y de salida de cada día.</p>
+                        <h3 className="ai-modal-title">{cfg.titulo}</h3>
+                        <p className="ai-modal-sub">{cfg.sub}</p>
                     </div>
                     <button type="button" className="ai-icon-btn" onClick={onClose} aria-label="Cerrar"><X size={18} strokeWidth={1.75} /></button>
                 </div>
@@ -75,7 +95,7 @@ const ModalEntradasBiometrico = ({ campanias, campaniaInicial = '', onClose }) =
                         </div>
                     </div>
                     <p className="ai-muted" style={{ margin: 0, fontSize: 13 }}>
-                        Máximo {MAX_DIAS} días. La jornada de hoy aún no tiene salida: el Excel trae también la última marcación del biométrico.
+                        Máximo {MAX_DIAS} días. {cfg.nota}
                     </p>
                     {(errorRango || error) && <p role="alert" style={{ margin: 0, color: 'var(--danger)', fontSize: 13 }}>{error || errorRango}</p>}
                 </div>
