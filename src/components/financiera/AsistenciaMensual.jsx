@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Users, Clock, CalendarX, Download, Fingerprint, BarChart3, Search, X, Timer, ClipboardList, CalendarRange, Building2, ChevronRight } from 'lucide-react';
+import { Users, Clock, CalendarX, Download, Fingerprint, MonitorSmartphone, BarChart3, Search, X, Timer, ClipboardList, CalendarRange, Building2, ChevronRight } from 'lucide-react';
 import { EncabezadoVista, Mosaicos, Mosaico, PanelVista, CargandoVista, VistaVacia, TONO } from '../ui';
 import { financieraService } from '../../services/api';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
@@ -112,7 +112,8 @@ const AsistenciaMensual = () => {
     const [descargando, setDescargando] = useState(false);
     // Workforce: entradas y salidas del personal que se mide solo por biométrico (§136).
     const { isWorkforce } = useAuth();
-    const [modalBiometrico, setModalBiometrico] = useState(false);
+    // null | 'biometrico' (§136) | 'agentes' (§138, conexiones de AsisLock y molinete de los agentes).
+    const [modalBiometrico, setModalBiometrico] = useState(null);
     // Excel del servidor: comparativo por campaña, todos los empleados y cada día (de la campaña abierta, o de todas).
     const descargarExcel = async () => {
         setDescargando(true);
@@ -144,14 +145,20 @@ const AsistenciaMensual = () => {
                     <Download size={15} strokeWidth={2} /> {descargando ? 'Descargando…' : 'Descargar Excel'}
                 </button>
                 {isWorkforce && (
-                    <button type="button" className="ai-monitor-btn" onClick={() => setModalBiometrico(true)}
-                        title="Hora de entrada y salida del personal que se mide solo por biométrico, por campaña o todas, en un rango de fechas">
-                        <Fingerprint size={15} strokeWidth={2} /> Entradas biométrico
-                    </button>
+                    <>
+                        <button type="button" className="ai-monitor-btn" onClick={() => setModalBiometrico('biometrico')}
+                            title="Hora de entrada y salida del personal que se mide solo por biométrico, por campaña o todas, en un rango de fechas">
+                            <Fingerprint size={15} strokeWidth={2} /> Entradas biométrico
+                        </button>
+                        <button type="button" className="ai-monitor-btn" onClick={() => setModalBiometrico('agentes')}
+                            title="Agentes: primer login y último registro de AsisLock, y primera y última marcación del molinete, por día">
+                            <MonitorSmartphone size={15} strokeWidth={2} /> Conexiones agentes
+                        </button>
+                    </>
                 )}
             </EncabezadoVista>
             {modalBiometrico && (
-                <ModalEntradasBiometrico campanias={campanias} campaniaInicial={campaniaId} onClose={() => setModalBiometrico(false)} />
+                <ModalEntradasBiometrico campanias={campanias} campaniaInicial={campaniaId} tipo={modalBiometrico} onClose={() => setModalBiometrico(null)} />
             )}
 
             {loading && !datos ? (
