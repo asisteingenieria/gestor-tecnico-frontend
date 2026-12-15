@@ -187,6 +187,8 @@ export const userCompanyService = {
     assignActivo: (id, activoId) => api.put(`/users-company/${id}/activos/${activoId}`),
     unassignActivo: (id, activoId) => api.delete(`/users-company/${id}/activos/${activoId}`),
     getRetiro: (id) => api.get(`/users-company/${id}/retiro`),
+    // Historial de jefe inmediato: cambios de coordinador hechos por el jefe desde Equipo (backend asistencia.md §135).
+    getCambiosCoordinador: (id) => api.get(`/users-company/${id}/cambios-coordinador`),
     registrarRetiro: (id, data) => api.post(`/users-company/${id}/retiro`, data),
     actualizarRetiro: (id, data) => api.put(`/users-company/${id}/retiro`, data),
     reactivarEmpleado: (id) => api.delete(`/users-company/${id}/retiro`),
@@ -352,6 +354,11 @@ export const asistenciaService = {
     // Personal del equipo, solo información laboral, y su Excel (backend asistencia.md §115).
     getPersonalEquipo: () => api.get('/asistencia/personal-equipo'),
     descargarPersonalEquipo: () => api.get('/asistencia/personal-equipo/excel', { responseType: 'blob', timeout: 120000 }),
+    // Coordinadores del jefe y cambio de coordinador, hoy o programado (backend asistencia.md §135).
+    getCoordinadoresEquipo: () => api.get('/asistencia/coordinadores-equipo'),
+    previsualizarCambioCoordinador: (datos) => api.post('/asistencia/coordinadores-equipo/previsualizar', datos),
+    cambiarCoordinador: (datos) => api.post('/asistencia/coordinadores-equipo/cambiar', datos),
+    cancelarCambiosCoordinador: (ids) => api.post('/asistencia/coordinadores-equipo/programados/cancelar', { ids }),
     registrarRetiroRm: (empleadoId, fecha) => api.put(`/asistencia/retiros-equipo/${empleadoId}/retiro-rm`, { fecha_retiro_rm: fecha || null }),
     // Campana: alertas de traspasos dirigidas a mí
     getMisAlertas: () => api.get('/asistencia/mis-alertas'),

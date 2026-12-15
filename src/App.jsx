@@ -58,6 +58,7 @@ import CambiosTurno from './components/asistencia/CambiosTurno';
 import NovedadesEquipo from './components/asistencia/NovedadesEquipo';
 import RetirosEquipo from './components/asistencia/RetirosEquipo';
 import PersonalEquipo from './components/asistencia/PersonalEquipo';
+import CoordinadoresEquipo from './components/asistencia/CoordinadoresEquipo';
 import ReportesHorasExtra from './components/financiera/ReportesHorasExtra';
 import AsistenciaMensualFinanciera from './components/financiera/AsistenciaMensual';
 import HorariosWorkforce from './components/workforce/HorariosWorkforce';
@@ -703,6 +704,7 @@ function App() {
               <Route path="operaciones/equipo/vacaciones" element={<DirectorOperacionesRoute><PasivoVacacional vistaEquipo /></DirectorOperacionesRoute>} />
               <Route path="operaciones/equipo/retiros" element={<DirectorOperacionesRoute><RetirosEquipo vistaEquipo /></DirectorOperacionesRoute>} />
               <Route path="operaciones/equipo/personal" element={<DirectorOperacionesRoute><PersonalEquipo vistaEquipo /></DirectorOperacionesRoute>} />
+              <Route path="operaciones/equipo/coordinadores" element={<DirectorOperacionesRoute><CoordinadoresEquipo vistaEquipo /></DirectorOperacionesRoute>} />
             </Route>
 
             {/* Ruta catch-all */}

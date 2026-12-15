@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, useSearchParams } from 'react-router-dom';
-import { Users, CalendarRange, ClipboardList, UserMinus, Palmtree, Contact } from 'lucide-react';
+import { Users, CalendarRange, ClipboardList, UserMinus, Palmtree, Contact, Network } from 'lucide-react';
 import { useBaseEquipo } from '../../utils/rutaEquipo';
 import { asistenciaService } from '../../services/api';
 
@@ -16,7 +16,9 @@ const VISTAS = [
     // Retiros solo para el jefe que gestiona (/operaciones; el coordinador no, §61) y con retiros de T&T (§122).
     { ruta: '/equipo/retiros', label: 'Retiros', icono: <UserMinus size={14} strokeWidth={1.75} />, soloGestion: true, permiso: 'ver_retiros' },
     // Información laboral de su gente y su Excel, solo para jefes y directores (asistencia.md §115).
-    { ruta: '/equipo/personal', label: 'Personal', icono: <Contact size={14} strokeWidth={1.75} />, soloGestion: true, permiso: 'ver_personal' }
+    { ruta: '/equipo/personal', label: 'Personal', icono: <Contact size={14} strokeWidth={1.75} />, soloGestion: true, permiso: 'ver_personal' },
+    // Coordinadores y su gente, y el cambio de coordinador: solo los jefes del parámetro (asistencia.md §135).
+    { ruta: '/equipo/coordinadores', label: 'Coordinadores', icono: <Network size={14} strokeWidth={1.75} />, soloGestion: true, permiso: 'ver_coordinadores' }
 ];
 
 const SelectorVistaEquipo = () => {
