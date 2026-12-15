@@ -475,6 +475,8 @@ export const workforceHorarioService = {
     // Excel de los horarios (§68): sin campania_id, todas las campañas. Máximo 31 días.
     // Quién no tiene horario (§70): por campaña, centro de costo y persona. Sin campania_id, todas. Máximo 31 días.
     getSinHorario: (params) => api.get('/asistencia/workforce/horarios/sin-horario', { params }),
+    // Hora de entrada y salida del personal que se mide solo por biométrico (§136): desde, hasta y campania_id opcional.
+    descargarEntradasBiometrico: (params) => api.get('/asistencia/workforce/biometrico/excel', { params, responseType: 'blob', timeout: 180000 }),
     descargarExcel: (params) => api.get('/asistencia/workforce/horarios/excel', { params, responseType: 'blob', timeout: 180000 }),
     getCentros: (campaniaId) => api.get('/asistencia/workforce/horarios/centros', { params: campaniaId ? { campania_id: campaniaId } : {} }),
     asignar: (data) => api.post('/asistencia/workforce/horarios', data),

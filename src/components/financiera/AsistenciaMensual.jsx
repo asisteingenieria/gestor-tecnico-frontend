@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Users, Clock, CalendarX, Download, BarChart3, Search, X, Timer, ClipboardList, CalendarRange, Building2, ChevronRight } from 'lucide-react';
+import { Users, Clock, CalendarX, Download, Fingerprint, BarChart3, Search, X, Timer, ClipboardList, CalendarRange, Building2, ChevronRight } from 'lucide-react';
 import { EncabezadoVista, Mosaicos, Mosaico, PanelVista, CargandoVista, VistaVacia, TONO } from '../ui';
 import { financieraService } from '../../services/api';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
@@ -20,6 +20,7 @@ import { KpisHistorico, SelectorMes } from '../asistencia/KpisHistorico';
 import EstadisticaEmpleadoModal from '../asistencia/EstadisticaEmpleadoModal';
 import EstadisticasCentroCosto from '../asistencia/EstadisticasCentroCosto';
 import GrillaHistorico from '../asistencia/GrillaHistorico';
+import ModalEntradasBiometrico from '../workforce/ModalEntradasBiometrico';
 
 // Reporte de asistencia para financiera/admin (asistencia.md §35-§36): estadísticas comparativas por
 // campaña de toda la organización. "Ver detalle" abre una ventana con el detalle completo de la
@@ -109,6 +110,9 @@ const AsistenciaMensual = () => {
     const filaCampania = porCampania.find((c) => String(c.idcampania) === campaniaId);
 
     const [descargando, setDescargando] = useState(false);
+    // Workforce: entradas y salidas del personal que se mide solo por biométrico (§136).
+    const { isWorkforce } = useAuth();
+    const [modalBiometrico, setModalBiometrico] = useState(false);
     // Excel del servidor: comparativo por campaña, todos los empleados y cada día (de la campaña abierta, o de todas).
     const descargarExcel = async () => {
         setDescargando(true);
@@ -139,7 +143,16 @@ const AsistenciaMensual = () => {
                     title={campaniaId ? 'Campaña abierta: resumen, empleados y cada día del mes' : 'Todas las campañas: resumen, empleados y cada día del mes'}>
                     <Download size={15} strokeWidth={2} /> {descargando ? 'Descargando…' : 'Descargar Excel'}
                 </button>
+                {isWorkforce && (
+                    <button type="button" className="ai-monitor-btn" onClick={() => setModalBiometrico(true)}
+                        title="Hora de entrada y salida del personal que se mide solo por biométrico, por campaña o todas, en un rango de fechas">
+                        <Fingerprint size={15} strokeWidth={2} /> Entradas biométrico
+                    </button>
+                )}
             </EncabezadoVista>
+            {modalBiometrico && (
+                <ModalEntradasBiometrico campanias={campanias} campaniaInicial={campaniaId} onClose={() => setModalBiometrico(false)} />
+            )}
 
             {loading && !datos ? (
                 <CargandoVista />
