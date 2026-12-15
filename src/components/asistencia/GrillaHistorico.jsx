@@ -34,6 +34,8 @@ function tituloDia(e, fecha, celda, visual, extra) {
     const partes = [nombrePropio(e.nombre), fechaLarga(fecha), visual.label];
     if (celda?.minutos_tarde > 0) partes.push(`+${tardeExacto(celda.segundos_tarde, celda.minutos_tarde)}`);
     if (celda?.hora_entrada) partes.push(`entró ${celda.hora_entrada}`);
+    // Paso por el molinete (financiera y Workforce, backend §137): al agente que llegó a la sede antes de conectarse a AsisLock.
+    if (celda?.hora_molinete && celda.hora_molinete !== celda.hora_entrada) partes.push(`molinete ${celda.hora_molinete}`);
     if (celda?.novedad && celda.estado !== 'novedad') partes.push(`Novedad RRHH: ${celda.novedad.tipo}`);
     if (celda?.novedad_asistencia) partes.push(textoNovedadAprobada(celda.novedad_asistencia));
     return partes.join(' · ') + (extra || '') + ' · clic para ver la trazabilidad';

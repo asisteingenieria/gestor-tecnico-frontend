@@ -268,13 +268,14 @@ const EquipoAsistencia = ({ financiera = false }) => {
             primeraMayuscula(e.campania || ''), e.centro_costo || '', e.jefe_area ? nombrePropio(e.jefe_area) : '', textoTurno(e.turno),
             MODALIDAD_INGRESO[modalidadIngreso(e)]?.label || '',
             e.asislock?.primer_login ? formatearHora12(e.asislock.primer_login) : '',
+            e.primer_molinete ? formatearHora12(e.primer_molinete) : '',
             textoConexion(e.asislock) || '',
             textoLlegada(e), formatearDuracion(e.minutos_trabajados), (noAsistioPorNovedad(e) ? `Novedad: ${e.novedad.tipo}` : ESTADO_LABEL[estadoVista(e)] || e.estado),
             otrasAlertas(e).map((a) => ALERTA_LABEL[a] || a).join(', ')
         ]);
         descargarCsv(
             financiera ? 'asistencia_en_vivo.csv' : 'equipo_hoy.csv',
-            ['Empleado', 'Cédula', 'Cargo', 'Campaña', 'Centro de costo', 'Jefe de área', 'Turno', 'Ingreso', 'Primer login AsisLock', 'AsisLock', 'Llegada', 'Tiempo hoy', 'Estado', 'Alertas'],
+            ['Empleado', 'Cédula', 'Cargo', 'Campaña', 'Centro de costo', 'Jefe de área', 'Turno', 'Ingreso', 'Primer login AsisLock', 'Primer registro molinete', 'AsisLock', 'Llegada', 'Tiempo hoy', 'Estado', 'Alertas'],
             filas
         );
     };
@@ -416,7 +417,7 @@ const EquipoAsistencia = ({ financiera = false }) => {
                         return (
                             <tr key={emp.users_company_id} onClick={() => navigate(rutaDetalle(emp))}
                                 title={`${nombrePropio(emp.nombre)} · CC ${emp.cedula} — ver el detalle de hoy`}>
-                                <CeldaLogin emp={emp} />
+                                <CeldaLogin emp={emp} conMolinete={financiera || otroAlcance} />
                                 <td className="ai-monitor-nombre">
                                     <span>
                                         <AvatarVista />

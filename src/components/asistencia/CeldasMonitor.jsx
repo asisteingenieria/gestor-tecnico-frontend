@@ -7,16 +7,29 @@ import { tardeExacto } from '../../utils/llegadaAsistencia';
 // Celdas del monitor en vivo compartidas por MonitorEquipo (coordinador) y EquipoAsistencia (jefes y financiera).
 
 // Hora del login con la pastilla roja "Tarde +mm:ss" si llegó tarde.
-export const CeldaLogin = ({ emp }) => (
-    <td className="ai-monitor-centro ai-monitor-login">
-        {hora24(horaLoginDe(emp)) || '—'}
-        {emp.minutos_tarde > 0 && (
-            <span className="ai-monitor-tarde" title={`Llegó ${tardeExacto(emp.segundos_tarde, emp.minutos_tarde)} tarde a su turno de las ${(emp.turno?.hora_entrada || '').slice(0, 5)}`}>
-                Tarde +{tardeExacto(emp.segundos_tarde, emp.minutos_tarde)}
-            </span>
-        )}
-    </td>
-);
+// `conMolinete` (financiera, Workforce y quien ve todas las campañas, backend §137): al agente, cuya entrada es el
+// primer login de AsisLock, se le muestra también a qué hora pasó el molinete; resaltado si fue antes del login.
+export const CeldaLogin = ({ emp, conMolinete = false }) => {
+    const login = horaLoginDe(emp);
+    const molinete = conMolinete && usaAsislock(emp) ? emp.primer_molinete : null;
+    const antes = molinete && (!login || new Date(molinete) < new Date(login));
+    return (
+        <td className="ai-monitor-centro ai-monitor-login">
+            {hora24(login) || '—'}
+            {emp.minutos_tarde > 0 && (
+                <span className="ai-monitor-tarde" title={`Llegó ${tardeExacto(emp.segundos_tarde, emp.minutos_tarde)} tarde a su turno de las ${(emp.turno?.hora_entrada || '').slice(0, 5)}`}>
+                    Tarde +{tardeExacto(emp.segundos_tarde, emp.minutos_tarde)}
+                </span>
+            )}
+            {molinete && (
+                <span className="ai-monitor-molinete" style={{ display: 'block', fontSize: 11, fontWeight: antes ? 600 : 400, color: antes ? 'var(--info, #2563eb)' : 'var(--text-muted)' }}
+                    title={`Pasó el molinete a las ${hora24(molinete)}${login ? '; su entrada es el primer login de AsisLock' : ' y aún no se conecta a AsisLock'}`}>
+                    Molinete {hora24(molinete)}
+                </span>
+            )}
+        </td>
+    );
+};
 
 export const CeldaTiempoTotal = ({ total }) => (
     <td className="ai-monitor-centro">
