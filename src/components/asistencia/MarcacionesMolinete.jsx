@@ -19,7 +19,9 @@ const MOTIVO_TEXTO = {
     fuera_de_orden: 'Fuera de orden',
     hora_futura: 'Hora futura',
     demasiado_antiguo: 'Demasiado antigua',
-    hora_invalida: 'Hora inválida'
+    hora_invalida: 'Hora inválida',
+    // Agente (backend §137): su paso por el molinete se ve, pero no abre la jornada (su entrada es el login de AsisLock).
+    no_staff: 'Informativo · no abre la jornada'
 };
 
 const SENTIDO_TEXTO = { entrada: 'Entrada', salida: 'Salida', desconocido: '—' };
@@ -58,7 +60,7 @@ const MarcacionesMolinete = ({ molinete }) => {
                                     {m.lector && <span className="ai-muted" style={{ marginLeft: 6, fontSize: 12 }}>{m.lector}</span>}
                                 </td>
                                 <td>
-                                    <span className={`ai-badge ${m.resultado === 'registrado' ? 'ai-badge--neutral' : 'ai-badge--warning'}`}>
+                                    <span className={`ai-badge ${m.resultado === 'registrado' || m.motivo === 'no_staff' ? 'ai-badge--neutral' : 'ai-badge--warning'}`}>
                                         {textoResultado(m)}
                                     </span>
                                 </td>
