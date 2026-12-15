@@ -41,6 +41,9 @@ const Overline = ({ children }) => (
     <p className="ai-overline" style={{ margin: '18px 0 10px' }}>{children}</p>
 );
 
+// Estados del historial de cambios de coordinador (backend asistencia.md §135).
+const ESTADO_CAMBIO_COORDINADOR = { aplicado: 'Aplicado', programado: 'Programado', cancelado: 'Cancelado', descartado: 'No se aplicó' };
+
 const TAB_DOCUMENTOS = 'Documentos';
 // Documentos: el expediente por carpetas (097), los dos PDF del empleado (088) y, si llegó de Hydra,
 // los de contratación (087).
@@ -59,6 +62,8 @@ const EmpleadoDrawer = ({ isOpen, onClose, empleadoId, onEditar, onRetiro, onTra
     const [novedades, setNovedades] = useState(null);
     const [traspasos, setTraspasos] = useState(null);
     const [retiro, setRetiro] = useState(null);
+    // Historial de jefe inmediato: cambios de coordinador que hizo el jefe desde Equipo (backend asistencia.md §135).
+    const [cambiosCoordinador, setCambiosCoordinador] = useState([]);
     const [documentosHydra, setDocumentosHydra] = useState(null);
     const [documentos, setDocumentos] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -73,20 +78,22 @@ const EmpleadoDrawer = ({ isOpen, onClose, empleadoId, onEditar, onRetiro, onTra
             try {
                 setLoading(true);
                 setError('');
-                const [empRes, catRes, actRes, retiroRes, docsRes, documentosRes] = await Promise.all([
+                const [empRes, catRes, actRes, retiroRes, docsRes, documentosRes, cambiosRes] = await Promise.all([
                     api.get(`/users-company/${empleadoId}`),
                     api.get('/users-company/catalogos'),
                     api.get(`/users-company/${empleadoId}/activos`),
                     userCompanyService.getRetiro(empleadoId).catch(() => ({ data: { retiro: null } })),
                     // Exclusivo de RRHH/financiera: para otros roles responde 403 y la pestaña no aparece.
                     contratacionHydraService.getDocumentosEmpleado(empleadoId).catch(() => ({ data: null })),
-                    userCompanyService.getDocumentos(empleadoId).catch(() => ({ data: { documentos: null } }))
+                    userCompanyService.getDocumentos(empleadoId).catch(() => ({ data: { documentos: null } })),
+                    userCompanyService.getCambiosCoordinador(empleadoId).catch(() => ({ data: { historial: [] } }))
                 ]);
                 if (cancelado) return;
                 setEmpleado(empRes.data.empleado);
                 setCatalogos(catRes.data.catalogos);
                 setActivos(actRes.data.activos || []);
                 setRetiro(retiroRes.data.retiro || null);
+                setCambiosCoordinador(cambiosRes.data.historial || []);
                 setDocumentosHydra(docsRes.data?.desde_hydra ? docsRes.data : null);
                 setDocumentos(documentosRes.data.documentos || null);
 
@@ -308,6 +315,24 @@ const EmpleadoDrawer = ({ isOpen, onClose, empleadoId, onEditar, onRetiro, onTra
                                             icon={KeyRound}
                                             etiqueta={primeraMayuscula(r.tipo_recurso_nombre)}
                                             valor={[r.identificador, formatearFecha(r.fecha_entrega)].filter(Boolean).join(' · ') || 'Entregado'}
+                                        />
+                                    ))}
+                                </>
+                            )}
+
+                            {cambiosCoordinador.length > 0 && (
+                                <>
+                                    <Overline>Cambios de coordinador</Overline>
+                                    {cambiosCoordinador.map(c => (
+                                        <Dl
+                                            key={c.id}
+                                            icon={UserPlus2}
+                                            etiqueta={`${formatearFecha(c.fecha_efectiva)} · ${ESTADO_CAMBIO_COORDINADOR[c.estado] || c.estado}`}
+                                            valor={[
+                                                `${c.jefe_anterior ? nombrePropio(c.jefe_anterior) : 'Sin jefe inmediato'} → ${nombrePropio(c.jefe_nuevo || '')}`,
+                                                c.realizado_por ? `por ${nombrePropio(c.realizado_por)}` : null,
+                                                c.nota
+                                            ].filter(Boolean).join(' · ')}
                                         />
                                     ))}
                                 </>
