@@ -346,3 +346,8 @@ button.hist-kpi:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px;
 [data-theme="dark"] .hist-resaltando .hist-celda .hist-est.hist-est--resaltado { box-shadow: 0 0 0 2px #93c5fd; }
 .hist-resaltado-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: 999px; background: #12295a; color: #fff; font-weight: 600; }
 .hist-resaltado-chip button { border: 0; background: rgba(255,255,255,.18); color: inherit; border-radius: 999px; padding: 1px 8px; cursor: pointer; font: inherit; font-weight: 600; }
+
+/* Hora de llegada debajo del estado también en la columna angosta (§143). */
+.hist-compacta .hist-celda > .hist-est { height: 36px; gap: 1px; }
+.hist-compacta .hist-est .hist-l2 { font-size: 9.5px; line-height: 1.1; }
+.hist-celda--estrecha > .hist-est .hist-l2 { font-size: 8.5px; letter-spacing: -0.02em; }
