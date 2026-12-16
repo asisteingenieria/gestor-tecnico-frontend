@@ -335,6 +335,8 @@ export const asistenciaService = {
     getMiAjusteMolinete: () => api.get('/asistencia/mi-jornada/molinete/ajuste'),
     ajustarMiPrimeraMarcacion: (fecha, cedula) => api.post('/asistencia/mi-jornada/molinete/primera-marcacion', { fecha, ...(cedula ? { cedula } : {}) }),
     getMisHorasExtra: (params = {}) => api.get('/asistencia/mis-horas-extra', { params }),
+    // Horas extra de su equipo y su centro de costo, solo consulta, para el coordinador (backend asistencia.md §147).
+    getHorasExtraVistaEquipo: () => api.get('/asistencia/equipo/horas-extra'),
     // Consulta del equipo (§57): coordinadores, jefes de área y directores. { puede_ver, puede_gestionar }
     getPermisosEquipo: () => api.get('/asistencia/equipo/permisos'),
     // Historial de novedades de RRHH del equipo (§56)
@@ -381,6 +383,9 @@ export const asistenciaService = {
     getHorarios: (params = {}) => api.get('/asistencia/horarios', { params }),
     // Cambios, intercambios, libres y horas extra de la semana, para la grilla de Horarios (§108).
     getMarcasHorarios: (params = {}) => api.get('/asistencia/horarios/marcas', { params }),
+    // Horarios del equipo en solo consulta, para el coordinador (backend asistencia.md §146).
+    getHorariosVistaEquipo: (params) => api.get('/asistencia/equipo/horarios', { params }),
+    getMarcasHorariosVistaEquipo: (params) => api.get('/asistencia/equipo/horarios/marcas', { params }),
     // Quién no tiene horario en todas las campañas, solo para quien las consulta todas (Director de Tecnología, §123).
     getSinHorarioTodas: (params) => api.get('/asistencia/horarios/sin-horario', { params }),
     asignarHorarios: (data) => api.post('/asistencia/horarios', data),
@@ -437,6 +442,8 @@ export const cambioTurnoService = {
     getHorarios: (empleados, desde, hasta) => api.get('/asistencia/cambios-turno/horarios', { params: { empleados: empleados.join(','), desde, hasta } }),
     solicitar: (data) => api.post('/asistencia/cambios-turno', data),
     getMias: () => api.get('/asistencia/cambios-turno/mias'),
+    // Las de su centro de costo, solo consulta (§147).
+    getDelCentro: () => api.get('/asistencia/cambios-turno/centro'),
     getBandeja: (params = {}) => api.get('/asistencia/cambios-turno/bandeja', { params }),
     aprobar: (id, data = {}) => api.put(`/asistencia/cambios-turno/${id}/aprobar`, data),
     aprobarVarias: (ids, comentario) => api.put('/asistencia/cambios-turno/aprobar-varias', { ids, comentario }, { timeout: 180000 }),

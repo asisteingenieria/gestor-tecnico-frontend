@@ -678,6 +678,8 @@ function App() {
               {/* Coordinadores (jefe inmediato): consulta de su equipo, sin gestión (asistencia.md §57); "Hoy" es el monitor tipo planta telefónica (§60). */}
               <Route path="asistencia/equipo" element={<EmpleadoRoute><MonitorEquipo /></EmpleadoRoute>} />
               <Route path="asistencia/equipo/mes" element={<EmpleadoRoute><EquipoMensual /></EmpleadoRoute>} />
+              <Route path="asistencia/equipo/horarios" element={<EmpleadoRoute><GestionHorarios vistaEquipo /></EmpleadoRoute>} />
+              <Route path="asistencia/equipo/horas-extra" element={<EmpleadoRoute><HorasExtra vistaEquipo /></EmpleadoRoute>} />
               <Route path="asistencia/equipo/novedades" element={<EmpleadoRoute><NovedadesEquipo vistaEquipo /></EmpleadoRoute>} />
               <Route path="asistencia/equipo/vacaciones" element={<EmpleadoRoute><PasivoVacacional vistaEquipo /></EmpleadoRoute>} />
               {/* Retiros de Claro: solo el jefe que gestiona, en /operaciones (§61). */}

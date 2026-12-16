@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarClock, CalendarOff, ArrowLeftRight, Check, X, Plus, Search, ArrowRight, Clock3, CheckCircle2, XCircle, Inbox, Send, ListChecks, Download, Loader2 } from 'lucide-react';
+import { CalendarClock, CalendarOff, ArrowLeftRight, Check, X, Plus, Search, ArrowRight, Clock3, CheckCircle2, XCircle, Inbox, Send, ListChecks, Download, Loader2, Building2 } from 'lucide-react';
 import { guardarRespuesta, mensajeDeErrorBlob } from '../../utils/descargaExcel';
-import { cambioTurnoService } from '../../services/api';
+import { cambioTurnoService, asistenciaService } from '../../services/api';
 import { escucharAsistencia } from '../../utils/socketAsistencia';
 import { avisarCambioContadores } from '../../utils/eventosAsistencia';
 import { formatearFecha } from '../../utils/fecha';
@@ -639,6 +639,10 @@ const CambiosTurno = ({ financiera = false }) => {
     const [bandeja, setBandeja] = useState([]);
     const [mias, setMias] = useState([]);
     const [todas, setTodas] = useState([]);
+    // Coordinador (§147): las novedades de su centro de costo, solo consulta, y el filtro por quien las pidió.
+    const [centro, setCentro] = useState([]);
+    const [verCentro, setVerCentro] = useState(false);
+    const [coordinador, setCoordinador] = useState('');
     const [filtro, setFiltro] = useState(financiera ? '' : 'pendiente');
     const [busqueda, setBusqueda] = useState('');
     const [tipo, setTipo] = useState('');
@@ -673,12 +677,18 @@ const CambiosTurno = ({ financiera = false }) => {
             setPermisos(p);
             const aprueba = p.puede_aprobar || p.puede_aprobar_novedades;
             setTab((t) => t || (aprueba ? 'bandeja' : 'mias'));
-            const [b, m] = await Promise.all([
+            // ver_campania = coordinador con centro de costo (§101): ve las de su centro.
+            const pe = await asistenciaService.getPermisosEquipo().then((r) => r.data).catch(() => ({}));
+            const conCentro = Boolean(pe.ver_campania);
+            const [b, m, c] = await Promise.all([
                 aprueba ? cambioTurnoService.getBandeja() : Promise.resolve({ data: [] }),
-                p.puede_solicitar ? cambioTurnoService.getMias() : Promise.resolve({ data: [] })
+                p.puede_solicitar ? cambioTurnoService.getMias() : Promise.resolve({ data: [] }),
+                conCentro ? cambioTurnoService.getDelCentro() : Promise.resolve({ data: [] })
             ]);
             setBandeja(b.data);
             setMias(m.data);
+            setCentro(c.data);
+            setVerCentro(conCentro);
         } catch (err) {
             setMensaje(err.response?.data?.message || 'No se pudieron cargar las solicitudes');
         } finally {
@@ -689,7 +699,13 @@ const CambiosTurno = ({ financiera = false }) => {
     useEffect(() => { cargar(); }, [cargar]);
     useEffect(() => escucharAsistencia('asistencia:notificacion', cargar), [cargar]);
 
-    const fuente = tab === 'bandeja' ? bandeja : tab === 'mias' ? mias : todas;
+    // En "Mi centro de costo", el filtro por coordinador va antes de los mosaicos para que cuenten lo de ese coordinador.
+    const fuente = useMemo(() => {
+        if (tab === 'centro') return centro.filter((s) => !coordinador || s.solicitante === coordinador);
+        return tab === 'bandeja' ? bandeja : tab === 'mias' ? mias : todas;
+    }, [tab, centro, coordinador, bandeja, mias, todas]);
+    const coordinadores = useMemo(() => [...new Set(centro.map((s) => s.solicitante).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'es')), [centro]);
     const visibles = useMemo(() => {
         const q = normalizarNombre(busqueda);
         return fuente.filter((s) => (!filtro || s.estado === filtro) && (!tipo || s.tipo === tipo) && (!q || [s.solicitante, s.aprobador, ...s.dias.map((d) => d.empleado)]
@@ -727,7 +743,8 @@ const CambiosTurno = ({ financiera = false }) => {
 
     const tabs = [
         ...(permisos?.puede_aprobar || permisos?.puede_aprobar_novedades ? [{ id: 'bandeja', label: 'Por aprobar', icono: Inbox, count: bandeja.filter((s) => s.estado === 'pendiente').length }] : []),
-        ...(permisos?.puede_solicitar ? [{ id: 'mias', label: 'Mis solicitudes', icono: Send, count: mias.filter((s) => s.estado === 'pendiente').length }] : [])
+        ...(permisos?.puede_solicitar ? [{ id: 'mias', label: 'Mis solicitudes', icono: Send, count: mias.filter((s) => s.estado === 'pendiente').length }] : []),
+        ...(verCentro ? [{ id: 'centro', label: 'Mi centro de costo', icono: Building2, count: centro.filter((s) => s.estado === 'pendiente').length }] : [])
     ];
     const cuenta = (e) => fuente.filter((s) => s.estado === e).length;
     const filtrarEstado = (e) => setFiltro((actual) => (actual === e ? '' : e));
@@ -780,6 +797,12 @@ const CambiosTurno = ({ financiera = false }) => {
                             <option value="">Todos los tipos</option>
                             {Object.entries(TIPO_LABEL).map(([valor, texto]) => <option key={valor} value={valor}>{texto}</option>)}
                         </select>
+                        {tab === 'centro' && (
+                            <select className="ai-input ai-monitor-select" value={coordinador} onChange={(e) => setCoordinador(e.target.value)} aria-label="Coordinador que la pidió">
+                                <option value="">Todos los coordinadores ({coordinadores.length})</option>
+                                {coordinadores.map((c) => <option key={c} value={c}>Pedidas por {nombrePropio(c)}</option>)}
+                            </select>
+                        )}
                         {tabs.length > 1 && (
                             <div className="ai-seg" role="tablist" aria-label="Bandeja">
                                 {tabs.map((t) => (
