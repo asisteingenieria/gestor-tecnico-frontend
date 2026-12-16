@@ -3,10 +3,9 @@ import { useSearchParams } from 'react-router-dom';
 import { Users, Clock, CalendarX, Download, Fingerprint, MonitorSmartphone, BarChart3, Search, X, Timer, ClipboardList, CalendarRange, Building2, ChevronRight } from 'lucide-react';
 import { EncabezadoVista, Mosaicos, Mosaico, PanelVista, CargandoVista, VistaVacia, TONO } from '../ui';
 import { financieraService } from '../../services/api';
-import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
+import { primeraMayuscula } from '../../utils/formatoRRHH';
 import { SelectoresCentroCargo } from '../asistencia/FiltroCentroCargo';
 import { useFiltroCentroCargo, SIN_CARGO } from '../../hooks/useFiltroCentroCargo';
-import { descargarCsv } from '../../utils/csv';
 import { guardarRespuesta, mensajeDeErrorBlob } from '../../utils/descargaExcel';
 import { useAuth } from '../../context/AuthContext';
 
@@ -14,7 +13,6 @@ import { useAuth } from '../../context/AuthContext';
 const useRutaTrazabilidad = () => (useAuth().isWorkforce ? '/workforce/asistencia/trazabilidad' : '/recursos-humanos/trazabilidad');
 import { periodoActual, nombrePeriodo } from '../../utils/reporteHorasExtra';
 import { escucharCambiosEmpleados } from '../../utils/socketAsistencia';
-import { tardeExacto } from '../../utils/llegadaAsistencia';
 import { totalesDeEmpleados } from '../../utils/historicoVisual';
 import { KpisHistorico, SelectorMes } from '../asistencia/KpisHistorico';
 import EstadisticaEmpleadoModal from '../asistencia/EstadisticaEmpleadoModal';
@@ -34,9 +32,6 @@ function textoTurno(turno) {
     const horas = `${String(turno.hora_entrada).slice(0, 5)}–${String(turno.hora_salida).slice(0, 5)}`;
     return turno.plantilla ? `${turno.plantilla} · ${horas}` : horas;
 }
-
-// Tipos de novedad de RRHH que tuvo la persona en el mes (para el distintivo y el CSV, §71).
-const tiposNovedad = (e) => [...new Set((e.dias || []).filter((d) => d.novedad).map((d) => d.novedad.tipo))];
 
 const hFmt = (min) => `${((Number(min) || 0) / 60).toLocaleString('es-CO', { maximumFractionDigits: 1 })} h`;
 
@@ -254,6 +249,7 @@ const AsistenciaMensual = () => {
                     nombre={campania?.nombre || filaCampania?.campania || campanias.find((c) => String(c.idcampania) === campaniaId)?.nombre}
                     fila={filaCampania}
                     campania={campania}
+                    campaniaId={campaniaId}
                     loading={loading}
                     onClose={() => cambiar('campania', '')}
                 />
@@ -265,7 +261,7 @@ const AsistenciaMensual = () => {
 const SIN_EMPLEADOS = [];
 
 // Ventana con el detalle completo de una campaña en el mes.
-const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania, loading, onClose }) => {
+const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania, campaniaId, loading, onClose }) => {
     const rutaTrazabilidad = useRutaTrazabilidad();
     const [busqueda, setBusqueda] = useState('');
     // KPI pulsado: resalta esos días en la grilla (§140).
@@ -309,18 +305,18 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
             && (!q || (e.nombre || '').toLowerCase().includes(q) || String(e.documento || '').includes(q)));
     }, [campania, filtroCC.cargo, busqueda]);
 
-    const exportarEmpleados = () => {
-        descargarCsv(
-            `asistencia_${(nombre || 'campania').replace(/\s+/g, '_').toLowerCase()}_${periodo}.csv`,
-            ['Empleado', 'Cédula', 'Cargo', 'Centro de costo', 'Turno', 'Días trab.', 'Ausencias', 'Días con novedad', 'Novedades', 'Días tarde', 'Tiempo tarde', 'Puntualidad %',
-                'H. trabajadas', 'H. extra', 'Baño', 'Break', 'Almuerzo', 'Capacitación'],
-            (campania?.empleados ?? []).map((e) => [
-                nombrePropio(e.nombre), e.documento, primeraMayuscula(e.cargo || ''), e.centro_costo || '', textoTurno(e.turno),
-                e.dias_trabajados, e.ausencias, e.dias_novedad || 0, tiposNovedad(e).join(' / '),
-                e.dias_tarde, e.minutos_tarde > 0 ? tardeExacto(e.segundos_tarde, e.minutos_tarde) : '', e.porcentaje_puntualidad ?? '', hFmt(e.minutos_trabajados), hFmt(e.minutos_extra),
-                hFmt(e.minutos_bano), hFmt(e.minutos_break), hFmt(e.minutos_almuerzo), hFmt(e.minutos_capacitacion)
-            ])
-        );
+    // Excel del mes de esta campaña con la forma de la plantilla de Workforce (backend §141): día a día por empleado,
+    // hojas Agentes y Biométrico, más los resúmenes.
+    const [descargando, setDescargando] = useState(false);
+    const exportarEmpleados = async () => {
+        setDescargando(true);
+        try {
+            guardarRespuesta(await financieraService.exportarResumenMensual(periodo, campaniaId), `asistencia_${periodo}.xlsx`);
+        } catch (err) {
+            window.alert(await mensajeDeErrorBlob(err, 'No se pudo descargar el Excel de asistencia'));
+        } finally {
+            setDescargando(false);
+        }
     };
 
     // Turno de cada día por persona, para el texto de cada cuadro.
@@ -373,8 +369,9 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
                                     </div>
                                     <SelectoresCentroCargo filtro={filtroCC} className="ai-input" style={{ maxWidth: 260 }} />
                                 </div>
-                                <button type="button" className="ai-btn ai-btn--secondary ai-btn--sm" onClick={exportarEmpleados} disabled={campania.empleados.length === 0}>
-                                    <Download size={14} strokeWidth={1.75} /> Exportar empleados
+                                <button type="button" className="ai-btn ai-btn--secondary ai-btn--sm" onClick={exportarEmpleados} disabled={descargando || campania.empleados.length === 0}
+                                    title="Excel del mes día a día por empleado: agentes con AsisLock y biométrico, y personal de solo biométrico">
+                                    <Download size={14} strokeWidth={1.75} /> {descargando ? 'Descargando…' : 'Exportar Excel'}
                                 </button>
                             </div>
 
