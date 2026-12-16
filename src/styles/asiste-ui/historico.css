@@ -333,3 +333,16 @@ button.hist-est { border: 0; padding: 0; font-family: inherit; cursor: pointer; 
    financiera y Workforce— se encogían a alto 0 y no se veían el calendario ni las estadísticas por centro de costo. */
 .ai-modal-body > .hist-panel { flex-shrink: 0; }
 .hist-compacta .hist-col-nombre { width: 200px; min-width: 200px; max-width: 200px; }
+
+/* Resaltar días por estado al pulsar un KPI (§140). */
+button.hist-kpi { border: 0; cursor: pointer; font: inherit; text-align: inherit; transition: transform .12s, opacity .12s, box-shadow .12s; }
+button.hist-kpi:hover { transform: translateY(-1px); }
+button.hist-kpi:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.hist-kpis--filtrando .hist-kpi { opacity: .45; }
+.hist-kpis--filtrando .hist-kpi.is-activo { opacity: 1; box-shadow: 0 0 0 3px #fff, 0 0 0 5px #12295a; }
+[data-theme="dark"] .hist-kpis--filtrando .hist-kpi.is-activo { box-shadow: 0 0 0 3px #0b1220, 0 0 0 5px #93c5fd; }
+.hist-resaltando .hist-celda .hist-est { opacity: .18; filter: saturate(.3); }
+.hist-resaltando .hist-celda .hist-est.hist-est--resaltado { opacity: 1; filter: none; box-shadow: 0 0 0 2px #12295a; }
+[data-theme="dark"] .hist-resaltando .hist-celda .hist-est.hist-est--resaltado { box-shadow: 0 0 0 2px #93c5fd; }
+.hist-resaltado-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: 999px; background: #12295a; color: #fff; font-weight: 600; }
+.hist-resaltado-chip button { border: 0; background: rgba(255,255,255,.18); color: inherit; border-radius: 999px; padding: 1px 8px; cursor: pointer; font: inherit; font-weight: 600; }

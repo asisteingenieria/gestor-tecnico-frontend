@@ -47,6 +47,8 @@ const EquipoMensual = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [busqueda, setBusqueda] = useState('');
+    // KPI pulsado: resalta esos días en la grilla (§140).
+    const [resaltar, setResaltar] = useState(null);
     const [filtroCentro, setFiltroCentro] = useState('');
     const [filtroCargo, setFiltroCargo] = useState('');
     const [agrupar, setAgrupar] = useState('centro_costo');
@@ -186,7 +188,7 @@ const EquipoMensual = () => {
             ) : (
                 <>
                     {/* KPIs del mes en una franja (§106); responden a los filtros. */}
-                    <KpisHistorico t={totales} enCurso={periodo === periodoActual()} />
+                    <KpisHistorico t={totales} enCurso={periodo === periodoActual()} resaltar={resaltar} onResaltar={setResaltar} />
 
                     <div className="hist-filtros">
                         <CampoBusqueda value={busqueda} onChange={setBusqueda} />
@@ -213,7 +215,7 @@ const EquipoMensual = () => {
                             periodo={periodo} hoy={hoy} grupos={grupos}
                             etiquetaGrupo={(n) => (agrupar === 'cargo' ? primeraMayuscula(n) : n)}
                             subtitulo={detalle}
-                            onNombre={abrirEstadistica} pedido={pedidoSemana}
+                            onNombre={abrirEstadistica} pedido={pedidoSemana} resaltar={resaltar} onResaltar={setResaltar}
                             hrefDia={(e, fecha) => `${baseEquipo}/equipo/${e.users_company_id}/trazabilidad?fecha=${fecha}${sufijoAlcance(alcance, '&')}`}
                         />
                     )}

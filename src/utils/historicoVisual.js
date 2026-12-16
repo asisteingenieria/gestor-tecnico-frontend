@@ -263,3 +263,29 @@ export function fondoCalor(porcentaje) {
     const v = Math.min(1, Math.max(0, (Number(porcentaje) || 0) / 100));
     return `rgba(214, 60, 50, ${Math.round((0.08 + v * 0.57) * 1000) / 1000})`;
 }
+
+/**
+ * Resaltar en la grilla los días de un estado al pulsar su KPI (asistencia.md §140). `filtro` = id del KPI.
+ * Hoy en turno cuenta como puntual o tarde según cómo llegó.
+ */
+export const RESALTADOS = {
+    puntual: 'Puntual', trabajado: 'Días trabajados', ausente: 'Ausencias', novedad: 'Novedad RRHH',
+    descanso: 'Descanso y libre', tarde: 'Llegó tarde', extra: 'Con horas extra'
+};
+
+export function coincideResaltado(dia, filtro) {
+    if (!dia || !filtro || dia.estado === 'programado') return false;
+    const v = estadoBase(dia);
+    const puntual = v.estilo === 'puntual' || (v.estilo === 'turno' && !v.tarde);
+    const tarde = v.estilo === 'tarde' || (v.estilo === 'turno' && v.tarde);
+    switch (filtro) {
+        case 'puntual': return puntual;
+        case 'tarde': return tarde;
+        case 'trabajado': return puntual || tarde;
+        case 'ausente': return v.estilo === 'ausente';
+        case 'novedad': return v.estilo === 'novedad';
+        case 'descanso': return v.estilo === 'descanso' || v.estilo === 'libre';
+        case 'extra': return Number(dia.minutos_extra) > 0;
+        default: return false;
+    }
+}

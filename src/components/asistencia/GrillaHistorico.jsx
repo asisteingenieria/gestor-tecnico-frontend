@@ -5,7 +5,7 @@ import { nombrePropio } from '../../utils/formatoRRHH';
 import { tardeExacto } from '../../utils/llegadaAsistencia';
 import { textoNovedadAprobada } from '../../utils/novedadesAsistencia';
 import { semanasDelMes, CATEGORIAS_DIA, estadisticaDias, diasDeSemana } from '../../utils/historicoSemanas';
-import { estadoVisual, lineasDia, resumenSemanaCerrada, iniciales, ANCHO_ESTRECHO, ANCHO_DOS_LINEAS } from '../../utils/historicoVisual';
+import { estadoVisual, lineasDia, resumenSemanaCerrada, iniciales, ANCHO_ESTRECHO, ANCHO_DOS_LINEAS, coincideResaltado, RESALTADOS } from '../../utils/historicoVisual';
 
 const ANCHO_NOMBRE = 240;
 // En la vista compacta (mes cerrado) la columna de nombres se angosta para que quepan los 30 días.
@@ -105,8 +105,10 @@ const Leyenda = () => {
  * `subtitulo(e)` = la línea bajo el nombre, `tituloExtra(e, fecha)` = texto que se suma al del día (p. ej. el turno),
  * `onNombre(e, boton)` = clic en el nombre (su estadística; el botón recibe el foco al cerrarla).
  * `pedido` = { periodo, lunes, t }: abrir esa semana y llevar la vista hasta ella (clic en el mapa de calor).
+ * `resaltar` = id del KPI pulsado (puntual, tarde, ausente…, §140): esos días quedan resaltados y el resto atenuado,
+ * también en las semanas cerradas; `onResaltar(null)` lo quita desde la barra.
  */
-const GrillaHistorico = ({ periodo, hoy, grupos, hrefDia, subtitulo, tituloExtra, onNombre, etiquetaGrupo = (n) => n, titulo = 'Calendario del mes', pedido }) => {
+const GrillaHistorico = ({ periodo, hoy, grupos, hrefDia, subtitulo, tituloExtra, onNombre, etiquetaGrupo = (n) => n, titulo = 'Calendario del mes', pedido, resaltar = null, onResaltar }) => {
     const semanas = useMemo(() => semanasDelMes(periodo), [periodo]);
     const actual = semanaDeHoy(semanas, hoy);
     const todasAbiertas = useMemo(() => new Set(semanas.map((s) => s.lunes)), [semanas]);
@@ -185,6 +187,10 @@ const GrillaHistorico = ({ periodo, hoy, grupos, hrefDia, subtitulo, tituloExtra
 
     const columnas = 1 + semanas.reduce((a, s) => a + (abiertas.has(s.lunes) ? s.enMes.length : 1), 0) + 2;
     const conGrupos = grupos.some((g) => g.nombre);
+    // Cuántos días resaltados hay en toda la vista (las personas filtradas, hasta hoy).
+    const totalResaltados = useMemo(() => (resaltar
+        ? grupos.reduce((a, g) => a + g.empleados.reduce((b, e) => b + (e.dias || []).filter((d) => d.fecha <= hoy && coincideResaltado(d, resaltar)).length, 0), 0)
+        : 0), [grupos, resaltar, hoy]);
 
     return (
         <section className="hist-panel" aria-label={titulo} ref={panelRef} style={{ scrollMarginTop: 12 }}>
@@ -203,11 +209,17 @@ const GrillaHistorico = ({ periodo, hoy, grupos, hrefDia, subtitulo, tituloExtra
                         <button type="button" className="hist-btn" onClick={() => setCerrados(new Set(grupos.map((g) => g.nombre)))} disabled={cerrados.size === grupos.length}>Contraer todos</button>
                     </>
                 )}
-                <span style={{ marginLeft: 'auto' }}>Clic en una semana para abrirla o cerrarla · en un nombre, su estadística · en un día, su trazabilidad</span>
+                {resaltar && (
+                    <span className="hist-resaltado-chip" role="status">
+                        Resaltando: {RESALTADOS[resaltar]} · {totalResaltados.toLocaleString('es-CO')} {totalResaltados === 1 ? 'día' : 'días'}
+                        {onResaltar && <button type="button" onClick={() => onResaltar(null)} aria-label="Quitar el resaltado">✕ Quitar</button>}
+                    </span>
+                )}
+                <span style={{ marginLeft: 'auto' }}>Clic en un KPI para resaltar sus días · en una semana para abrirla o cerrarla · en un nombre, su estadística · en un día, su trazabilidad</span>
             </div>
 
             <div className="hist-scroll" ref={scrollRef}>
-                <table className={`hist-tabla${compacta ? ' hist-compacta' : ''}`}>
+                <table className={`hist-tabla${compacta ? ' hist-compacta' : ''}${resaltar ? ' hist-resaltando' : ''}`}>
                     <thead>
                         <tr className="hist-fila-semanas">
                             <th rowSpan={2} className="hist-col-nombre" style={{ width: anchoNombre, minWidth: anchoNombre, maxWidth: anchoNombre }}>Empleado</th>
@@ -281,7 +293,7 @@ const GrillaHistorico = ({ periodo, hoy, grupos, hrefDia, subtitulo, tituloExtra
                                     {!cerrado && g.empleados.map((e) => (
                                         <FilaPersona key={e.users_company_id} e={e} semanas={semanas} abiertas={abiertas} hoy={hoy} anchoPastilla={anchoPastilla}
                                             banda={banda} sub={subtitulo?.(e)} hrefDia={hrefDia} tituloExtra={tituloExtra}
-                                            onNombre={onNombre} alternarSemana={alternarSemana} />
+                                            onNombre={onNombre} alternarSemana={alternarSemana} resaltar={resaltar} />
                                     ))}
                                 </React.Fragment>
                             );
@@ -293,7 +305,7 @@ const GrillaHistorico = ({ periodo, hoy, grupos, hrefDia, subtitulo, tituloExtra
     );
 };
 
-const FilaPersona = ({ e, semanas, abiertas, hoy, anchoPastilla, banda, sub, hrefDia, tituloExtra, onNombre, alternarSemana }) => {
+const FilaPersona = ({ e, semanas, abiertas, hoy, anchoPastilla, banda, sub, hrefDia, tituloExtra, onNombre, alternarSemana, resaltar }) => {
     const mapa = Object.fromEntries((e.dias || []).map((d) => [d.fecha, d]));
     const mes = estadisticaDias(e.dias || [], hoy);
     return (
@@ -316,12 +328,17 @@ const FilaPersona = ({ e, semanas, abiertas, hoy, anchoPastilla, banda, sub, hre
                     const desglose = futura
                         ? (r.est.programados ? `${r.est.programados} día${r.est.programados === 1 ? '' : 's'} con novedad aprobada` : 'todavía no llega')
                         : (CATEGORIAS_DIA.filter((c) => r.est[c.id] > 0).map((c) => `${r.est[c.id]} ${c.label.toLowerCase()}`).join(', ') || 'sin días registrados');
-                    const texto = `${nombrePropio(e.nombre)} · semana ${s.numero} (${s.etiqueta}): ${desglose} · clic para abrirla`;
+                    // Resaltando: la semana cerrada se resalta si tiene días de ese estado y muestra cuántos.
+                    const enSemana = resaltar ? diasDeSemana(e, s).filter((d) => d.fecha <= hoy && coincideResaltado(d, resaltar)).length : 0;
+                    const lineasSemana = enSemana > 0 ? [`${enSemana} ${enSemana === 1 ? 'día' : 'días'}`] : r.lineas;
+                    const texto = `${nombrePropio(e.nombre)} · semana ${s.numero} (${s.etiqueta}): ${desglose}`
+                        + `${resaltar ? ` · ${enSemana} ${RESALTADOS[resaltar].toLowerCase()}` : ''} · clic para abrirla`;
                     return (
                         <td key={s.lunes} className="hist-celda hist-celda--cerrada">
-                            <button type="button" className={`hist-est hist-est--${r.estilo}`} style={{ width: '100%', height: r.lineas.length > 1 ? 40 : 34 }}
+                            <button type="button" className={`hist-est hist-est--${r.estilo}${enSemana > 0 ? ' hist-est--resaltado' : ''}`}
+                                style={{ width: '100%', height: lineasSemana.length > 1 ? 40 : 34 }}
                                 onClick={() => alternarSemana(s.lunes)} title={texto} aria-label={texto}>
-                                {r.lineas.map((l) => <span key={l}>{l}</span>)}
+                                {lineasSemana.map((l) => <span key={l}>{l}</span>)}
                             </button>
                         </td>
                     );
@@ -331,7 +348,8 @@ const FilaPersona = ({ e, semanas, abiertas, hoy, anchoPastilla, banda, sub, hre
                     const visual = estadoVisual(celda);
                     const texto = tituloDia(e, f, celda, visual, tituloExtra ? tituloExtra(e, f) : '');
                     const clases = ['hist-est', `hist-est--${visual.estilo}`, visual.conCambio ? 'hist-est--con-cambio' : '',
-                        visual.estilo === 'turno' && visual.tarde ? 'hist-est--turno-tarde' : ''].filter(Boolean).join(' ');
+                        visual.estilo === 'turno' && visual.tarde ? 'hist-est--turno-tarde' : '',
+                        resaltar && f <= hoy && coincideResaltado(celda, resaltar) ? 'hist-est--resaltado' : ''].filter(Boolean).join(' ');
                     const lineas = lineasDia(visual, anchoPastilla);
                     return (
                         <td key={f} className={`hist-celda${f === hoy ? ' hist-celda--hoy' : banda(s)}${anchoPastilla < ANCHO_ESTRECHO ? ' hist-celda--estrecha' : ''}`}>
