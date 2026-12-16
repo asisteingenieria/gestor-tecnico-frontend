@@ -491,10 +491,11 @@ export const workforceHorarioService = {
     descargarConexionesAgentes: (params) => api.get('/asistencia/workforce/agentes/conexiones/excel', { params, responseType: 'blob', timeout: 180000 }),
     descargarExcel: (params) => api.get('/asistencia/workforce/horarios/excel', { params, responseType: 'blob', timeout: 180000 }),
     getCentros: (campaniaId) => api.get('/asistencia/workforce/horarios/centros', { params: campaniaId ? { campania_id: campaniaId } : {} }),
-    asignar: (data) => api.post('/asistencia/workforce/horarios', data),
-    actualizar: (id, data) => api.put(`/asistencia/workforce/horarios/${id}`, data),
+    // Con días pasados se recalcula la asistencia (§78): puede tardar.
+    asignar: (data) => api.post('/asistencia/workforce/horarios', data, { timeout: 180000 }),
+    actualizar: (id, data) => api.put(`/asistencia/workforce/horarios/${id}`, data, { timeout: 60000 }),
     descargarPlantillaMalla: (params = {}) => api.get('/asistencia/workforce/horarios/malla/plantilla', { params, responseType: 'blob', timeout: 120000 }),
-    previsualizarMalla: (archivo) => api.post('/asistencia/workforce/horarios/malla/previsualizar', archivoForm(archivo), { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 }),
+    previsualizarMalla: (archivo) => api.post('/asistencia/workforce/horarios/malla/previsualizar', archivoForm(archivo), { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180000 }),
     aplicarMalla: (archivo) => api.post('/asistencia/workforce/horarios/malla/aplicar', archivoForm(archivo), { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180000 })
 };
 

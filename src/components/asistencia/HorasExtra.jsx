@@ -51,7 +51,7 @@ const ModalSolicitud = ({ onCerrar, onEnviada, autoaprobada = false }) => {
     const [error, setError] = useState(null);
     const [enviando, setEnviando] = useState(false);
 
-    // Su equipo directo, con quién aprueba (su director, o él mismo si es director: §94).
+    // Su equipo directo, con quién aprueba (su director, o él mismo si es director: §94). El director trae todo su árbol (§148).
     useEffect(() => {
         asistenciaService.getEquipoHorasExtra()
             .then(({ data }) => setEquipo(data))
