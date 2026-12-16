@@ -268,6 +268,8 @@ const SIN_EMPLEADOS = [];
 const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania, loading, onClose }) => {
     const rutaTrazabilidad = useRutaTrazabilidad();
     const [busqueda, setBusqueda] = useState('');
+    // KPI pulsado: resalta esos días en la grilla (§140).
+    const [resaltar, setResaltar] = useState(null);
     const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
     // Persona cuya estadística está abierta (clic en su nombre, §105) y el botón que la abrió (recupera el foco).
     const [abierto, setAbierto] = useState(null);
@@ -357,7 +359,7 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
                         <CargandoVista />
                     ) : (
                         <>
-                            <KpisHistorico t={totalesFiltrados} enCurso={periodo === periodoActual()} />
+                            <KpisHistorico t={totalesFiltrados} enCurso={periodo === periodoActual()} resaltar={resaltar} onResaltar={setResaltar} />
 
                             <div className="hist-filtros" style={{ justifyContent: 'space-between' }}>
                                 <div className="ai-row" style={{ gap: 12, flex: 1, flexWrap: 'wrap' }}>
@@ -380,7 +382,7 @@ const DetalleCampaniaModal = ({ periodo, periodoAnterior, nombre, fila, campania
                             <GrillaHistorico
                                 periodo={periodo} hoy={hoy} grupos={gruposCentro} titulo="Calendario diario"
                                 subtitulo={(e) => (e.cargo ? primeraMayuscula(e.cargo) : '')}
-                                onNombre={abrirEstadistica} pedido={pedidoSemana}
+                                onNombre={abrirEstadistica} pedido={pedidoSemana} resaltar={resaltar} onResaltar={setResaltar}
                                 hrefDia={(e, fecha) => `${rutaTrazabilidad}/${e.users_company_id}?fecha=${fecha}`}
                                 tituloExtra={(e, fecha) => {
                                     const turno = turnosDe.get(e.users_company_id)?.[fecha];
