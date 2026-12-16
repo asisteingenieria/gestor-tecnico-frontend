@@ -14,6 +14,8 @@ import { useAlcanceEquipo, paramsAlcance, sufijoAlcance } from '../../hooks/useA
 import NovedadChip from './NovedadChip';
 import { CeldaLogin, CeldaTiempoTotal, CeldasEstado } from './CeldasMonitor';
 import { SelectoresCentroCargo } from './FiltroCentroCargo';
+import FiltroCoordinador from './FiltroCoordinador';
+import { opcionesCoordinador, coincideCoordinador } from '../../utils/coordinadoresEquipo';
 import FiltroEstadoMonitor from './FiltroEstadoMonitor';
 import { useFiltroCentroCargo } from '../../hooks/useFiltroCentroCargo';
 import { estadoMonitor, colorMonitor, ORDEN_MONITOR, COLUMNAS_ESTADO, horaLoginDe, usaAsislock, columnasMonitor, pasaFiltroEstado } from '../../utils/monitorAsistencia';
@@ -112,7 +114,11 @@ const MonitorEquipo = () => {
     useEffect(() => escucharAsistencia('asistencia:equipo', () => { cargar(true); }), [cargar]);
 
     // Centro de costo y cargo (§85) filtran todo: mosaicos y tabla.
-    const filtroCC = useFiltroCentroCargo(equipo);
+    // Coordinador (§142): el coordinador elige el equipo de uno de los coordinadores de su centro de costo.
+    const [filtroCoord, setFiltroCoord] = useState('');
+    const coordinadores = useMemo(() => (centroCoordinador ? opcionesCoordinador(equipo) : []), [equipo, centroCoordinador]);
+    const delCoordinador = useMemo(() => equipo.filter((e) => coincideCoordinador(e, filtroCoord)), [equipo, filtroCoord]);
+    const filtroCC = useFiltroCentroCargo(delCoordinador);
     const filas = useMemo(() => filtroCC.filtrados.map((emp) => ({ emp, est: estadoMonitor(emp) })), [filtroCC.filtrados]);
 
     const conteo = useMemo(() => {
@@ -186,6 +192,7 @@ const MonitorEquipo = () => {
             <BarraFiltros>
                 <CampoBusqueda value={busqueda} onChange={setBusqueda} />
                 <FiltroEstadoMonitor value={estadoFino} onChange={setEstadoFino} filas={filas} />
+                <FiltroCoordinador opciones={coordinadores} value={filtroCoord} onChange={setFiltroCoord} />
                 <SelectoresCentroCargo filtro={filtroCC} />
                 <Leyenda items={MOSAICOS.map((m) => ({ id: m.id, color: colorMonitor(m.id), label: m.leyenda }))} />
                 {(filtro || estadoFino) && (

@@ -2,19 +2,20 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Users, Download, CalendarRange } from 'lucide-react';
 import { asistenciaService } from '../../services/api';
-import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
-import { descargarCsv } from '../../utils/csv';
+import { primeraMayuscula } from '../../utils/formatoRRHH';
+import { guardarRespuesta, mensajeDeErrorBlob } from '../../utils/descargaExcel';
 import { periodoActual, nombrePeriodo } from '../../utils/reporteHorasExtra';
 import { escucharCambiosEmpleados } from '../../utils/socketAsistencia';
 import SelectorVistaEquipo from './SelectorVistaEquipo';
 import { useBaseEquipo } from '../../utils/rutaEquipo';
-import { tardeExacto } from '../../utils/llegadaAsistencia';
 import { totalesDeEmpleados } from '../../utils/historicoVisual';
 import { KpisHistorico, SelectorMes } from './KpisHistorico';
 import FiltroCampaniaEquipo from './FiltroCampaniaEquipo';
 import EstadisticaEmpleadoModal from './EstadisticaEmpleadoModal';
 import EstadisticasCentroCosto from './EstadisticasCentroCosto';
 import GrillaHistorico from './GrillaHistorico';
+import FiltroCoordinador from './FiltroCoordinador';
+import { opcionesCoordinador, coincideCoordinador } from '../../utils/coordinadoresEquipo';
 import { useAlcanceEquipo, paramsAlcance, sufijoAlcance, TODAS } from '../../hooks/useAlcanceEquipo';
 import { EncabezadoVista, CampoBusqueda, CargandoVista, VistaVacia } from '../ui';
 
@@ -23,9 +24,6 @@ import { EncabezadoVista, CampoBusqueda, CargandoVista, VistaVacia } from '../ui
 // estadísticas por centro de costo. Un clic en un nombre abre su estadística: torta del mes y semana por semana (§105).
 // Es la segunda vista de "Equipo"; la primera es hoy en vivo (EquipoAsistencia).
 
-// Tipos de novedad de RRHH que tuvo la persona en el mes (para el distintivo y su title, §71).
-const tiposNovedad = (e) => [...new Set((e.dias || []).filter((d) => d.novedad).map((d) => d.novedad.tipo))];
-
 const AGRUPAR = [
     { id: 'centro_costo', label: 'Centro de costo' },
     { id: 'cargo', label: 'Cargo' },
@@ -33,7 +31,6 @@ const AGRUPAR = [
 ];
 const SIN_DATO = { centro_costo: 'Sin centro de costo', cargo: 'Sin cargo' };
 
-const hFmt = (min) => `${((Number(min) || 0) / 60).toLocaleString('es-CO', { maximumFractionDigits: 1 })} h`;
 const hoyBogota = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
 
 const opciones = (empleados, campo) => [...new Set(empleados.map((e) => e[campo] || SIN_DATO[campo]))]
@@ -51,6 +48,8 @@ const EquipoMensual = () => {
     const [resaltar, setResaltar] = useState(null);
     const [filtroCentro, setFiltroCentro] = useState('');
     const [filtroCargo, setFiltroCargo] = useState('');
+    // Coordinador (§142): el coordinador elige el equipo de uno de los coordinadores de su centro de costo.
+    const [filtroCoord, setFiltroCoord] = useState('');
     const [agrupar, setAgrupar] = useState('centro_costo');
     // Persona cuya estadística está abierta (clic en su nombre, §105) y el botón que la abrió (recupera el foco).
     const [abierto, setAbierto] = useState(null);
@@ -102,13 +101,15 @@ const EquipoMensual = () => {
     const todos = useMemo(() => datos?.empleados ?? [], [datos]);
     const centros = useMemo(() => opciones(todos, 'centro_costo'), [todos]);
     const cargos = useMemo(() => opciones(todos, 'cargo'), [todos]);
+    const coordinadores = useMemo(() => (centroCoordinador ? opcionesCoordinador(todos) : []), [todos, centroCoordinador]);
 
     // Las estadísticas por centro de costo usan la búsqueda y el cargo, pero no el centro (un clic en uno lo elige).
     const sinFiltroCentro = useMemo(() => {
         const q = busqueda.trim().toLowerCase();
         return todos.filter((e) => (!q || String(e.nombre || '').toLowerCase().includes(q) || String(e.documento || '').includes(q))
-            && (!filtroCargo || (e.cargo || SIN_DATO.cargo) === filtroCargo));
-    }, [todos, busqueda, filtroCargo]);
+            && (!filtroCargo || (e.cargo || SIN_DATO.cargo) === filtroCargo)
+            && coincideCoordinador(e, filtroCoord));
+    }, [todos, busqueda, filtroCargo, filtroCoord]);
     const empleados = useMemo(
         () => sinFiltroCentro.filter((e) => !filtroCentro || (e.centro_costo || SIN_DATO.centro_costo) === filtroCentro),
         [sinFiltroCentro, filtroCentro]
@@ -135,22 +136,23 @@ const EquipoMensual = () => {
         return [e.centro_costo, cargo].filter(Boolean).join(' · ');
     };
 
-    const exportar = () => {
-        const cuerpo = empleados.map((e, i) => [
-            i + 1, e.documento, nombrePropio(e.nombre), e.centro_costo || '', e.cargo || '',
-            e.dias_trabajados, e.ausencias, e.dias_novedad || 0, tiposNovedad(e).join(' / '), e.dias_tarde, e.minutos_tarde > 0 ? tardeExacto(e.segundos_tarde, e.minutos_tarde) : '',
-            e.porcentaje_puntualidad ?? '', hFmt(e.minutos_trabajados), hFmt(e.minutos_extra),
-            hFmt(e.minutos_bano), hFmt(e.minutos_break), hFmt(e.minutos_almuerzo), hFmt(e.minutos_capacitacion)
-        ]);
-        descargarCsv(
-            `equipo_mensual_${periodo}.csv`,
-            ['N°', 'Documento', 'Empleado', 'Centro de costo', 'Cargo', 'Días trab.', 'Ausencias', 'Días con novedad', 'Novedades', 'Días tarde', 'Tiempo tarde',
-                'Puntualidad %', 'H. trabajadas', 'H. extra', 'Baño', 'Break', 'Almuerzo', 'Capacitación'],
-            cuerpo
-        );
+    // Excel del mes día a día por empleado (backend §141): hojas Agentes (AsisLock + primera y última del biométrico)
+    // y Biométrico (staff y personal de solo molinete), de todo lo que ve en el histórico.
+    const [descargando, setDescargando] = useState(false);
+    const [errorDescarga, setErrorDescarga] = useState(null);
+    const exportar = async () => {
+        setDescargando(true);
+        setErrorDescarga(null);
+        try {
+            guardarRespuesta(await asistenciaService.exportarResumenMensualEquipo(periodo, paramsAlcance(alcance, false)), `asistencia_equipo_${periodo}.xlsx`);
+        } catch (err) {
+            setErrorDescarga(await mensajeDeErrorBlob(err));
+        } finally {
+            setDescargando(false);
+        }
     };
 
-    const filtrando = Boolean(busqueda || filtroCentro || filtroCargo);
+    const filtrando = Boolean(busqueda || filtroCentro || filtroCargo || filtroCoord);
     const cerrarEstadistica = useCallback(() => setAbierto(null), []);
 
     return (
@@ -171,11 +173,14 @@ const EquipoMensual = () => {
                         params.set('periodo', valor);
                         return params;
                     })} />
-                    <button type="button" className="hist-cab-btn" onClick={exportar} disabled={empleados.length === 0}>
-                        <Download size={15} strokeWidth={2} /> Exportar
+                    <button type="button" className="hist-cab-btn" onClick={exportar} disabled={descargando || todos.length === 0}
+                        title="Excel del mes día a día por empleado: agentes con AsisLock y biométrico, y personal de solo biométrico">
+                        <Download size={15} strokeWidth={2} /> {descargando ? 'Descargando…' : 'Exportar'}
                     </button>
                 </div>
             </EncabezadoVista>
+
+            {errorDescarga && <div role="alert" style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 10, background: '#fde0e0', color: '#8a1c1c', fontSize: 13 }}>{errorDescarga}</div>}
 
             {loading ? (
                 <CargandoVista />
@@ -192,6 +197,7 @@ const EquipoMensual = () => {
 
                     <div className="hist-filtros">
                         <CampoBusqueda value={busqueda} onChange={setBusqueda} />
+                        <FiltroCoordinador opciones={coordinadores} value={filtroCoord} onChange={setFiltroCoord} />
                         <select className="ai-input ai-monitor-select" value={filtroCentro} onChange={(e) => setFiltroCentro(e.target.value)} aria-label="Centro de costo">
                             <option value="">Todos los centros de costo ({centros.length})</option>
                             {centros.map((c) => <option key={c} value={c}>{c}</option>)}

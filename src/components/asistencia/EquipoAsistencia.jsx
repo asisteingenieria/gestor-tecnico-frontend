@@ -20,6 +20,8 @@ import NovedadChip from './NovedadChip';
 import { etiquetaNovedad, noAsistioPorNovedad } from '../../utils/novedadesAsistencia';
 import { CeldaLogin, CeldaTiempoTotal, CeldasEstado } from './CeldasMonitor';
 import { SelectoresCentroCargo } from './FiltroCentroCargo';
+import FiltroCoordinador from './FiltroCoordinador';
+import { opcionesCoordinador, coincideCoordinador } from '../../utils/coordinadoresEquipo';
 import FiltroEstadoMonitor from './FiltroEstadoMonitor';
 import { useFiltroCentroCargo, SIN_CENTRO } from '../../hooks/useFiltroCentroCargo';
 import { estadoMonitor, colorMonitor, COLUMNAS_ESTADO, horaLoginDe, usaAsislock, columnasMonitor, pasaFiltroEstado } from '../../utils/monitorAsistencia';
@@ -202,7 +204,11 @@ const EquipoAsistencia = ({ financiera = false }) => {
 
     // Filtros de centro de costo (los turnos se definen por centro, §45) y de cargo (§85). Aplican a todo el
     // tablero: mosaicos, franja de llegada y tabla.
-    const filtroCC = useFiltroCentroCargo(equipo);
+    // Coordinador (§142): solo para el coordinador, ver el equipo de uno de los coordinadores de su centro de costo.
+    const [filtroCoord, setFiltroCoord] = useState('');
+    const coordinadores = useMemo(() => (centroCoordinador ? opcionesCoordinador(equipo) : []), [equipo, centroCoordinador]);
+    const delCoordinador = useMemo(() => equipo.filter((e) => coincideCoordinador(e, filtroCoord)), [equipo, filtroCoord]);
+    const filtroCC = useFiltroCentroCargo(delCoordinador);
     const delCentro = filtroCC.filtrados;
 
     const kpis = useMemo(() => {
@@ -393,6 +399,7 @@ const EquipoAsistencia = ({ financiera = false }) => {
                     </select>
                 )}
                 <FiltroEstadoMonitor value={estadoFino} onChange={setEstadoFino} filas={filasEstado} />
+                <FiltroCoordinador opciones={coordinadores} value={filtroCoord} onChange={setFiltroCoord} />
                 <SelectoresCentroCargo filtro={filtroCC} />
                 <Leyenda items={visibles.some((f) => usaAsislock(f.emp)) ? LEYENDA : LEYENDA_STAFF} />
                 {(filtro || estadoFino) && (

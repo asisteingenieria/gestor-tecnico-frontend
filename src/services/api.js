@@ -369,6 +369,8 @@ export const asistenciaService = {
     getTrazabilidadDe: (empleadoId, fecha) => api.get(`/asistencia/equipo/${empleadoId}/jornada/${fecha}/trazabilidad`),
     getEstadisticasEquipo: (params = {}) => api.get('/asistencia/equipo/estadisticas', { params }),
     getResumenMensualEquipo: (periodo, params = {}) => api.get('/asistencia/equipo/resumen-mensual', { params: { periodo, ...params } }),
+    // Excel día a día por empleado con la forma de la plantilla de Workforce (backend §141).
+    exportarResumenMensualEquipo: (periodo, params = {}) => api.get('/asistencia/equipo/resumen-mensual/excel', { params: { periodo, ...params }, responseType: 'blob', timeout: 180000 }),
     registrarEventoManual: (jornadaId, data) => api.post(`/asistencia/equipo/jornada/${jornadaId}/evento`, data),
 
     getPlantillas: () => api.get('/asistencia/horarios/plantillas'),
