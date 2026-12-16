@@ -53,7 +53,10 @@ function dosLineas(dia, v) {
  */
 export function estadoVisual(dia) {
     const v = estadoBase(dia);
-    return dia ? { ...v, ...dosLineas(dia, v) } : { ...v, linea1: v.completo, linea2: null };
+    if (!dia) return { ...v, linea1: v.completo, linea2: null, hora: null };
+    // Hora de llegada (HH:MM) para la columna angosta (§143): solo en los días trabajados.
+    const hora = ['puntual', 'tarde', 'turno'].includes(v.estilo) ? hm(dia.hora_entrada) : null;
+    return { ...v, ...dosLineas(dia, v), hora };
 }
 
 function estadoBase(dia) {
@@ -92,10 +95,13 @@ function estadoBase(dia) {
 /** Desde este ancho (px) la pastilla lleva dos líneas (estado y detalle). */
 export const ANCHO_DOS_LINEAS = 110;
 
-/** Las líneas de la pastilla según el ancho: dos desde 110 px, el estado completo desde 64 y el abreviado debajo. */
+/**
+ * Las líneas de la pastilla según el ancho: dos desde 110 px ("Puntual" / "Entró 07:58"); más angosta, el estado
+ * completo o abreviado y, debajo, la hora de llegada si se trabajó ese día (§143), para todos los que ven el histórico.
+ */
 export function lineasDia(visual, ancho) {
     if (ancho >= ANCHO_DOS_LINEAS) return [visual.linea1, visual.linea2].filter(Boolean);
-    return [textoQueCabe(visual, ancho)];
+    return [textoQueCabe(visual, ancho), visual.hora].filter(Boolean);
 }
 
 /** "Laura Gómez Pérez" → "LG". */
