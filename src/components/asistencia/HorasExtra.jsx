@@ -1,15 +1,17 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { Clock3, Check, CheckCheck, X, Plus, Search, CheckCircle2, XCircle, Inbox, Send, FileSpreadsheet, CalendarClock, UserX } from 'lucide-react';
 import HorasExtraExcelModal from './HorasExtraExcelModal';
+import SelectorVistaEquipo from './SelectorVistaEquipo';
 import { useAuth } from '../../context/AuthContext';
 import { asistenciaService, cambioTurnoService } from '../../services/api';
 import { formatearFecha } from '../../utils/fecha';
 import { formatearDuracion } from '../../utils/tiempoAsistencia';
 import { nombrePropio, iniciales } from '../../utils/formatoRRHH';
+import { normalizarNombre } from '../../utils/catalogosRRHH';
 import { avisarCambioContadores } from '../../utils/eventosAsistencia';
 import { escucharAsistencia } from '../../utils/socketAsistencia';
 import { OPCIONES_CLASE, etiquetaClase, textoCumplimiento, formatearMinutos } from '../../utils/reporteHorasExtra';
-import { EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, PanelVista, Pastilla, CargandoVista, VistaVacia, COLOR_SOLICITUD, TONO } from '../ui';
+import { EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, CampoBusqueda, PanelVista, Pastilla, CargandoVista, VistaVacia, COLOR_SOLICITUD, TONO } from '../ui';
 
 // Filtros de "Horas extra" (§113.1): lo que falta por decidir o vigilar y cómo terminó cada una. El reporte de
 // horas extra solo trae las cumplidas (lo que se paga). La categoría la calcula el servidor.
@@ -201,8 +203,15 @@ const ModalSolicitud = ({ onCerrar, onEnviada, autoaprobada = false }) => {
 // - jefe de operaciones: las solicita para su equipo y sigue su estado y el de las de su gente en "Mi equipo";
 // - director: "Por aprobar", las que le piden sus jefes; aprueba (ajustando la clasificación) o rechaza.
 // Las pendientes del flujo anterior (las pidió el empleado) siguen en la bandeja de su jefe.
-const HorasExtra = () => {
+// `vistaEquipo` (asistencia.md §147): el coordinador, desde Equipo → Horas extra, ve en solo consulta las horas extra de
+// su equipo y su centro de costo (las mismas personas de Hoy), con quién las pidió y quién las aprueba.
+const HorasExtra = ({ vistaEquipo = false }) => {
     const { isDirectorOperaciones } = useAuth();
+    // Con nombre del empleado en cada fila: el jefe y el coordinador en su vista de equipo.
+    const deEquipo = isDirectorOperaciones || vistaEquipo;
+    const [delCentro, setDelCentro] = useState([]);
+    const [busqueda, setBusqueda] = useState('');
+    const [pedidaPor, setPedidaPor] = useState('');
     const [propias, setPropias] = useState([]);
     const [solicitadas, setSolicitadas] = useState([]);
     const [bandeja, setBandeja] = useState([]);
@@ -230,6 +239,10 @@ const HorasExtra = () => {
 
     const cargar = useCallback(async () => {
         try {
+            if (vistaEquipo) {
+                setDelCentro((await asistenciaService.getHorasExtraVistaEquipo()).data);
+                return;
+            }
             if (!isDirectorOperaciones) {
                 setPropias((await asistenciaService.getMisHorasExtra()).data);
                 return;
@@ -253,14 +266,22 @@ const HorasExtra = () => {
         } finally {
             setLoading(false);
         }
-    }, [isDirectorOperaciones]);
+    }, [isDirectorOperaciones, vistaEquipo]);
 
     useEffect(() => { cargar(); }, [cargar]);
     // La confirmación de "Aprobar todas" no sobrevive a un cambio de pestaña o de filtro.
     useEffect(() => { setConfirmandoTodas(false); }, [tab, estado]);
     useEffect(() => escucharAsistencia('asistencia:notificacion', cargar), [cargar]);
 
-    const fuente = !isDirectorOperaciones ? propias : tab === 'bandeja' ? bandeja : solicitadas;
+    // En la vista del coordinador, la búsqueda (empleado) y "Pedida por" filtran antes de contar los mosaicos.
+    const fuente = useMemo(() => {
+        if (!vistaEquipo) return !isDirectorOperaciones ? propias : tab === 'bandeja' ? bandeja : solicitadas;
+        const q = normalizarNombre(busqueda);
+        return delCentro.filter((h) => (!pedidaPor || (h.solicitante || '') === pedidaPor)
+            && (!q || normalizarNombre(h.empleado || '').includes(q)));
+    }, [vistaEquipo, isDirectorOperaciones, propias, tab, bandeja, solicitadas, delCentro, busqueda, pedidaPor]);
+    const solicitantes = useMemo(() => [...new Set(delCentro.map((h) => h.solicitante || ''))]
+        .sort((a, b) => a.localeCompare(b, 'es')), [delCentro]);
     const visibles = useMemo(() => fuente.filter((h) => categoriaDe(h) === estado), [fuente, estado]);
     // Por categoría: cuántas hay y sus horas (las cumplidas cuentan lo cumplido; las aprobadas, lo aprobado).
     const kpis = useMemo(() => Object.fromEntries(Object.keys(CATEGORIAS).map((c) => {
@@ -343,27 +364,27 @@ const HorasExtra = () => {
         return <div className="ai-content"><CargandoVista /></div>;
     }
 
-    const tabs = isDirectorOperaciones ? [
+    const tabs = isDirectorOperaciones && !vistaEquipo ? [
         ...(puedeAprobar ? [{ id: 'bandeja', label: 'Por aprobar', icono: Inbox, count: bandeja.filter((h) => h.estado === 'pendiente').length }] : []),
         { id: 'mias', label: 'Mi equipo', icono: Send, count: solicitadas.filter((h) => h.estado === 'pendiente').length }
     ] : [];
 
     const fila = (h) => {
         const enBandeja = tab === 'bandeja';
-        const nombre = isDirectorOperaciones ? nombrePropio(h.empleado || '') : fmtDia(h.fecha);
+        const nombre = deEquipo ? nombrePropio(h.empleado || '') : fmtDia(h.fecha);
         return (
-            <div key={h.idhora_extra} className="ai-req" style={isDirectorOperaciones ? undefined : { gridTemplateColumns: '1fr auto' }}>
-                {isDirectorOperaciones && <span className="ai-avatar">{iniciales(h.empleado || '?')}</span>}
+            <div key={h.idhora_extra} className="ai-req" style={deEquipo ? undefined : { gridTemplateColumns: '1fr auto' }}>
+                {deEquipo && <span className="ai-avatar">{iniciales(h.empleado || '?')}</span>}
                 <div>
                     <div style={{ fontWeight: 600, fontSize: 14 }}>{nombre}</div>
                     <div className="ai-req-meta">
-                        {isDirectorOperaciones && <span>{fmtDia(h.fecha)}</span>}
+                        {deEquipo && <span>{fmtDia(h.fecha)}</span>}
                         {franja(h) && <span>{franja(h)}</span>}
                         <span>{formatearDuracion(h.minutos_estimados)} solicitados</span>
                         {h.minutos_aprobados != null && <span>{formatearDuracion(h.minutos_aprobados)} aprobados</span>}
                         {h.solicitante && <span>Pedida por {nombrePropio(h.solicitante)}</span>}
                         {enBandeja && !h.solicitante && <Pastilla color={TONO.suave}>La pidió el empleado</Pastilla>}
-                        {tab === 'mias' && h.aprobador && <span>La aprueba {nombrePropio(h.aprobador)}</span>}
+                        {(tab === 'mias' || vistaEquipo) && h.aprobador && <span>La aprueba {nombrePropio(h.aprobador)}</span>}
                     </div>
                     {h.motivo && <q className="ai-muted">{h.motivo}</q>}
                     <Tramos tramos={h.tramos} />
@@ -421,9 +442,10 @@ const HorasExtra = () => {
             <EncabezadoVista
                 icono={Clock3}
                 titulo="Horas extra"
-                subtitulo={isDirectorOperaciones ? (autoaprobada ? 'Las solicitas para tu equipo y quedan aprobadas al enviarlas' : 'Las solicitas para tu equipo y las aprueba tu director') : 'Las solicita tu jefe y las aprueba su director'}
+                subtitulo={vistaEquipo ? `Tu equipo y tu centro de costo · las piden los jefes y las aprueba su director · solo consulta` : isDirectorOperaciones ? (autoaprobada ? 'Las solicitas para tu equipo y quedan aprobadas al enviarlas' : 'Las solicitas para tu equipo y las aprueba tu director') : 'Las solicita tu jefe y las aprueba su director'}
             >
-                {isDirectorOperaciones && (
+                {vistaEquipo && <SelectorVistaEquipo />}
+                {isDirectorOperaciones && !vistaEquipo && (
                     <>
                         {/* Masiva en Excel para todo el equipo (§91). */}
                         <button type="button" className="ai-monitor-btn" onClick={() => { setAviso(null); setModalExcel(true); }}>
@@ -452,6 +474,16 @@ const HorasExtra = () => {
                         activo={estado === c} onClick={() => setEstado(c)} title={`Ver las ${CATEGORIAS[c].label.toLowerCase()}`} />
                 ))}
             </Mosaicos>
+
+            {vistaEquipo && (
+                <BarraFiltros>
+                    <CampoBusqueda value={busqueda} onChange={setBusqueda} placeholder="Buscar empleado..." />
+                    <select className="ai-input ai-monitor-select" value={pedidaPor} onChange={(e) => setPedidaPor(e.target.value)} aria-label="Pedida por">
+                        <option value="">Pedidas por todos ({solicitantes.length})</option>
+                        {solicitantes.map((s) => <option key={s || 'sin'} value={s}>{s ? `Pedida por ${nombrePropio(s)}` : 'Del flujo anterior (la pidió el empleado)'}</option>)}
+                    </select>
+                </BarraFiltros>
+            )}
 
             {tabs.length > 0 && (
                 <BarraFiltros>
@@ -492,14 +524,14 @@ const HorasExtra = () => {
 
             {visibles.length === 0 ? (
                 <VistaVacia icono={Clock3}>
-                    {!isDirectorOperaciones && estado === 'pendiente' && propias.length === 0
+                    {!deEquipo && estado === 'pendiente' && propias.length === 0
                         ? 'No tienes horas extra. Las solicita tu jefe y te llega un aviso cuando se aprueban.'
                         : 'No hay horas extra con este filtro.'}
                 </VistaVacia>
             ) : (
                 <PanelVista
                     icono={Clock3}
-                    titulo={`${isDirectorOperaciones ? (tab === 'bandeja' ? 'Por aprobar' : 'Mi equipo') : 'Mis horas extra'} · ${(CATEGORIAS[estado]?.label || '').toLowerCase()} (${visibles.length})`}
+                    titulo={`${vistaEquipo ? 'Tu equipo y tu centro de costo' : isDirectorOperaciones ? (tab === 'bandeja' ? 'Por aprobar' : 'Mi equipo') : 'Mis horas extra'} · ${(CATEGORIAS[estado]?.label || '').toLowerCase()} (${visibles.length})`}
                 >
                     {visibles.map(fila)}
                 </PanelVista>

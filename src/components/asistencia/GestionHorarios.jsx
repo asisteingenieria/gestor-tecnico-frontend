@@ -6,6 +6,7 @@ import AlertaSinHorario from './AlertaSinHorario';
 import ModalSinHorario from './ModalSinHorario';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
 import FiltroCampaniaEquipo from './FiltroCampaniaEquipo';
+import SelectorVistaEquipo from './SelectorVistaEquipo';
 import { useAlcanceEquipo, paramsAlcance, TODAS } from '../../hooks/useAlcanceEquipo';
 import { EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, CampoBusqueda, Leyenda, PanelVista, Pastilla, CargandoVista, TONO } from '../ui';
 import {
@@ -125,11 +126,13 @@ function isoDow(iso) {
     return ((d.getUTCDay() + 6) % 7) + 1;
 }
 
-const GestionHorarios = () => {
+// `vistaEquipo` (asistencia.md §146): el coordinador, desde Equipo → Horarios, ve en solo consulta los horarios de las
+// mismas personas que en Hoy (su equipo y el resto de su centro de costo). No ve plantillas ni puede asignar ni editar.
+const GestionHorarios = ({ vistaEquipo = false }) => {
     // Quien ve todas las campañas (Director de Tecnología, backend asistencia.md §68/§74) entra con su equipo
     // y con el filtro consulta los horarios de otra campaña o de todas, en solo lectura.
     const { verTodas, incluirTodas, campanias, alcance, cambiarAlcance } = useAlcanceEquipo();
-    const soloLectura = alcance !== '';
+    const soloLectura = vistaEquipo || alcance !== '';
     const [plantillas, setPlantillas] = useState([]);
     const [equipo, setEquipo] = useState([]);
     const [horariosSemana, setHorariosSemana] = useState([]);
@@ -166,11 +169,12 @@ const GestionHorarios = () => {
     const dias = useMemo(() => Array.from({ length: 7 }, (_, i) => sumarDias(semanaInicio, i)), [semanaInicio]);
 
     const cargarSemana = async (inicio) => {
-        const params = { desde: inicio, hasta: sumarDias(inicio, 6), ...paramsAlcance(alcance) };
+        const params = { desde: inicio, hasta: sumarDias(inicio, 6), ...(vistaEquipo ? {} : paramsAlcance(alcance)) };
         const [{ data }, rMarcas] = await Promise.all([
-            asistenciaService.getHorarios(params),
+            vistaEquipo ? asistenciaService.getHorariosVistaEquipo(params) : asistenciaService.getHorarios(params),
             // Si las marcas fallan, la grilla se ve igual sin ellas.
-            asistenciaService.getMarcasHorarios(params).catch(() => ({ data: { cambios: [], horas_extra: [] } }))
+            (vistaEquipo ? asistenciaService.getMarcasHorariosVistaEquipo(params) : asistenciaService.getMarcasHorarios(params))
+                .catch(() => ({ data: { cambios: [], horas_extra: [] } }))
         ]);
         setHorariosSemana(data);
         setMarcas(rMarcas.data);
@@ -180,12 +184,14 @@ const GestionHorarios = () => {
         setLoading(true);
         try {
             const [rPlantillas, rEquipo] = await Promise.all([
-                asistenciaService.getPlantillas(),
-                asistenciaService.getEquipo(paramsAlcance(alcance))
+                // El coordinador no tiene plantillas (son de quien gestiona).
+                vistaEquipo ? Promise.resolve({ data: [] }) : asistenciaService.getPlantillas(),
+                asistenciaService.getEquipo(vistaEquipo ? {} : paramsAlcance(alcance))
             ]);
             setPlantillas(rPlantillas.data);
-            // /equipo trae todo el árbol del director (§51); horarios solo asigna a su gente directa.
-            setEquipo(rEquipo.data.filter((e) => e.directo !== false));
+            // /equipo trae todo el árbol del director (§51); horarios solo asigna a su gente directa. El coordinador
+            // ve a todos los de su vista de Equipo.
+            setEquipo(vistaEquipo ? rEquipo.data : rEquipo.data.filter((e) => e.directo !== false));
             await cargarSemana(semanaInicio);
         } catch (err) {
             setMensaje({ tipo: 'error', texto: err.response?.data?.message || 'No se pudo cargar la información' });
@@ -504,10 +510,11 @@ const GestionHorarios = () => {
             <EncabezadoVista
                 icono={CalendarClock}
                 titulo={soloLectura ? 'Horarios' : 'Horarios del equipo'}
-                subtitulo={soloLectura ? `${primeraMayuscula(nombreAlcance)} · ${equipo.length} persona${equipo.length === 1 ? '' : 's'} · solo consulta` : 'Plantillas de turno y asignación semanal'}
+                subtitulo={vistaEquipo ? `Tu equipo y tu centro de costo · ${equipo.length} persona${equipo.length === 1 ? '' : 's'} · solo consulta` : soloLectura ? `${primeraMayuscula(nombreAlcance)} · ${equipo.length} persona${equipo.length === 1 ? '' : 's'} · solo consulta` : 'Plantillas de turno y asignación semanal'}
             >
-                {verTodas && <FiltroCampaniaEquipo alcance={alcance} campanias={campanias} onChange={cambiarAlcance} incluirTodas={incluirTodas} />}
-                {incluirTodas && (
+                {vistaEquipo && <SelectorVistaEquipo />}
+                {verTodas && !vistaEquipo && <FiltroCampaniaEquipo alcance={alcance} campanias={campanias} onChange={cambiarAlcance} incluirTodas={incluirTodas} />}
+                {incluirTodas && !vistaEquipo && (
                     <button type="button" className="ai-monitor-btn" onClick={() => setModalSin(true)}>
                         <SearchX size={15} strokeWidth={2} /> Sin horario
                     </button>
