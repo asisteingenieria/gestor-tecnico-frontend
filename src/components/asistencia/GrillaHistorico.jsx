@@ -328,8 +328,8 @@ const FilaPersona = ({ e, semanas, abiertas, hoy, anchoPastilla, banda, sub, hre
                     const desglose = futura
                         ? (r.est.programados ? `${r.est.programados} día${r.est.programados === 1 ? '' : 's'} con novedad aprobada` : 'todavía no llega')
                         : (CATEGORIAS_DIA.filter((c) => r.est[c.id] > 0).map((c) => `${r.est[c.id]} ${c.label.toLowerCase()}`).join(', ') || 'sin días registrados');
-                    // Resaltando: la semana cerrada se resalta si tiene días de ese estado y muestra cuántos.
-                    const enSemana = resaltar ? diasDeSemana(e, s).filter((d) => d.fecha <= hoy && coincideResaltado(d, resaltar)).length : 0;
+                    // Resaltando: la semana cerrada se resalta si tiene días de ese estado en el mes y muestra cuántos (igual que el chip).
+                    const enSemana = resaltar ? diasDeSemana(e, s).filter((d) => s.enMes.includes(d.fecha) && d.fecha <= hoy && coincideResaltado(d, resaltar)).length : 0;
                     const lineasSemana = enSemana > 0 ? [`${enSemana} ${enSemana === 1 ? 'día' : 'días'}`] : r.lineas;
                     const texto = `${nombrePropio(e.nombre)} · semana ${s.numero} (${s.etiqueta}): ${desglose}`
                         + `${resaltar ? ` · ${enSemana} ${RESALTADOS[resaltar].toLowerCase()}` : ''} · clic para abrirla`;
