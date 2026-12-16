@@ -446,6 +446,7 @@ export const cambioTurnoService = {
     getMias: () => api.get('/asistencia/cambios-turno/mias'),
     getBandeja: (params = {}) => api.get('/asistencia/cambios-turno/bandeja', { params }),
     aprobar: (id, data = {}) => api.put(`/asistencia/cambios-turno/${id}/aprobar`, data),
+    aprobarVarias: (ids, comentario) => api.put('/asistencia/cambios-turno/aprobar-varias', { ids, comentario }, { timeout: 180000 }),
     rechazar: (id, data) => api.put(`/asistencia/cambios-turno/${id}/rechazar`, data),
     getTodas: (params = {}) => api.get('/asistencia/financiera/cambios-turno', { params }),
     exportarTodas: (params = {}) => api.get('/asistencia/financiera/cambios-turno/excel', { params, responseType: 'blob', timeout: 120000 })
