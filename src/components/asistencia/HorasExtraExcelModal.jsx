@@ -4,7 +4,7 @@ import { asistenciaService } from '../../services/api';
 import { nombrePropio } from '../../utils/formatoRRHH';
 import { etiquetaClase } from '../../utils/reporteHorasExtra';
 
-// Solicitud de horas extra en Excel (backend asistencia.md §91): el jefe descarga la plantilla con su equipo directo,
+// Solicitud de horas extra en Excel (backend asistencia.md §91): el jefe descarga la plantilla con su equipo directo (el director, con todo su árbol, §148),
 // una fila por persona y día, llena Hora inicio, Hora fin y Motivo y la sube. Primero una vista previa (no guarda
 // nada) y luego "Enviar". Todo o nada: con una fila con error no se envía ninguna. Topes legales en §91.1.
 
@@ -116,7 +116,7 @@ const HorasExtraExcelModal = ({ onClose, onEnviada }) => {
                     <span className="ai-modal-icon"><FileSpreadsheet size={20} strokeWidth={1.75} /></span>
                     <div>
                         <h3 className="ai-modal-title">Solicitar horas extra en Excel</h3>
-                        <p className="ai-modal-sub">Para todo tu equipo directo en un solo archivo. Le llegan a tu director como si las pidieras una por una.</p>
+                        <p className="ai-modal-sub">Para todo tu equipo en un solo archivo. Le llegan a tu director como si las pidieras una por una; si eres director, la plantilla trae a toda la gente que cuelga de ti y nacen aprobadas.</p>
                     </div>
                     <button type="button" className="ai-icon-btn" onClick={onClose} disabled={enviando} aria-label="Cerrar"><X size={18} strokeWidth={1.75} /></button>
                 </div>
