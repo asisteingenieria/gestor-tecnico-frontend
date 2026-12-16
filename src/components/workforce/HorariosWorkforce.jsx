@@ -3,13 +3,15 @@ import { CalendarClock, ChevronLeft, ChevronRight, X, FileSpreadsheet, Users, Ca
 import { financieraService, workforceHorarioService } from '../../services/api';
 import CargarMallaModal from '../asistencia/CargarMallaModal';
 import ModalSinHorario from '../asistencia/ModalSinHorario';
+import { ModalVerificacion } from './VerificacionDias';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
 import { guardarRespuesta, mensajeDeErrorBlob } from '../../utils/descargaExcel';
 import { EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, CampoBusqueda, PanelVista, Pastilla, CargandoVista, TONO } from '../ui';
 
 // Horarios de Workforce (backend claude/modulo recursoshumanos.md §67): la semana de los empleados de una campaña y
 // centro de costo, con quién asignó cada horario y cuándo; asigna a mano (varias personas y días) o con la malla en
-// Excel, y edita un horario ya asignado. Solo de hoy en adelante; no borra.
+// Excel, y edita un horario ya asignado; no borra. Desde §78 también días pasados, hasta 62 días atrás: cada día pasado
+// que se guarda se recalcula (llegada, retraso, ausencia, descanso) y se muestra la verificación.
 // Rendimiento (§68): se carga una campaña a la vez —la primera al entrar— y se pasa con Anterior / Siguiente; el Excel
 // sí puede traer todas las campañas.
 
@@ -32,6 +34,9 @@ const mensajeError = (err, porDefecto) => {
     const d = err?.response?.data;
     return [d?.message || porDefecto, ...(Array.isArray(d?.errores) ? d.errores : [])].join(' · ');
 };
+
+// Días hacia atrás que Workforce puede tocar (backend horarioWorkforce.MAX_DIAS_ATRAS, §78).
+const MAX_DIAS_ATRAS = 62;
 
 const TURNO_VACIO = { es_descanso: false, hora_entrada: '08:00', hora_salida: '17:00', minutos_almuerzo: 60, modalidad: '', notas: '' };
 
@@ -111,9 +116,12 @@ const HorariosWorkforce = () => {
     const pendiente = useRef(null);
     const [excel, setExcel] = useState({ desde: '', hasta: '', todas: false });
     const [descargando, setDescargando] = useState(false);
+    // Resultado del recálculo de los días pasados (§78) después de guardar.
+    const [verificacion, setVerificacion] = useState(null);
 
     const dias = useMemo(() => Array.from({ length: 7 }, (_, i) => sumarDias(semana, i)), [semana]);
     const hoy = datos?.hoy || hoyBogota();
+    const desdeMinimo = sumarDias(hoy, -MAX_DIAS_ATRAS);
 
     // Al entrar se abre la primera campaña (orden alfabético, como llegan del servidor).
     useEffect(() => {
@@ -199,12 +207,15 @@ const HorariosWorkforce = () => {
         setErrorModal(null);
         try {
             const cuerpo = cuerpoTurno(formCelda);
-            if (celda.horario) {
-                await workforceHorarioService.actualizar(celda.horario.idhorario_asignado, { ...cuerpo, modalidad: formCelda.modalidad || null, notas: formCelda.notas.trim() });
-            } else {
-                await workforceHorarioService.asignar({ ...cuerpo, empleados: [celda.empleado.users_company_id], desde: celda.fecha, hasta: celda.fecha });
+            const { data } = celda.horario
+                ? await workforceHorarioService.actualizar(celda.horario.idhorario_asignado, { ...cuerpo, modalidad: formCelda.modalidad || null, notas: formCelda.notas.trim() })
+                : await workforceHorarioService.asignar({ ...cuerpo, empleados: [celda.empleado.users_company_id], desde: celda.fecha, hasta: celda.fecha });
+            setMensaje({ tipo: 'ok', texto: `Horario de ${nombrePropio(celda.empleado.nombre_propio)} guardado${data?.verificacion ? ' y asistencia de ese día recalculada' : ''}` });
+            if (data?.verificacion) {
+                // La edición no trae el nombre: se completa con el de la celda.
+                const e = celda.empleado;
+                setVerificacion({ ...data.verificacion, detalle: data.verificacion.detalle.map((d) => ({ ...d, nombre: d.nombre || e.nombre_propio, cedula: d.cedula || e.numero_identificacion })) });
             }
-            setMensaje({ tipo: 'ok', texto: `Horario de ${nombrePropio(celda.empleado.nombre_propio)} guardado` });
             setCelda(null);
             cargar();
         } catch (err) {
@@ -215,7 +226,9 @@ const HorariosWorkforce = () => {
     };
 
     const abrirAsignar = () => {
-        const desde = semana > hoy ? semana : hoy;
+        // Por defecto la semana que se ve: desde hoy si está en curso, completa si ya pasó (hasta 62 días atrás).
+        const finSemana = sumarDias(semana, 6);
+        const desde = finSemana < hoy ? (semana < desdeMinimo ? desdeMinimo : semana) : (semana > hoy ? semana : hoy);
         setAsignacion({ empleados: [], desde, hasta: sumarDias(semana, 6) < desde ? desde : sumarDias(semana, 6), dias_semana: [1, 2, 3, 4, 5, 6, 7], ...TURNO_VACIO });
         setBuscarEmpleado('');
         setErrorModal(null);
@@ -243,7 +256,13 @@ const HorariosWorkforce = () => {
             const { data } = await workforceHorarioService.asignar({
                 ...cuerpoTurno(asignacion), empleados: asignacion.empleados, desde: asignacion.desde, hasta: asignacion.hasta, dias_semana: asignacion.dias_semana
             });
-            setMensaje({ tipo: 'ok', texto: `Se asignaron ${data.horarios_asignados} horarios a ${data.personas} persona${data.personas === 1 ? '' : 's'} (${data.dias} día${data.dias === 1 ? '' : 's'})` });
+            setMensaje({
+                tipo: 'ok',
+                texto: `Se asignaron ${data.horarios_asignados} horarios a ${data.personas} persona${data.personas === 1 ? '' : 's'} (${data.dias} día${data.dias === 1 ? '' : 's'})`
+                    + `${data.dias_antes_ingreso ? `; ${data.dias_antes_ingreso} días antes del ingreso no se asignaron` : ''}`
+                    + `${data.verificacion ? `; ${data.verificacion.resumen.dias} días pasados recalculados` : ''}`
+            });
+            if (data.verificacion) setVerificacion(data.verificacion);
             setModalAsignar(false);
             cargar();
         } catch (err) {
@@ -318,7 +337,8 @@ const HorariosWorkforce = () => {
         </div>
     );
     const alcanceTexto = `${nombreCampania ? primeraMayuscula(nombreCampania) : 'todas las campañas'}${centroId !== '' ? ` · ${centros.find((c) => String(c.idcentro_costo) === centroId)?.nombre || ''}` : ''}`;
-    const editable = celda && celda.fecha >= hoy;
+    const editable = celda && celda.fecha >= desdeMinimo;
+    const celdaPasada = celda && celda.fecha < hoy;
 
     // ---- Sin horario (§70): el modal es compartido con el Director de Tecnología (ModalSinHorario) ----
     const verEnGrilla = ({ idcampania, centro = '', persona, desde }) => {
@@ -363,7 +383,7 @@ const HorariosWorkforce = () => {
     return (
         <div className="ai-scope">
             <div className="ai-content">
-                <EncabezadoVista icono={CalendarClock} titulo="Horarios" subtitulo={`${primeraMayuscula(alcanceTexto)} · asigna y edita de hoy en adelante`}>
+                <EncabezadoVista icono={CalendarClock} titulo="Horarios" subtitulo={`${primeraMayuscula(alcanceTexto)} · asigna y edita desde hace ${MAX_DIAS_ATRAS} días; los días pasados se recalculan al guardar`}>
                     <button type="button" className="ai-monitor-btn" onClick={() => setModalSin(true)} disabled={!campanias.length}>
                         <SearchX size={15} strokeWidth={2} /> Sin horario
                     </button>
@@ -489,9 +509,14 @@ const HorariosWorkforce = () => {
                                             {celda.horario.notas && <div className="ai-muted" style={{ marginTop: 4 }}>Nota: {celda.horario.notas}</div>}
                                         </div>
                                     ) : <p className="ai-muted" style={{ fontSize: 13 }}>Este día no tiene horario asignado.</p>}
+                                    {editable && celdaPasada && (
+                                        <p style={{ fontSize: 13, margin: 0, padding: '8px 10px', borderRadius: 'var(--radius-md)', background: 'var(--cat-operacion-soft)' }}>
+                                            Es un día que ya pasó: al guardar se recalcula su asistencia (llegada, retraso, ausencia o descanso) y verás cómo quedó.
+                                        </p>
+                                    )}
                                     {editable
                                         ? <CamposTurno valor={formCelda} onChange={setFormCelda} />
-                                        : <p className="ai-muted" style={{ fontSize: 13 }}>Es un día que ya pasó: solo se asignan y editan horarios de hoy en adelante.</p>}
+                                        : <p className="ai-muted" style={{ fontSize: 13 }}>Este día tiene más de {MAX_DIAS_ATRAS} días: ya no se asigna ni se edita.</p>}
                                     {errorModal && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{errorModal}</p>}
                                 </div>
                                 <div className="ai-modal-foot">
@@ -499,7 +524,7 @@ const HorariosWorkforce = () => {
                                     {editable && (
                                         <button type="submit" className="ai-btn ai-btn--primary" disabled={guardando}>
                                             {guardando ? <Loader2 size={16} className="animate-spin" /> : null}
-                                            {celda.horario ? 'Guardar cambios' : 'Asignar este día'}
+                                            {celda.horario ? (celdaPasada ? 'Guardar y recalcular' : 'Guardar cambios') : (celdaPasada ? 'Asignar y recalcular' : 'Asignar este día')}
                                         </button>
                                     )}
                                 </div>
@@ -524,13 +549,18 @@ const HorariosWorkforce = () => {
                                     <div className="ai-form-grid">
                                         <div className="ai-field">
                                             <label className="ai-label">Desde <em>*</em></label>
-                                            <input type="date" required className="ai-input" value={asignacion.desde} min={hoy} onChange={(e) => setAsignacion({ ...asignacion, desde: e.target.value })} />
+                                            <input type="date" required className="ai-input" value={asignacion.desde} min={desdeMinimo} onChange={(e) => setAsignacion({ ...asignacion, desde: e.target.value })} />
                                         </div>
                                         <div className="ai-field">
                                             <label className="ai-label">Hasta <em>*</em></label>
-                                            <input type="date" required className="ai-input" value={asignacion.hasta} min={asignacion.desde || hoy} onChange={(e) => setAsignacion({ ...asignacion, hasta: e.target.value })} />
+                                            <input type="date" required className="ai-input" value={asignacion.hasta} min={asignacion.desde || desdeMinimo} onChange={(e) => setAsignacion({ ...asignacion, hasta: e.target.value })} />
                                         </div>
                                     </div>
+                                    {asignacion.desde && asignacion.desde < hoy && (
+                                        <p style={{ fontSize: 13, margin: 0, padding: '8px 10px', borderRadius: 'var(--radius-md)', background: 'var(--cat-operacion-soft)' }}>
+                                            Incluye días pasados: al asignar se recalcula la asistencia de esos días y verás cómo quedó cada uno.
+                                        </p>
+                                    )}
                                     <div className="ai-field">
                                         <label className="ai-label">Días de la semana</label>
                                         <div className="ai-days">
@@ -565,7 +595,7 @@ const HorariosWorkforce = () => {
                                 <div className="ai-modal-foot">
                                     <button type="button" className="ai-btn ai-btn--secondary" onClick={() => setModalAsignar(false)} disabled={guardando}>Cancelar</button>
                                     <button type="submit" className="ai-btn ai-btn--primary" disabled={guardando || asignacion.empleados.length === 0}>
-                                        {guardando ? <Loader2 size={16} className="animate-spin" /> : null} Asignar
+                                        {guardando ? <Loader2 size={16} className="animate-spin" /> : null} {asignacion.desde && asignacion.desde < hoy ? 'Asignar y recalcular' : 'Asignar'}
                                     </button>
                                 </div>
                             </form>
@@ -631,11 +661,13 @@ const HorariosWorkforce = () => {
                     <CargarMallaModal
                         servicio={servicioMalla}
                         filtroPlantilla={filtroMalla}
+                        desdeMinimo={desdeMinimo}
                         textos={{
-                            subtitulo: `Se aplica de hoy en adelante a los empleados vigentes del archivo y reemplaza el turno que ya tuvieran esos días. Cada persona debe sumar 42 horas por semana; el domingo va al 90 % y lo que pase de 42 h, solo trabajando el domingo sin descanso, al 115 %.`,
+                            subtitulo: `Se aplica a los empleados vigentes del archivo, desde hace ${MAX_DIAS_ATRAS} días, y reemplaza el turno que ya tuvieran esos días. Los días pasados se recalculan (llegada, retraso, ausencias) y en la vista previa ves cómo quedaría cada uno antes de aplicar. Desde esta semana, cada persona debe sumar 42 horas por semana; el domingo va al 90 % y lo que pase de 42 h, solo trabajando el domingo sin descanso, al 115 %.`,
                             paso1: '1. Elige el centro de costo y las fechas, y descarga la plantilla',
                             paso1Detalle: 'Trae la cédula, el nombre, el cargo y el centro de costo de cada persona del listado de abajo, una fila por día. ',
-                            equipo: 'Empleados', deEquipo: 'empleados', sinDias: 'Ningún empleado vigente tiene días de hoy en adelante en este archivo.',
+                            equipo: 'Empleados', deEquipo: 'empleados', sinDias: `Ningún empleado vigente tiene días de los últimos ${MAX_DIAS_ATRAS} días en adelante en este archivo.`,
+                            pasado: `Más de ${MAX_DIAS_ATRAS} días atrás (no se cargan)`,
                             todosDelEquipo: 'Todas las personas del archivo son empleados vigentes.',
                             omitidos: 'Estas personas están en el archivo pero no se les asigna nada: no están vigentes o no tienen ficha en RRHH.',
                             noACargo: 'Sin contrato vigente',
@@ -644,11 +676,14 @@ const HorariosWorkforce = () => {
                         onClose={() => setModalMalla(false)}
                         onAplicada={(r) => {
                             setModalMalla(false);
-                            setMensaje({ tipo: 'ok', texto: `Malla aplicada: ${r.horarios_aplicados} horarios asignados` });
+                            setMensaje({ tipo: 'ok', texto: `Malla aplicada: ${r.horarios_aplicados} horarios asignados${r.verificacion ? `, ${r.verificacion.resumen.dias} días pasados recalculados` : ''}` });
+                            if (r.verificacion) setVerificacion(r.verificacion);
                             cargar();
                         }}
                     />
                 )}
+
+                {verificacion && <ModalVerificacion verificacion={verificacion} onClose={() => setVerificacion(null)} />}
             </div>
         </div>
     );

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { FileSpreadsheet, X, Loader2, ChevronDown, ChevronRight, Upload, Download, AlertTriangle } from 'lucide-react';
 import { asistenciaService } from '../../services/api';
+import VerificacionDias from '../workforce/VerificacionDias';
 
 // Carga de la malla de horarios en Excel (backend asistencia.md §55). El jefe sube el archivo tal
 // como sale de tab_mallas_turnos_mes (Mallas1.xlsx); se aplica de hoy en adelante y solo a su equipo
@@ -84,7 +85,8 @@ const TEXTOS_JEFE = {
     todosDelEquipo: 'Todas las personas del archivo son de tu equipo.',
     omitidos: 'Estas personas están en el archivo pero no se les asigna nada: no son de tu equipo directo o no tienen ficha en RRHH.',
     noACargo: 'No está a tu cargo',
-    notaPlantillas: 'Los turnos que no tengan plantilla se guardan como plantillas tuyas.'
+    notaPlantillas: 'Los turnos que no tengan plantilla se guardan como plantillas tuyas.',
+    pasado: 'Días pasados (no se cargan)'
 };
 
 // Servicios del jefe; Workforce pasa los de /asistencia/workforce/horarios.
@@ -97,7 +99,9 @@ const SERVICIO_JEFE = {
 // `filtroPlantilla`: controles extra del paso 1 (Workforce elige ahí el centro de costo y ve a quiénes trae la plantilla, §69).
 // `centros` (jefe, §111): centros de costo de su equipo [{ id, nombre }]; si elige uno, la plantilla trae solo esas personas,
 // y sin elegir trae todo el equipo, como antes. `centroInicial`: el centro filtrado en la grilla.
-const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, textos: textosPropios = null, filtroPlantilla = null, centros = null, centroInicial = '' }) => {
+// `desdeMinimo` (Workforce, recursoshumanos §78): primer día de la plantilla; por defecto hoy. Si la vista previa trae
+// `verificacion`, los días pasados se recalculan al aplicar y la pestaña "Verificación" muestra cómo quedarían.
+const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, textos: textosPropios = null, filtroPlantilla = null, centros = null, centroInicial = '', desdeMinimo = null }) => {
     const textos = { ...TEXTOS_JEFE, ...(textosPropios || {}) };
     const [archivo, setArchivo] = useState(null);
     const [vista, setVista] = useState(null);
@@ -151,6 +155,7 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
             setVista(data);
             // Si alguna persona no cuadra las 42 h (§90, domingos §107), eso es lo primero que hay que ver.
             setTab(data.desajustes_semana?.length > 0 ? 'semanas'
+                : data.verificacion ? 'verificacion'
                 : data.resumen.a_aplicar > 0 || data.horarios.length > 0 ? 'aplicar' : data.errores.length > 0 ? 'errores' : 'omitidos');
         } catch (err) {
             setError(err.response?.data?.message || 'No se pudo leer el archivo');
@@ -183,8 +188,15 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
     const domingos = vista?.domingos ?? [];
     // Un backend anterior no manda `puede_aplicar`: cuenta como sí.
     const puedeAplicar = vista?.puede_aplicar !== false;
+    const verificacion = vista?.verificacion ?? null;
+    const diasPasados = verificacion?.resumen?.dias ?? 0;
+    const hayQueAplicar = (r?.a_aplicar ?? 0) > 0 || diasPasados > 0;
+    const textoAplicar = (r?.a_aplicar ?? 0) > 0 || diasPasados === 0
+        ? `Aplicar ${r?.a_aplicar ?? 0} horarios${diasPasados ? ` y recalcular ${diasPasados} días pasados` : ''}`
+        : `Recalcular ${diasPasados} días pasados`;
     const TABS = vista ? [
         ...(desajustes.length > 0 ? [{ id: 'semanas', label: 'No cuadran 42 h', total: desajustes.length }] : []),
+        ...(verificacion ? [{ id: 'verificacion', label: 'Verificación días pasados', total: diasPasados }] : []),
         { id: 'aplicar', label: textos.equipo, total: personas.length },
         { id: 'omitidos', label: 'Omitidos', total: vista.omitidos.length },
         { id: 'errores', label: 'Con errores', total: r.errores },
@@ -218,7 +230,7 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
                             <div className="ai-row" style={{ gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
                                 <div>
                                     <label className="ai-overline" style={{ display: 'block', marginBottom: 4 }}>Desde</label>
-                                    <input type="date" className="ai-input" style={{ width: 160 }} value={desde} min={hoyBogota()}
+                                    <input type="date" className="ai-input" style={{ width: 160 }} value={desde} min={desdeMinimo || hoyBogota()}
                                         onChange={(e) => e.target.value && setDesde(e.target.value)} />
                                 </div>
                                 <div>
@@ -278,7 +290,8 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
                                 <Kpi label="Horarios a aplicar" valor={r.a_aplicar} tono="var(--primary)" />
                                 <Kpi label="Personas con cambios" valor={conCambios} />
                                 <Kpi label="Ya estaban iguales" valor={r.igual} />
-                                <Kpi label="Días pasados (no se cargan)" valor={r.pasado} />
+                                <Kpi label={textos.pasado} valor={r.pasado} />
+                                {verificacion && <Kpi label="Días pasados a recalcular" valor={diasPasados} tono="var(--primary)" />}
                                 <Kpi label="Otras personas (omitidas)" valor={vista.omitidos.length} />
                                 <Kpi label="Filas con error" valor={r.errores} tono={r.errores > 0 ? 'var(--danger)' : undefined} />
                             </div>
@@ -368,6 +381,8 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
                                     </table>
                                 )
                             )}
+
+                            {tab === 'verificacion' && verificacion && <VerificacionDias verificacion={verificacion} simulacion />}
 
                             {tab === 'semanas' && (
                                 <>
@@ -492,9 +507,9 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
 
                 <div className="ai-modal-foot">
                     <button type="button" className="ai-btn ai-btn--secondary" onClick={onClose} disabled={aplicando}>Cancelar</button>
-                    <button type="button" className="ai-btn ai-btn--primary" onClick={aplicar} disabled={!vista || !puedeAplicar || r.a_aplicar === 0 || aplicando || cargando}
+                    <button type="button" className="ai-btn ai-btn--primary" onClick={aplicar} disabled={!vista || !puedeAplicar || !hayQueAplicar || aplicando || cargando}
                         title={vista && !puedeAplicar ? 'Hay personas que no cumplen las 42 h semanales' : undefined}>
-                        {aplicando ? 'Aplicando…' : `Aplicar ${r?.a_aplicar ?? 0} horarios`}
+                        {aplicando ? (diasPasados ? 'Aplicando y recalculando…' : 'Aplicando…') : textoAplicar}
                     </button>
                 </div>
             </div>
