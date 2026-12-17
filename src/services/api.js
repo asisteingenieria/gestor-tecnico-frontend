@@ -480,6 +480,8 @@ export const workforceHorarioService = {
     getSinHorario: (params) => api.get('/asistencia/workforce/horarios/sin-horario', { params }),
     // Hora de entrada y salida del personal que se mide solo por biométrico (§136): desde, hasta y campania_id opcional.
     // Contratados que en el biométrico están en un departamento que no les corresponde, p. ej. VISITANTES (§150).
+    // Estado biométrico (§151): departamento de ZKBio de cada empleado activo; campania_id y dias opcionales.
+    getEstadoBiometrico: (params) => api.get('/asistencia/workforce/biometrico/estado', { params, timeout: 60000 }),
     getAlertasAreaBiometrico: () => api.get('/asistencia/workforce/biometrico/areas'),
     descargarEntradasBiometrico: (params) => api.get('/asistencia/workforce/biometrico/excel', { params, responseType: 'blob', timeout: 180000 }),
     // Conexiones de los agentes por día: AsisLock (primer login, último registro) y molinete (primera, última) (§138).
