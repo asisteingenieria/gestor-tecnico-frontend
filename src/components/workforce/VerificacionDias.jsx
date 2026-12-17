@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { CheckCircle2, X, Download } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { nombrePropio } from '../../utils/formatoRRHH';
+import BiometricoDiasPasados from './BiometricoDiasPasados';
 
 // Verificación de los días pasados que Workforce asigna, edita o carga con la malla (backend recursoshumanos §78): cada
 // día se recalcula contra su horario y aquí se ve cómo estaba y cómo queda —puntual, tarde, ausente, novedad de RRHH,
@@ -133,8 +134,11 @@ const VerificacionDias = ({ verificacion, simulacion = false }) => {
     );
 };
 
-/** Modal con la verificación después de guardar (asignar, editar o aplicar la malla). */
-export const ModalVerificacion = ({ verificacion, titulo = 'Asistencia recalculada', onClose }) => (
+/**
+ * Modal con la verificación después de guardar (asignar, editar o aplicar la malla). `biometrico`: id de la consulta a
+ * ZKBio de esos días (§155), que se muestra arriba mientras avanza.
+ */
+export const ModalVerificacion = ({ verificacion, biometrico = null, titulo = 'Asistencia recalculada', onClose }) => (
     <div className="ai-overlay" onClick={onClose}>
         <div className="ai-modal" style={{ maxWidth: 980 }} onClick={(e) => e.stopPropagation()}>
             <div className="ai-modal-head">
@@ -146,6 +150,7 @@ export const ModalVerificacion = ({ verificacion, titulo = 'Asistencia recalcula
                 <button type="button" className="ai-icon-btn" onClick={onClose} aria-label="Cerrar"><X size={18} strokeWidth={1.75} /></button>
             </div>
             <div className="ai-modal-body" style={{ maxHeight: '65vh', overflowY: 'auto' }}>
+                {biometrico && <BiometricoDiasPasados id={biometrico} />}
                 <VerificacionDias verificacion={verificacion} />
             </div>
             <div className="ai-modal-foot">

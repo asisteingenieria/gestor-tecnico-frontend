@@ -214,7 +214,7 @@ const HorariosWorkforce = () => {
             if (data?.verificacion) {
                 // La edición no trae el nombre: se completa con el de la celda.
                 const e = celda.empleado;
-                setVerificacion({ ...data.verificacion, detalle: data.verificacion.detalle.map((d) => ({ ...d, nombre: d.nombre || e.nombre_propio, cedula: d.cedula || e.numero_identificacion })) });
+                setVerificacion({ ...data.verificacion, biometrico: data.biometrico || null, detalle: data.verificacion.detalle.map((d) => ({ ...d, nombre: d.nombre || e.nombre_propio, cedula: d.cedula || e.numero_identificacion })) });
             }
             setCelda(null);
             cargar();
@@ -262,7 +262,7 @@ const HorariosWorkforce = () => {
                     + `${data.dias_antes_ingreso ? `; ${data.dias_antes_ingreso} días antes del ingreso no se asignaron` : ''}`
                     + `${data.verificacion ? `; ${data.verificacion.resumen.dias} días pasados recalculados` : ''}`
             });
-            if (data.verificacion) setVerificacion(data.verificacion);
+            if (data.verificacion) setVerificacion({ ...data.verificacion, biometrico: data.biometrico || null });
             setModalAsignar(false);
             cargar();
         } catch (err) {
@@ -677,13 +677,13 @@ const HorariosWorkforce = () => {
                         onAplicada={(r) => {
                             setModalMalla(false);
                             setMensaje({ tipo: 'ok', texto: `Malla aplicada: ${r.horarios_aplicados} horarios asignados${r.verificacion ? `, ${r.verificacion.resumen.dias} días pasados recalculados` : ''}` });
-                            if (r.verificacion) setVerificacion(r.verificacion);
+                            if (r.verificacion) setVerificacion({ ...r.verificacion, biometrico: r.biometrico || null });
                             cargar();
                         }}
                     />
                 )}
 
-                {verificacion && <ModalVerificacion verificacion={verificacion} onClose={() => setVerificacion(null)} />}
+                {verificacion && <ModalVerificacion verificacion={verificacion} biometrico={verificacion.biometrico} onClose={() => setVerificacion(null)} />}
             </div>
         </div>
     );
