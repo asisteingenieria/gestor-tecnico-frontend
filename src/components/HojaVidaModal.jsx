@@ -51,6 +51,19 @@ const HojaVidaModal = ({ activoId, onClose }) => {
     const { user } = useAuth();
     const [hoja, setHoja] = useState(null);
     const [error, setError] = useState('');
+    const [generandoPdf, setGenerandoPdf] = useState(false);
+
+    const descargarPdf = async () => {
+        try {
+            setGenerandoPdf(true);
+            await descargarHojaVidaPdf(hoja, user?.full_name || user?.fullName || user?.username);
+        } catch (err) {
+            console.error('Error al generar la hoja de vida en PDF:', err);
+            setError('No se pudo generar el PDF de la hoja de vida');
+        } finally {
+            setGenerandoPdf(false);
+        }
+    };
 
     useEffect(() => {
         let cancelado = false;
@@ -78,12 +91,12 @@ const HojaVidaModal = ({ activoId, onClose }) => {
                     </div>
                     <div className="flex items-center gap-2">
                         <button
-                            onClick={() => descargarHojaVidaPdf(hoja, user?.full_name || user?.fullName || user?.username)}
-                            disabled={!hoja}
+                            onClick={descargarPdf}
+                            disabled={!hoja || generandoPdf}
                             className="inline-flex items-center px-3 py-2 text-sm font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 disabled:opacity-50"
                         >
-                            <Download className="h-4 w-4 mr-1.5" />
-                            Descargar PDF
+                            {generandoPdf ? <RefreshCw className="h-4 w-4 mr-1.5 animate-spin" /> : <Download className="h-4 w-4 mr-1.5" />}
+                            {generandoPdf ? 'Generando...' : 'Descargar PDF'}
                         </button>
                         <button onClick={onClose} className="p-2 text-gray-400 hover:text-gray-600" aria-label="Cerrar">
                             <X className="h-5 w-5" />
