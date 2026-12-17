@@ -35,6 +35,16 @@ const ESTADO_ALERTA = {
 
 // `soloLectura`: consulta de la Directora de Gestión Humana desde su portal (recursoshumanos §64).
 // `workforce` (recursoshumanos §65): solo lectura sin salarios, bonos ni documentos.
+
+// §79: un traspaso nuevo pasa a la ficha en su fecha de inicio; ya aplicado no se edita ni se borra.
+const yaAplicado = (t) => Number(t.aplica_ficha) === 1 && !!t.aplicado_en;
+function EstadoFicha({ t }) {
+    if (Number(t.aplica_ficha) !== 1) return null;
+    const texto = t.revertido_en ? 'Volvió a lo anterior' : t.aplicado_en ? 'Aplicado a la ficha' : 'Se aplica en su fecha';
+    const color = t.revertido_en ? TONO.suave : t.aplicado_en ? TONO.exito : TONO.alerta;
+    return <div style={{ marginTop: 4 }}><Pastilla color={color}>{texto}</Pastilla></div>;
+}
+
 const Traspasos = ({ soloLectura = false, workforce = false }) => {
     const { isRecursosHumanos, canConsultarRrhh, isWorkforce } = useAuth();
     const sinEscritura = soloLectura || workforce;
@@ -101,7 +111,7 @@ const Traspasos = ({ soloLectura = false, workforce = false }) => {
             await fetchTraspasos();
         } catch (err) {
             console.error('Error al eliminar traspaso:', err);
-            setError('Error al eliminar el traspaso');
+            setError(err.response?.data?.message || 'Error al eliminar el traspaso');
         }
     };
 
@@ -273,7 +283,10 @@ const Traspasos = ({ soloLectura = false, workforce = false }) => {
                                                         ? <Pastilla color={TONO.info} punto>{t.tipo_nombre}</Pastilla>
                                                         : <span className="ai-muted">Sin tipo</span>}
                                                 </td>
-                                                <td className="ai-muted">{fmtFecha(t.fecha_inicio)}</td>
+                                                <td className="ai-muted">
+                                                    {fmtFecha(t.fecha_inicio)}
+                                                    <EstadoFicha t={t} />
+                                                </td>
                                                 <td className="ai-muted">
                                                     {t.area_anterior_nombre || '—'} → <span style={{ fontWeight: 500, color: 'var(--ink)' }}>{t.area_nueva_nombre || '—'}</span>
                                                 </td>
@@ -292,7 +305,7 @@ const Traspasos = ({ soloLectura = false, workforce = false }) => {
                                                 </td>
                                                 <td className="ai-td-actions" onClick={(ev) => ev.stopPropagation()}>
                                                     <div className="ai-row-actions">
-                                                        {!sinEscritura && (
+                                                        {!sinEscritura && !yaAplicado(t) && (
                                                             <>
                                                                 <button onClick={() => handleEdit(t)} className="ai-icon-btn" aria-label="Editar">
                                                                     <Edit3 size={16} />
