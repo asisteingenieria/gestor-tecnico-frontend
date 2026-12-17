@@ -495,7 +495,9 @@ export const workforceHorarioService = {
     actualizar: (id, data) => api.put(`/asistencia/workforce/horarios/${id}`, data, { timeout: 60000 }),
     descargarPlantillaMalla: (params = {}) => api.get('/asistencia/workforce/horarios/malla/plantilla', { params, responseType: 'blob', timeout: 120000 }),
     previsualizarMalla: (archivo) => api.post('/asistencia/workforce/horarios/malla/previsualizar', archivoForm(archivo), { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180000 }),
-    aplicarMalla: (archivo) => api.post('/asistencia/workforce/horarios/malla/aplicar', archivoForm(archivo), { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180000 })
+    aplicarMalla: (archivo) => api.post('/asistencia/workforce/horarios/malla/aplicar', archivoForm(archivo), { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180000 }),
+    // Avance de la consulta al biométrico (ZKBio) de los días pasados recién guardados (§155): el id viene en `biometrico`.
+    getBiometricoDiasPasados: (id) => api.get(`/asistencia/workforce/horarios/biometrico/${id}`)
 };
 
 // Red Maestra (RM) de Claro: solo el admin (backend claude/modulo recursoshumanos.md §52).
