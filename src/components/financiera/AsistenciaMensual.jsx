@@ -19,6 +19,7 @@ import EstadisticaEmpleadoModal from '../asistencia/EstadisticaEmpleadoModal';
 import EstadisticasCentroCosto from '../asistencia/EstadisticasCentroCosto';
 import GrillaHistorico from '../asistencia/GrillaHistorico';
 import ModalEntradasBiometrico from '../workforce/ModalEntradasBiometrico';
+import AlertaAreaBiometrico from '../workforce/AlertaAreaBiometrico';
 
 // Reporte de asistencia para financiera/admin (asistencia.md §35-§36): estadísticas comparativas por
 // campaña de toda la organización. "Ver detalle" abre una ventana con el detalle completo de la
@@ -152,6 +153,7 @@ const AsistenciaMensual = () => {
                     </>
                 )}
             </EncabezadoVista>
+            {isWorkforce && <AlertaAreaBiometrico />}
             {modalBiometrico && (
                 <ModalEntradasBiometrico campanias={campanias} campaniaInicial={campaniaId} tipo={modalBiometrico} onClose={() => setModalBiometrico(null)} />
             )}

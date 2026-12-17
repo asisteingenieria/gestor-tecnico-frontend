@@ -479,6 +479,8 @@ export const workforceHorarioService = {
     // Quién no tiene horario (§70): por campaña, centro de costo y persona. Sin campania_id, todas. Máximo 31 días.
     getSinHorario: (params) => api.get('/asistencia/workforce/horarios/sin-horario', { params }),
     // Hora de entrada y salida del personal que se mide solo por biométrico (§136): desde, hasta y campania_id opcional.
+    // Contratados que en el biométrico están en un departamento que no les corresponde, p. ej. VISITANTES (§150).
+    getAlertasAreaBiometrico: () => api.get('/asistencia/workforce/biometrico/areas'),
     descargarEntradasBiometrico: (params) => api.get('/asistencia/workforce/biometrico/excel', { params, responseType: 'blob', timeout: 180000 }),
     // Conexiones de los agentes por día: AsisLock (primer login, último registro) y molinete (primera, última) (§138).
     descargarConexionesAgentes: (params) => api.get('/asistencia/workforce/agentes/conexiones/excel', { params, responseType: 'blob', timeout: 180000 }),
