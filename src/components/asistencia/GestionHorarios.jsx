@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarClock, Plus, Pencil, Trash2, ChevronLeft, ChevronRight, X, FileSpreadsheet, Users, LayoutTemplate, CalendarCheck, Moon, CalendarX, CalendarDays, SearchX } from 'lucide-react';
 import { asistenciaService } from '../../services/api';
 import CargarMallaModal from './CargarMallaModal';
+import DescargarMallaEquipoModal from './DescargarMallaEquipoModal';
+import { useAuth } from '../../context/AuthContext';
 import AlertaSinHorario from './AlertaSinHorario';
 import ModalSinHorario from './ModalSinHorario';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
@@ -133,6 +135,9 @@ const GestionHorarios = ({ vistaEquipo = false }) => {
     // y con el filtro consulta los horarios de otra campaña o de todas, en solo lectura.
     const { verTodas, incluirTodas, campanias, alcance, cambiarAlcance } = useAlcanceEquipo();
     const soloLectura = vistaEquipo || alcance !== '';
+    // El coordinador descarga la malla de su equipo y su centro de costo, sin cargarla (§152).
+    const { user } = useAuth();
+    const [modalDescargaMalla, setModalDescargaMalla] = useState(false);
     const [plantillas, setPlantillas] = useState([]);
     const [equipo, setEquipo] = useState([]);
     const [horariosSemana, setHorariosSemana] = useState([]);
@@ -513,6 +518,12 @@ const GestionHorarios = ({ vistaEquipo = false }) => {
                 subtitulo={vistaEquipo ? `Tu equipo y tu centro de costo · ${equipo.length} persona${equipo.length === 1 ? '' : 's'} · solo consulta` : soloLectura ? `${primeraMayuscula(nombreAlcance)} · ${equipo.length} persona${equipo.length === 1 ? '' : 's'} · solo consulta` : 'Plantillas de turno y asignación semanal'}
             >
                 {vistaEquipo && <SelectorVistaEquipo />}
+                {vistaEquipo && (
+                    <button type="button" className="ai-monitor-btn" onClick={() => setModalDescargaMalla(true)}
+                        title="Plantilla de horarios de tu equipo y tu centro de costo, o de un coordinador; fechas pasadas o futuras">
+                        <FileSpreadsheet size={15} strokeWidth={2} /> Descargar malla
+                    </button>
+                )}
                 {verTodas && !vistaEquipo && <FiltroCampaniaEquipo alcance={alcance} campanias={campanias} onChange={cambiarAlcance} incluirTodas={incluirTodas} />}
                 {incluirTodas && !vistaEquipo && (
                     <button type="button" className="ai-monitor-btn" onClick={() => setModalSin(true)}>
@@ -531,6 +542,10 @@ const GestionHorarios = ({ vistaEquipo = false }) => {
                     </button>
                 </>)}
             </EncabezadoVista>
+
+            {modalDescargaMalla && (
+                <DescargarMallaEquipoModal equipo={equipo} miId={user?.users_company_id} onClose={() => setModalDescargaMalla(false)} />
+            )}
 
             {modalMalla && (
                 <CargarMallaModal

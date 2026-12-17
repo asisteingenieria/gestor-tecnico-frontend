@@ -384,6 +384,8 @@ export const asistenciaService = {
     // Cambios, intercambios, libres y horas extra de la semana, para la grilla de Horarios (§108).
     getMarcasHorarios: (params = {}) => api.get('/asistencia/horarios/marcas', { params }),
     // Horarios del equipo en solo consulta, para el coordinador (backend asistencia.md §146).
+    // Plantilla de la malla del coordinador, solo descarga (§152): desde, hasta y coordinador_id opcional.
+    descargarPlantillaMallaVistaEquipo: (params = {}) => api.get('/asistencia/equipo/horarios/malla/plantilla', { params, responseType: 'blob', timeout: 60000 }),
     getHorariosVistaEquipo: (params) => api.get('/asistencia/equipo/horarios', { params }),
     getMarcasHorariosVistaEquipo: (params) => api.get('/asistencia/equipo/horarios/marcas', { params }),
     // Quién no tiene horario en todas las campañas, solo para quien las consulta todas (Director de Tecnología, §123).
