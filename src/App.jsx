@@ -62,6 +62,7 @@ import CoordinadoresEquipo from './components/asistencia/CoordinadoresEquipo';
 import ReportesHorasExtra from './components/financiera/ReportesHorasExtra';
 import AsistenciaMensualFinanciera from './components/financiera/AsistenciaMensual';
 import HorariosWorkforce from './components/workforce/HorariosWorkforce';
+import EstadoBiometrico from './components/workforce/EstadoBiometrico';
 import HomeFinanciera from './components/financiera/HomeFinanciera';
 
 // Financiera entra por las mismas pantallas y layout que RRHH (asistencia.md §32).
@@ -654,6 +655,7 @@ function App() {
               <Route path="workforce/asistencia" element={<WorkforceRoute><AsistenciaMensualFinanciera /></WorkforceRoute>} />
               <Route path="workforce/asistencia/trazabilidad/:empleadoId" element={<WorkforceRoute><TrazabilidadEmpleado financiera /></WorkforceRoute>} />
               <Route path="workforce/horarios" element={<WorkforceRoute><HorariosWorkforce /></WorkforceRoute>} />
+              <Route path="workforce/biometrico" element={<WorkforceRoute><EstadoBiometrico /></WorkforceRoute>} />
               <Route path="workforce/horas-extra" element={<WorkforceRoute><ReportesHorasExtra /></WorkforceRoute>} />
               <Route path="workforce/novedades-asistencia" element={<WorkforceRoute><CambiosTurno financiera /></WorkforceRoute>} />
 
