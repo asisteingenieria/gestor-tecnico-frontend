@@ -35,8 +35,13 @@ const MOTIVO = {
     demasiado_antiguo: 'Llegó con demasiado atraso',
     fecha_invalida: 'Fecha inválida',
     hora_invalida: 'Hora inválida',
-    cedula_ambigua: 'Cédula repetida en RRHH'
+    cedula_ambigua: 'Cédula repetida en RRHH',
+    // Backoffice y coordinadores (§139, §156): AsisLock se muestra, la asistencia sale del biométrico.
+    solo_biometrico: 'Informativo: se mide por biométrico'
 };
+
+// Registros que no cambian la jornada a propósito: no son una alerta.
+const INFORMATIVOS = new Set(['solo_biometrico']);
 
 export const BadgeIngreso = ({ modalidad, vacio = '—' }) => {
     const m = MODALIDAD_INGRESO[modalidad];
@@ -102,7 +107,7 @@ export const RegistrosAsislock = ({ registros }) => {
                                         : <span className="ai-muted">—</span>}
                                 </td>
                                 <td>
-                                    <span className={`ai-badge ${r.resultado === 'registrado' ? 'ai-badge--neutral' : 'ai-badge--warning'}`}>
+                                    <span className={`ai-badge ${r.resultado === 'registrado' || INFORMATIVOS.has(r.motivo) ? 'ai-badge--neutral' : 'ai-badge--warning'}`}>
                                         {resultadoTexto(r)}
                                     </span>
                                 </td>
