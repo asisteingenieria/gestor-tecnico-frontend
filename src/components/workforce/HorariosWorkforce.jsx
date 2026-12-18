@@ -6,6 +6,7 @@ import ModalSinHorario from '../asistencia/ModalSinHorario';
 import { ModalVerificacion } from './VerificacionDias';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
 import { guardarRespuesta, mensajeDeErrorBlob } from '../../utils/descargaExcel';
+import { autoresDeHorarios, textoSubidoPor, detalleSubidoPor } from '../../utils/subidoPor';
 import { EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, CampoBusqueda, PanelVista, Pastilla, CargandoVista, TONO } from '../ui';
 
 // Horarios de Workforce (backend claude/modulo recursoshumanos.md §67): la semana de los empleados de una campaña y
@@ -455,6 +456,15 @@ const HorariosWorkforce = () => {
                                                     <td style={{ fontWeight: 600 }}>
                                                         {nombrePropio(e.nombre_propio)}
                                                         <div className="ai-muted" style={{ fontSize: 11, fontWeight: 400 }}>CC {e.numero_identificacion}{e.cargo ? ` · ${primeraMayuscula(e.cargo)}` : ''}</div>
+                                                        {(() => {
+                                                            // Quién subió los horarios de esta persona en la semana (§157).
+                                                            const autores = autoresDeHorarios(dias.map((f) => mapa[clave(e.users_company_id, f)]));
+                                                            return autores.length > 0 && (
+                                                                <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--primary)' }} title={detalleSubidoPor(autores)}>
+                                                                    {textoSubidoPor(autores)}
+                                                                </div>
+                                                            );
+                                                        })()}
                                                     </td>
                                                     {dias.map((f) => {
                                                         const h = mapa[clave(e.users_company_id, f)];

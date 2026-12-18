@@ -10,6 +10,7 @@ import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
 import FiltroCampaniaEquipo from './FiltroCampaniaEquipo';
 import SelectorVistaEquipo from './SelectorVistaEquipo';
 import { useAlcanceEquipo, paramsAlcance, TODAS } from '../../hooks/useAlcanceEquipo';
+import { autoresDeHorarios, textoSubidoPor, detalleSubidoPor } from '../../utils/subidoPor';
 import { EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, CampoBusqueda, Leyenda, PanelVista, Pastilla, CargandoVista, TONO } from '../ui';
 import {
     novedadDelHorario, textoNovedadAprobada, COLOR_CAMBIO_TURNO, COLOR_INTERCAMBIO, COLOR_LIBRE, COLOR_PENDIENTE, COLOR_HORA_EXTRA,
@@ -680,9 +681,19 @@ const GestionHorarios = ({ vistaEquipo = false }) => {
                                             <span className="ai-monitor-grupo-n"> · {grupo.empleados.length} persona{grupo.empleados.length === 1 ? '' : 's'}</span>
                                         </td>
                                     </tr>
-                                    {grupo.empleados.map((emp) => (
+                                    {grupo.empleados.map((emp) => {
+                                    // Quién subió los horarios de esta persona en la semana (§157).
+                                    const autores = autoresDeHorarios(dias.map((f) => mapaCeldas[`${emp.users_company_id}_${f}`]));
+                                    return (
                                     <tr key={emp.users_company_id}>
-                                        <td style={{ fontWeight: 600 }}>{nombrePropio(emp.nombre)}</td>
+                                        <td style={{ fontWeight: 600 }}>
+                                            {nombrePropio(emp.nombre)}
+                                            {autores.length > 0 && (
+                                                <div className="ai-muted" style={{ fontSize: 11, fontWeight: 400 }} title={detalleSubidoPor(autores)}>
+                                                    {textoSubidoPor(autores)}
+                                                </div>
+                                            )}
+                                        </td>
                                         {dias.map((fecha) => {
                                             const clave = `${emp.users_company_id}_${fecha}`;
                                             const h = mapaCeldas[clave];
@@ -741,7 +752,8 @@ const GestionHorarios = ({ vistaEquipo = false }) => {
                                             );
                                         })}
                                     </tr>
-                                    ))}
+                                    );
+                                    })}
                                     </React.Fragment>
                                 ))}
                                 {gruposSemana.length === 0 && (
