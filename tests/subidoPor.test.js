@@ -24,3 +24,13 @@ test('sin autor (antes de la 115) y sin horarios', () => {
     assert.deepEqual(autoresDeHorarios([]), []);
     assert.equal(textoSubidoPor([]), '');
 });
+
+test('a quién le toca subir el horario (§158)', async () => {
+    const { textoDebeSubir } = await import('../src/utils/subidoPor.js');
+    const jefe = { gestor_nombre: 'MAYRA BARBOSA', gestor_cargo: 'JEFE DE OPERACIONES', gestor_vigente: 1 };
+    assert.equal(textoDebeSubir(jefe, 0, 7), null);
+    assert.deepEqual(textoDebeSubir(jefe, 7, 7), { texto: 'Sin horario · le toca a MAYRA BARBOSA (JEFE DE OPERACIONES)', alerta: false });
+    assert.equal(textoDebeSubir(jefe, 2, 7).texto, 'Faltan 2 días · le toca a MAYRA BARBOSA (JEFE DE OPERACIONES)');
+    assert.equal(textoDebeSubir({ ...jefe, gestor_vigente: 0 }, 1, 7).texto, 'Falta 1 día · le toca a MAYRA BARBOSA, que está retirado: revisar jefe');
+    assert.deepEqual(textoDebeSubir({}, 7, 7), { texto: 'Sin horario · sin jefe asignado, revisar en RRHH', alerta: true });
+});

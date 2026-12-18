@@ -40,3 +40,21 @@ export function textoSubidoPor(autores) {
 export function detalleSubidoPor(autores) {
     return (autores ?? []).map((a) => `${a.nombre}: ${a.dias} día${a.dias === 1 ? '' : 's'}`).join('\n');
 }
+
+/**
+ * A quién le toca subir el horario de una persona sin horario en algún día de la semana (§158): quien gestiona su
+ * asistencia (gestor_nombre, la regla gestorDe del backend: jefe de área, salvo gestor asignado, Jefe de Backoffice o
+ * Director de Formación). Mismo criterio que el Excel de "¿Quién no tiene horario?" (§132). `faltan` = días sin
+ * horario de los `total` que se ven. null si no le falta ninguno.
+ */
+export function textoDebeSubir(empleado, faltan, total) {
+    if (!faltan) return null;
+    const cuantos = faltan >= total ? 'Sin horario' : (faltan === 1 ? 'Falta 1 día' : `Faltan ${faltan} días`);
+    const nombre = String(empleado?.gestor_nombre ?? '').trim();
+    if (!nombre) return { texto: `${cuantos} · sin jefe asignado, revisar en RRHH`, alerta: true };
+    if (empleado.gestor_vigente === false || empleado.gestor_vigente === 0) {
+        return { texto: `${cuantos} · le toca a ${nombre}, que está retirado: revisar jefe`, alerta: true };
+    }
+    const cargo = empleado.gestor_cargo ? ` (${empleado.gestor_cargo})` : '';
+    return { texto: `${cuantos} · le toca a ${nombre}${cargo}`, alerta: false };
+}
