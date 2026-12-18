@@ -6,7 +6,7 @@ import ModalSinHorario from '../asistencia/ModalSinHorario';
 import { ModalVerificacion } from './VerificacionDias';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
 import { guardarRespuesta, mensajeDeErrorBlob } from '../../utils/descargaExcel';
-import { autoresDeHorarios, textoSubidoPor, detalleSubidoPor } from '../../utils/subidoPor';
+import { autoresDeHorarios, textoSubidoPor, detalleSubidoPor, textoDebeSubir } from '../../utils/subidoPor';
 import { EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, CampoBusqueda, PanelVista, Pastilla, CargandoVista, TONO } from '../ui';
 
 // Horarios de Workforce (backend claude/modulo recursoshumanos.md §67): la semana de los empleados de una campaña y
@@ -459,10 +459,24 @@ const HorariosWorkforce = () => {
                                                         {(() => {
                                                             // Quién subió los horarios de esta persona en la semana (§157).
                                                             const autores = autoresDeHorarios(dias.map((f) => mapa[clave(e.users_company_id, f)]));
-                                                            return autores.length > 0 && (
-                                                                <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--primary)' }} title={detalleSubidoPor(autores)}>
-                                                                    {textoSubidoPor(autores)}
-                                                                </div>
+                                                            // Y a quién le toca subir los días que faltan (§158), sin contar los días antes de su ingreso.
+                                                            const ingreso = e.fecha_ingreso ? String(e.fecha_ingreso).slice(0, 10) : null;
+                                                            const diasDebidos = dias.filter((f) => !ingreso || f >= ingreso);
+                                                            const faltan = diasDebidos.filter((f) => !mapa[clave(e.users_company_id, f)]).length;
+                                                            const debe = textoDebeSubir(e, faltan, diasDebidos.length);
+                                                            return (
+                                                                <>
+                                                                    {autores.length > 0 && (
+                                                                        <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--primary)' }} title={detalleSubidoPor(autores)}>
+                                                                            {textoSubidoPor(autores)}
+                                                                        </div>
+                                                                    )}
+                                                                    {debe && (
+                                                                        <div style={{ fontSize: 11, fontWeight: 500, color: debe.alerta ? 'var(--danger)' : 'var(--warning)' }}>
+                                                                            {debe.texto}
+                                                                        </div>
+                                                                    )}
+                                                                </>
                                                             );
                                                         })()}
                                                     </td>
