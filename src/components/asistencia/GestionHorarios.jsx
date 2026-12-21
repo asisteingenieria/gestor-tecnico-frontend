@@ -257,6 +257,17 @@ const GestionHorarios = ({ vistaEquipo = false }) => {
         return { cambios, extras };
     }, [marcas]);
 
+    // Días en una novedad de RRHH (vacaciones, incapacidad…): no les falta horario (backend asistencia.md §161).
+    const novedadDe = useMemo(() => {
+        const porPersona = new Map();
+        for (const n of marcas.novedades ?? []) {
+            if (!porPersona.has(n.users_company_id)) porPersona.set(n.users_company_id, []);
+            porPersona.get(n.users_company_id).push(n);
+        }
+        return (id, fecha) => (porPersona.get(Number(id)) ?? []).find((n) => fecha >= n.fecha_inicial && fecha <= n.fecha_final) ?? null;
+    }, [marcas]);
+    const faltaHorario = (id, fecha) => !mapaCeldas[`${id}_${fecha}`] && !novedadDe(id, fecha);
+
     // Centros de costo del equipo con su conteo, ordenados por nombre (sin centro al final).
     const centros = useMemo(() => {
         const mapa = new Map();
@@ -278,7 +289,7 @@ const GestionHorarios = ({ vistaEquipo = false }) => {
     const q = busqueda.trim().toLowerCase();
     const gruposSemana = agruparPorCentro(equipo.filter((e) => (!centroFiltro || claveCentro(e.centro_costo_id) === centroFiltro)
         && (!q || (e.nombre || '').toLowerCase().includes(q) || String(e.cedula || '').includes(q))
-        && (!soloSinHorario || dias.some((fecha) => !mapaCeldas[`${e.users_company_id}_${fecha}`]))));
+        && (!soloSinHorario || dias.some((fecha) => faltaHorario(e.users_company_id, fecha)))));
 
     // "Ver" desde el modal de Sin horario (§123): la campaña, el centro y la persona, en la semana del "desde", con el
     // filtro "Solo personas sin horario" prendido.
@@ -502,13 +513,13 @@ const GestionHorarios = ({ vistaEquipo = false }) => {
     }
 
     // Totales de la semana visible (con los filtros de centro y búsqueda): turnos, descansos y celdas sin horario.
-    const celdasSemana = gruposSemana.flatMap((g) => g.empleados)
-        .flatMap((emp) => dias.map((fecha) => mapaCeldas[`${emp.users_company_id}_${fecha}`]));
+    const personasSemana = gruposSemana.flatMap((g) => g.empleados);
+    const celdasSemana = personasSemana.flatMap((emp) => dias.map((fecha) => mapaCeldas[`${emp.users_company_id}_${fecha}`]));
     const totalSemana = {
         personas: gruposSemana.reduce((a, g) => a + g.empleados.length, 0),
         turnos: celdasSemana.filter((h) => h && !h.es_descanso).length,
         descansos: celdasSemana.filter((h) => h?.es_descanso).length,
-        sinHorario: celdasSemana.filter((h) => !h).length
+        sinHorario: personasSemana.reduce((a, emp) => a + dias.filter((fecha) => faltaHorario(emp.users_company_id, fecha)).length, 0)
     };
 
     return (
@@ -704,9 +715,13 @@ const GestionHorarios = ({ vistaEquipo = false }) => {
                                             const marcaAprobada = cambiosDia.find((c) => c.estado === 'aprobada');
                                             const debajo = <MarcasDia pendiente={cambiosDia.find((c) => c.estado === 'pendiente')} extras={extrasDia} />;
                                             if (!h) {
+                                                const novedad = novedadDe(emp.users_company_id, fecha);
                                                 return (
                                                     <td key={fecha} className={esHoy ? 'is-today' : ''}>
-                                                        <button type="button" className="ai-sh ai-sh--off" style={{ cursor: soloLectura ? 'default' : 'pointer', width: '100%' }} onClick={() => abrirCelda(emp, fecha)}>—</button>
+                                                        <button type="button" className="ai-sh ai-sh--off" style={{ cursor: soloLectura ? 'default' : 'pointer', width: '100%' }} onClick={() => abrirCelda(emp, fecha)}
+                                                            title={novedad ? `${novedad.tipo} (novedad de RRHH): no necesita horario` : undefined}>
+                                                            {novedad ? <span style={{ fontSize: 11 }}>{novedad.tipo}</span> : '—'}
+                                                        </button>
                                                         {debajo}
                                                     </td>
                                                 );

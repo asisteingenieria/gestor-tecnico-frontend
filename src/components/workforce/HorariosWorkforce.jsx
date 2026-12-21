@@ -167,12 +167,23 @@ const HorariosWorkforce = () => {
     useEffect(() => { cargar(); }, [cargar]);
 
     const mapa = useMemo(() => Object.fromEntries((datos?.horarios ?? []).map((h) => [clave(h.users_company_id, h.fecha), h])), [datos]);
+    // Días en una novedad de RRHH (vacaciones, incapacidad…): no les falta horario (backend asistencia.md §161).
+    const novedadDe = useMemo(() => {
+        const porPersona = new Map();
+        for (const n of datos?.novedades ?? []) {
+            if (!porPersona.has(n.users_company_id)) porPersona.set(n.users_company_id, []);
+            porPersona.get(n.users_company_id).push(n);
+        }
+        return (id, fecha) => (porPersona.get(id) ?? []).find((n) => fecha >= n.fecha_inicial && fecha <= n.fecha_final) ?? null;
+    }, [datos]);
+    const faltaHorario = (id, fecha) => !mapa[clave(id, fecha)] && !novedadDe(id, fecha);
     const empleados = useMemo(() => {
         const q = busqueda.trim().toLowerCase();
         return (datos?.empleados ?? [])
             .filter((e) => !q || (e.nombre_propio || '').toLowerCase().includes(q) || String(e.numero_identificacion || '').includes(q))
-            .filter((e) => !soloSinHorario || dias.some((f) => !mapa[clave(e.users_company_id, f)]));
-    }, [datos, busqueda, soloSinHorario, dias, mapa]);
+            .filter((e) => !soloSinHorario || dias.some((f) => faltaHorario(e.users_company_id, f)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- faltaHorario sale de mapa y novedadDe
+    }, [datos, busqueda, soloSinHorario, dias, mapa, novedadDe]);
     const grupos = useMemo(() => {
         const m = new Map();
         for (const e of empleados) {
@@ -184,11 +195,12 @@ const HorariosWorkforce = () => {
     }, [empleados]);
 
     const celdas = empleados.flatMap((e) => dias.map((f) => mapa[clave(e.users_company_id, f)]));
+    const sinHorario = empleados.reduce((acc, e) => acc + dias.filter((f) => faltaHorario(e.users_company_id, f)).length, 0);
     const totales = {
         personas: empleados.length,
         turnos: celdas.filter((h) => h && !h.es_descanso).length,
         descansos: celdas.filter((h) => h?.es_descanso).length,
-        sinHorario: celdas.filter((h) => !h).length
+        sinHorario
     };
 
     const abrirCelda = (empleado, fecha) => {
@@ -462,7 +474,7 @@ const HorariosWorkforce = () => {
                                                             // Y a quién le toca subir los días que faltan (§158), sin contar los días antes de su ingreso.
                                                             const ingreso = e.fecha_ingreso ? String(e.fecha_ingreso).slice(0, 10) : null;
                                                             const diasDebidos = dias.filter((f) => !ingreso || f >= ingreso);
-                                                            const faltan = diasDebidos.filter((f) => !mapa[clave(e.users_company_id, f)]).length;
+                                                            const faltan = diasDebidos.filter((f) => faltaHorario(e.users_company_id, f)).length;
                                                             const debe = textoDebeSubir(e, faltan, diasDebidos.length);
                                                             return (
                                                                 <>
@@ -482,12 +494,13 @@ const HorariosWorkforce = () => {
                                                     </td>
                                                     {dias.map((f) => {
                                                         const h = mapa[clave(e.users_company_id, f)];
+                                                        const novedad = h ? null : novedadDe(e.users_company_id, f);
                                                         const estilo = h && !h.es_descanso ? { background: 'var(--cat-operacion-soft)', color: 'var(--cat-operacion)', border: 0 } : {};
                                                         return (
                                                             <td key={f} className={f === hoy ? 'is-today' : ''}>
                                                                 <button type="button" className={`ai-sh${!h || h.es_descanso ? ' ai-sh--off' : ''}`} style={{ width: '100%', cursor: 'pointer', ...estilo }}
-                                                                    onClick={() => abrirCelda(e, f)} title={h ? `Asignado por ${h.asignado_por || 'sin registro'}${h.asignado_en ? ` el ${instante(h.asignado_en)}` : ''}` : 'Sin horario'}>
-                                                                    {h ? textoTurno(h) : '—'}
+                                                                    onClick={() => abrirCelda(e, f)} title={h ? `Asignado por ${h.asignado_por || 'sin registro'}${h.asignado_en ? ` el ${instante(h.asignado_en)}` : ''}` : novedad ? `${novedad.tipo} (novedad de RRHH): no necesita horario` : 'Sin horario'}>
+                                                                    {h ? textoTurno(h) : novedad ? <span style={{ fontSize: 11 }}>{novedad.tipo}</span> : '—'}
                                                                     {h && !h.es_descanso && <small>{h.modalidad === 'virtual' ? 'Virtual' : h.minutos_almuerzo ? `Alm. ${h.minutos_almuerzo} min` : ''}{h.modificado_en ? ' · editado' : ''}</small>}
                                                                 </button>
                                                             </td>
