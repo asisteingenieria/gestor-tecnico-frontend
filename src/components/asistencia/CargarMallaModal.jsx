@@ -52,6 +52,33 @@ const turnoTexto = (h) => (h.es_descanso
     ? `Descanso${h.notas && !['Libre', 'Descanso'].includes(h.notas) ? ` · ${h.notas}` : ''}`
     : `${hora(h.hora_entrada)}–${hora(h.hora_salida)}${h.modalidad === 'virtual' ? ' · Virtual' : ''}`);
 
+// Reglas de la semana de la malla (backend asistencia.md §160). Las mismas van en la hoja Instrucciones de la plantilla.
+const REGLAS_MALLA = [
+    ['Máximo 42 h', 'Por semana (lunes a domingo, sin el almuerzo) máximo 42 horas ordinarias. Si son menos, también carga.'],
+    ['Caso 1 · Sin descanso', 'Trabaja de lunes a domingo: las 42 h se cuentan de lunes a sábado y todo el domingo es extra dominical al 115 %.'],
+    ['Caso 2 · Descansa el domingo', 'Las 42 h se cuentan de lunes a sábado.'],
+    ['Caso 3 · Descansa entre semana', 'Descansa cualquier día y trabaja el domingo: el domingo cuenta dentro de las 42 h y se paga al 90 %.'],
+    ['Festivos', 'Sus horas cuentan dentro de las 42 h, pero no es obligatorio trabajarlos. Si se trabajan, se pagan con el recargo festivo. Un festivo sin horas cuenta como descanso.']
+];
+
+function ReglasMalla({ abiertas, onToggle }) {
+    return (
+        <div style={{ padding: '10px 14px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', fontSize: 12 }}>
+            <button type="button" onClick={onToggle} className="ai-row"
+                style={{ gap: 6, background: 'none', border: 0, padding: 0, cursor: 'pointer', fontWeight: 600, fontSize: 13, color: 'var(--ink)' }}>
+                {abiertas ? <ChevronDown size={16} /> : <ChevronRight size={16} />} Reglas de la malla
+            </button>
+            {abiertas && (
+                <ul style={{ margin: '8px 0 0', paddingLeft: 18, display: 'grid', gap: 4 }}>
+                    {REGLAS_MALLA.map(([titulo, texto]) => (
+                        <li key={titulo}><strong>{titulo}:</strong> <span className="ai-muted">{texto}</span></li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
+
 function agruparPorPersona(horarios) {
     const mapa = new Map();
     for (const h of horarios) {
@@ -109,6 +136,7 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
     const [aplicando, setAplicando] = useState(false);
     const [error, setError] = useState(null);
     const [tab, setTab] = useState('aplicar');
+    const [reglasAbiertas, setReglasAbiertas] = useState(true);
     const [abiertos, setAbiertos] = useState(() => new Set());
     // Plantilla con el equipo directo (§75): por defecto hoy y los 6 días siguientes.
     const [desde, setDesde] = useState(hoyBogota);
@@ -153,7 +181,8 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
         try {
             const { data } = await servicio.previsualizar(file);
             setVista(data);
-            // Si alguna persona no cuadra las 42 h (§90, domingos §107), eso es lo primero que hay que ver.
+            // Si alguna persona se pasa de 42 h (§90, §160), eso es lo primero que hay que ver.
+            setReglasAbiertas(false);
             setTab(data.desajustes_semana?.length > 0 ? 'semanas'
                 : data.verificacion ? 'verificacion'
                 : data.resumen.a_aplicar > 0 || data.horarios.length > 0 ? 'aplicar' : data.errores.length > 0 ? 'errores' : 'omitidos');
@@ -195,7 +224,7 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
         ? `Aplicar ${r?.a_aplicar ?? 0} horarios${diasPasados ? ` y recalcular ${diasPasados} días pasados` : ''}`
         : `Recalcular ${diasPasados} días pasados`;
     const TABS = vista ? [
-        ...(desajustes.length > 0 ? [{ id: 'semanas', label: 'No cuadran 42 h', total: desajustes.length }] : []),
+        ...(desajustes.length > 0 ? [{ id: 'semanas', label: 'Se pasan de 42 h', total: desajustes.length }] : []),
         ...(verificacion ? [{ id: 'verificacion', label: 'Verificación días pasados', total: diasPasados }] : []),
         { id: 'aplicar', label: textos.equipo, total: personas.length },
         { id: 'omitidos', label: 'Omitidos', total: vista.omitidos.length },
@@ -219,6 +248,8 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
                 </div>
 
                 <div className="ai-modal-body ai-stack" style={{ maxHeight: '65vh', overflowY: 'auto' }}>
+                    <ReglasMalla abiertas={reglasAbiertas} onToggle={() => setReglasAbiertas((v) => !v)} />
+
                     {!vista && (
                         <div style={{ padding: '12px 14px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)' }}>
                             <div style={{ fontWeight: 600, fontSize: 14 }}>{textos.paso1}</div>
@@ -306,10 +337,10 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
                                     <AlertTriangle size={18} style={{ color: 'var(--danger)', flexShrink: 0, marginTop: 1 }} />
                                     <div>
                                         <strong>No se puede cargar la malla.</strong> {new Set(desajustes.map((d) => d.users_company_id)).size} {textos.deEquipo} no
-                                        {new Set(desajustes.map((d) => d.users_company_id)).size === 1 ? ' cumple' : ' cumplen'} las 42 horas semanales.
-                                        Cada persona debe sumar exactamente 42 h por semana (lunes a domingo, sin el almuerzo). Solo puede pasarse si trabaja el
-                                        domingo y no descansa ningún día de la semana, y lo que pasa de 42 h tiene que caber en el domingo.
-                                        Corrige las filas de la pestaña "No cuadran" y vuelve a subir el archivo. No se cargó nada.
+                                        {new Set(desajustes.map((d) => d.users_company_id)).size === 1 ? ' cumple' : ' cumplen'} el máximo de 42 horas semanales.
+                                        Sin descanso en la semana, las 42 h se cuentan de lunes a sábado (el domingo va aparte al 115 %); con descanso entre semana,
+                                        el domingo trabajado cuenta dentro de las 42 h. Corrige las filas de la pestaña "Se pasan de 42 h" y vuelve a subir el archivo.
+                                        No se cargó nada.
                                     </div>
                                 </div>
                             )}
@@ -387,7 +418,8 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
                             {tab === 'semanas' && (
                                 <>
                                     <p className="ai-muted" style={{ fontSize: 13, margin: 0 }}>
-                                        Las horas se cuentan de lunes a domingo, sin el almuerzo. Los días de la semana que no vienen en el archivo se toman del horario que ya tenía la persona.
+                                        Las horas se cuentan sin el almuerzo y con los festivos trabajados: de lunes a sábado si trabaja toda la semana, de lunes a domingo si descansa algún día.
+                                        Los días de la semana que no vienen en el archivo se toman del horario que ya tenía la persona.
                                     </p>
                                     <table className="ai-table ai-table--dense">
                                         <thead><tr><th>Filas del Excel</th><th>Persona · qué corregir</th><th>Semana</th><th>Horas</th><th>Descansos</th></tr></thead>
@@ -433,18 +465,19 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
                             {tab === 'domingos' && (
                                 <>
                                     <p className="ai-muted" style={{ fontSize: 13, margin: 0 }}>
-                                        Domingos programados. Con 42 h en la semana el domingo es dominical al 90 %; lo que la semana pasa de 42 h
-                                        (sin descanso) es extra dominical al 115 %. Entran solos al reporte de horas extra cuando la persona termina
-                                        el turno del domingo, con las horas que trabaje.
+                                        Domingos programados. Sin ningún descanso en la semana (caso 1) todo el domingo es extra dominical al 115 %;
+                                        con un descanso entre semana (caso 3) es dominical al 90 %. Entran solos al reporte de horas extra cuando la
+                                        persona termina el turno del domingo, con las horas que trabaje.
                                     </p>
                                     <table className="ai-table ai-table--dense">
-                                        <thead><tr><th>Persona</th><th>Domingo</th><th>Semana</th><th>Dominical 90 %</th><th>Extra dominical 115 %</th></tr></thead>
+                                        <thead><tr><th>Persona</th><th>Domingo</th><th>Caso</th><th>Horas de la semana</th><th>Dominical 90 %</th><th>Extra dominical 115 %</th></tr></thead>
                                         <tbody>
                                             {domingos.map((d) => (
                                                 <tr key={`${d.users_company_id}-${d.fecha}`}>
                                                     <td style={{ whiteSpace: 'normal' }}>{d.nombre || '—'}<div className="ai-muted" style={{ fontSize: 12 }}>{d.cedula}</div></td>
                                                     <td className="ai-num" style={{ whiteSpace: 'nowrap' }}>{fechaCorta(d.fecha)}</td>
-                                                    <td className="ai-num">{horasTexto(d.minutos_semana)}</td>
+                                                    <td style={{ whiteSpace: 'nowrap' }}>{d.sin_descanso ? 'Sin descanso' : 'Descansa entre semana'}</td>
+                                                    <td className="ai-num">{horasTexto(d.minutos_semana)}{d.sin_descanso ? ' (lun–sáb)' : ''}</td>
                                                     <td className="ai-num">{d.minutos_dominical ? horasTexto(d.minutos_dominical) : '—'}</td>
                                                     <td className="ai-num">{d.minutos_extra_dominical ? <span className="ai-badge ai-badge--warning">{horasTexto(d.minutos_extra_dominical)}</span> : '—'}</td>
                                                 </tr>
@@ -508,7 +541,7 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
                 <div className="ai-modal-foot">
                     <button type="button" className="ai-btn ai-btn--secondary" onClick={onClose} disabled={aplicando}>Cancelar</button>
                     <button type="button" className="ai-btn ai-btn--primary" onClick={aplicar} disabled={!vista || !puedeAplicar || !hayQueAplicar || aplicando || cargando}
-                        title={vista && !puedeAplicar ? 'Hay personas que no cumplen las 42 h semanales' : undefined}>
+                        title={vista && !puedeAplicar ? 'Hay personas que se pasan de las 42 h semanales' : undefined}>
                         {aplicando ? (diasPasados ? 'Aplicando y recalculando…' : 'Aplicando…') : textoAplicar}
                     </button>
                 </div>

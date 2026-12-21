@@ -700,7 +700,7 @@ const HorariosWorkforce = () => {
                         filtroPlantilla={filtroMalla}
                         desdeMinimo={desdeMinimo}
                         textos={{
-                            subtitulo: `Se aplica a los empleados vigentes del archivo, desde hace ${MAX_DIAS_ATRAS} días, y reemplaza el turno que ya tuvieran esos días. Los días pasados se recalculan (llegada, retraso, ausencias) y en la vista previa ves cómo quedaría cada uno antes de aplicar. Desde esta semana, cada persona debe sumar 42 horas por semana; el domingo va al 90 % y lo que pase de 42 h, solo trabajando el domingo sin descanso, al 115 %.`,
+                            subtitulo: `Se aplica a los empleados vigentes del archivo, desde hace ${MAX_DIAS_ATRAS} días, y reemplaza el turno que ya tuvieran esos días. Los días pasados se recalculan (llegada, retraso, ausencias) y en la vista previa ves cómo quedaría cada uno antes de aplicar. Desde esta semana, cada persona puede sumar máximo 42 horas por semana (ver las reglas abajo).`,
                             paso1: '1. Elige el centro de costo y las fechas, y descarga la plantilla',
                             paso1Detalle: 'Trae la cédula, el nombre, el cargo y el centro de costo de cada persona del listado de abajo, una fila por día. ',
                             equipo: 'Empleados', deEquipo: 'empleados', sinDias: `Ningún empleado vigente tiene días de los últimos ${MAX_DIAS_ATRAS} días en adelante en este archivo.`,
