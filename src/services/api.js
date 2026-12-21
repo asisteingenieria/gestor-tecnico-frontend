@@ -324,7 +324,6 @@ export const asistenciaService = {
     getMiHorario: (params = {}) => api.get('/asistencia/mi-horario', { params }),
     getMiCalendario: (params = {}) => api.get('/asistencia/mi-calendario', { params }),
     getMiJornadaHoy: () => api.get('/asistencia/mi-jornada/hoy'),
-    marcarEntrada: () => api.post('/asistencia/mi-jornada/entrada'),
     iniciarPausa: (tipo) => api.post('/asistencia/mi-jornada/pausa', { tipo }),
     finalizarPausa: () => api.post('/asistencia/mi-jornada/pausa/fin'),
     marcarSalida: () => api.post('/asistencia/mi-jornada/salida'),
