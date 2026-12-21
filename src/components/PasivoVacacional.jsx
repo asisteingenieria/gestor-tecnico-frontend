@@ -227,7 +227,7 @@ const PasivoVacacional = ({ vistaEquipo = false, consultaRrhh = false, workforce
                     />
                     <Mosaico
                         color={TONO.cian} icono={CalendarDays} valor={fmtDias(kpi.programadas)} label="Vacaciones programadas"
-                        detalle={`días después del ${fmtFecha(fecha)}${hayFiltros ? ` · según los filtros · ${fmtDias(kpiTotal.programadas)} en total` : ''}`}
+                        detalle={`días por tomar al ${fmtFecha(fecha)}${hayFiltros ? ` · según los filtros · ${fmtDias(kpiTotal.programadas)} en total` : ''}`}
                     />
                     <Mosaico
                         color={TONO.exito} icono={Wallet}
