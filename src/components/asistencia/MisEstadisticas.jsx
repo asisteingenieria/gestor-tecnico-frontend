@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Loader2, CalendarDays, BarChart3, Clock, AlertTriangle, Timer, PieChart, CalendarRange, RefreshCw } from 'lucide-react';
+import { Loader2, CalendarDays, BarChart3, Clock, AlertTriangle, Timer, PieChart, CalendarRange, RefreshCw, Home, LogIn, LogOut } from 'lucide-react';
 import { EncabezadoVista, Mosaicos, Mosaico, PanelVista, CargandoVista, VistaVacia, TONO } from '../ui';
 import { tardeExacto } from '../../utils/llegadaAsistencia';
 import { useAuth } from '../../context/AuthContext';
@@ -123,6 +123,63 @@ const AjusteMolinete = ({ onAjustado }) => {
                             : 'La marcación del Gestor ya coincide con la del molinete; no hubo cambios.'}
                     </p>
                 )}
+            </div>
+        </PanelVista>
+    );
+};
+
+// Trabajo en casa (backend asistencia.md §164): quien está en el parámetro marca entrada y salida aquí los sábados o
+// los días que su malla dice "Trabajo en casa". Si no marca la salida, se cierra sola media hora después del turno, a
+// la hora de salida programada. A los demás no se les muestra nada.
+const MarcajeCasa = ({ onMarcado }) => {
+    const [estado, setEstado] = useState(null);
+    const [enviando, setEnviando] = useState(false);
+    const [error, setError] = useState(null);
+
+    useEffect(() => {
+        asistenciaService.getMarcajeCasa().then(({ data }) => setEstado(data)).catch(() => setEstado(null));
+    }, []);
+
+    if (!estado?.disponible) return null;
+
+    const marcar = async (accion) => {
+        setEnviando(true);
+        setError(null);
+        try {
+            const { data } = accion === 'entrada' ? await asistenciaService.marcarEntradaCasa() : await asistenciaService.marcarSalidaCasa();
+            setEstado(data);
+            onMarcado?.();
+        } catch (err) {
+            setError(err.response?.data?.message || 'No se pudo marcar');
+        } finally {
+            setEnviando(false);
+        }
+    };
+
+    return (
+        <PanelVista icono={Home} titulo="Trabajo en casa hoy">
+            <div className="ai-panel-body">
+                <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginTop: 0 }}>
+                    Tu turno: {estado.entrada_programada}–{estado.salida_programada}. Marca aquí tu entrada y tu salida. Si olvidas la
+                    salida, el sistema la cierra media hora después de tu turno, a tu hora de salida.
+                </p>
+                <div className="ai-monitor-barra" style={{ padding: 0 }}>
+                    {estado.puede_entrada && (
+                        <button type="button" className="ai-monitor-btn" disabled={enviando} onClick={() => marcar('entrada')}>
+                            {enviando ? <Loader2 size={14} className="animate-spin" /> : <LogIn size={14} />} Marcar entrada
+                        </button>
+                    )}
+                    {estado.puede_salida && (
+                        <button type="button" className="ai-monitor-btn" disabled={enviando} onClick={() => marcar('salida')}>
+                            {enviando ? <Loader2 size={14} className="animate-spin" /> : <LogOut size={14} />} Marcar salida
+                        </button>
+                    )}
+                    {!estado.puede_entrada && !estado.puede_salida && estado.motivo && (
+                        <span style={{ fontSize: 13, color: 'var(--ink-muted)' }}>{estado.motivo}</span>
+                    )}
+                    {estado.puede_salida && <span style={{ fontSize: 13, color: 'var(--success)' }}>Entrada marcada · jornada en curso</span>}
+                </div>
+                {error && <p style={{ marginTop: 10, fontSize: 13, color: 'var(--danger)' }}>{error}</p>}
             </div>
         </PanelVista>
     );
@@ -259,6 +316,7 @@ const MisEstadisticas = () => {
                 </div>
             )}
 
+            <MarcajeCasa onMarcado={() => setRecarga((n) => n + 1)} />
             <AjusteMolinete onAjustado={() => setRecarga((n) => n + 1)} />
 
             {loading && <CargandoVista />}

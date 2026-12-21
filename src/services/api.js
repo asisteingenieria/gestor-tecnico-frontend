@@ -328,6 +328,10 @@ export const asistenciaService = {
     iniciarPausa: (tipo) => api.post('/asistencia/mi-jornada/pausa', { tipo }),
     finalizarPausa: () => api.post('/asistencia/mi-jornada/pausa/fin'),
     marcarSalida: () => api.post('/asistencia/mi-jornada/salida'),
+    // Días en casa del staff (backend asistencia.md §164): entrada y salida en el portal.
+    getMarcajeCasa: () => api.get('/asistencia/mi-jornada/casa'),
+    marcarEntradaCasa: () => api.post('/asistencia/mi-jornada/casa/entrada'),
+    marcarSalidaCasa: () => api.post('/asistencia/mi-jornada/casa/salida'),
     getTrazabilidad: (fecha) => api.get(`/asistencia/mi-jornada/${fecha}/trazabilidad`),
     getMisJornadas: (params = {}) => api.get('/asistencia/mis-jornadas', { params }),
     getMisEstadisticas: (params = {}) => api.get('/asistencia/mis-estadisticas', { params }),
