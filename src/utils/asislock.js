@@ -33,11 +33,18 @@ export const MODALIDAD_INGRESO = {
         detalle: 'La entrada la registró su jefe a mano',
         Icono: UserCog,
         clase: 'ai-badge--warning'
+    },
+    // Día en casa del staff, cargado del logeo de la intranet (backend asistencia.md §163).
+    intranet: {
+        label: 'Intranet',
+        detalle: 'Trabajó desde la casa: entrada y salida del logeo de la intranet',
+        Icono: Home,
+        clase: 'ai-badge--info'
     }
 };
 
 // Sin AsisLock, con qué se abrió la jornada (`origen` del evento de entrada).
-const INGRESO_POR_ORIGEN = { molinete: 'biometrico', empleado: 'portal', director: 'manual' };
+const INGRESO_POR_ORIGEN = { molinete: 'biometrico', empleado: 'portal', director: 'manual', intranet: 'intranet' };
 
 /**
  * Clave de MODALIDAD_INGRESO para una persona de Equipo hoy: la de AsisLock o, sin ella, cómo se abrió la jornada

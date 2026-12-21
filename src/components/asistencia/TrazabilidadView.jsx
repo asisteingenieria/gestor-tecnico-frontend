@@ -25,7 +25,7 @@ const ETIQUETAS_EVENTO = {
     fin_desconexion: 'Reconexión (login AsisLock)'
 };
 
-const ORIGEN_LABEL = { empleado: 'El empleado', director: 'El director', sistema: 'Cierre automático', asislock: 'AsisLock', molinete: 'Molinete' };
+const ORIGEN_LABEL = { empleado: 'El empleado', director: 'El director', sistema: 'Cierre automático', asislock: 'AsisLock', molinete: 'Molinete', intranet: 'Intranet' };
 
 const ESTADO_BADGE = {
     pendiente: { label: 'Sin iniciar', color: 'sin_iniciar' },
