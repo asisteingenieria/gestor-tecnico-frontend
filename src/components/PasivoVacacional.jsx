@@ -255,7 +255,8 @@ const PasivoVacacional = ({ vistaEquipo = false, consultaRrhh = false, workforce
                     <Info size={14} style={{ color: 'var(--ink-subtle)', flexShrink: 0 }} />
                     <span className="ai-muted" style={{ fontSize: 12 }}>
                         Disfrutados y compensados = los del Excel al corte + novedades de Vacaciones desde el corte, según su
-                        modalidad. Programadas = novedades de Vacaciones que empiezan después de la fecha.{conValores && ' Valor = días × salario / 30.'}
+                        modalidad. Las vacaciones se descuentan día a día (lunes a viernes sin festivos): Programadas = días que
+                        faltan por tomar a la fecha.{conValores && ' Valor = días × salario / 30.'}
                         {hayFiltros && <> · <strong className="ai-num">{filtradas.length}</strong> de {datos.filas.length} empleados</>}
                     </span>
                 </div>
