@@ -190,6 +190,10 @@ export const userCompanyService = {
     // Historial de jefe inmediato: cambios de coordinador hechos por el jefe desde Equipo (backend asistencia.md §135).
     getCambiosCoordinador: (id) => api.get(`/users-company/${id}/cambios-coordinador`),
     registrarRetiro: (id, data) => api.post(`/users-company/${id}/retiro`, data),
+    // Inhabilitado (backend migración 127, recursoshumanos §80): próximo a retirarse, avisa a sus jefes.
+    inhabilitar: (id) => api.post(`/users-company/${id}/inhabilitar`),
+    // Quitar el inhabilitado por error (§82): solo financiera.
+    quitarInhabilitado: (id) => api.delete(`/users-company/${id}/inhabilitar`),
     actualizarRetiro: (id, data) => api.put(`/users-company/${id}/retiro`, data),
     reactivarEmpleado: (id) => api.delete(`/users-company/${id}/retiro`),
     previewImportExcel: (formData) => api.post('/users-company/import-excel/preview', formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60000 }),
@@ -370,6 +374,8 @@ export const asistenciaService = {
     marcarAlertaLeida: (id) => api.post(`/asistencia/mis-alertas/${id}/leida`),
     // Notificaciones de asistencia de la campana (084: cambios de turno), a mi ficha o a mi usuario.
     getMisNotificaciones: () => api.get('/asistencia/mis-notificaciones'),
+    // Empleados inhabilitados (recursoshumanos §80): ids y fecha, para el distintivo de histórico, horarios y hoy.
+    getInhabilitados: () => api.get('/asistencia/inhabilitados'),
     marcarNotificacionLeida: (id) => api.post(`/asistencia/mis-notificaciones/${id}/leida`),
     marcarTodasNotificacionesLeidas: () => api.post('/asistencia/mis-notificaciones/leidas'),
 

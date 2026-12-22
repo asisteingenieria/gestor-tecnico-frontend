@@ -26,6 +26,7 @@ export const COLOR_EMPLEADO = {
     activo: TONO.exito,
     periodo_prueba: TONO.info,
     suspendido: TONO.alerta,
+    inhabilitado: TONO.peligro,
     en_proceso: TONO.alerta,
     retirado: TONO.peligro,
     inactivo: TONO.peligro,

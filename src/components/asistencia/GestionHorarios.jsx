@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import AlertaSinHorario from './AlertaSinHorario';
 import ModalSinHorario from './ModalSinHorario';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
+import ChipInhabilitado from './ChipInhabilitado';
 import FiltroCampaniaEquipo from './FiltroCampaniaEquipo';
 import SelectorVistaEquipo from './SelectorVistaEquipo';
 import { useAlcanceEquipo, paramsAlcance, TODAS } from '../../hooks/useAlcanceEquipo';
@@ -699,6 +700,7 @@ const GestionHorarios = ({ vistaEquipo = false }) => {
                                     <tr key={emp.users_company_id}>
                                         <td style={{ fontWeight: 600 }}>
                                             {nombrePropio(emp.nombre)}
+                                            <ChipInhabilitado id={emp.users_company_id} />
                                             {autores.length > 0 && (
                                                 <div className="ai-muted" style={{ fontSize: 11, fontWeight: 400 }} title={detalleSubidoPor(autores)}>
                                                     {textoSubidoPor(autores)}

@@ -46,6 +46,12 @@ const formatSalario = (val) => {
     return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(val);
 };
 
+// Inhabilitado (backend recursoshumanos §80): solo se registra su retiro.
+const MSG_INHABILITADO = 'Empleado inhabilitado: solo se puede registrar su retiro';
+// Retirado (§81): solo consulta. Bloqueado = no se edita ni se elimina desde la tabla.
+const bloqueoEdicion = (e) => (e.estado_contrato_nombre === 'inhabilitado' ? MSG_INHABILITADO
+    : ['retirado', 'inactivo'].includes(e.estado_contrato_nombre) ? 'Empleado retirado: su información solo se puede consultar' : null);
+
 const estadoBadge = (estado) => {
     const color = COLOR_EMPLEADO[estado || 'sin_contrato'] || TONO.alerta;
     if (estado === 'activo') return { color, texto: 'Activo' };
@@ -296,7 +302,8 @@ const AgentManagement = ({ soloLectura = false, consultaRrhh = false }) => {
     // (retirado o inactivo) van en su propio indicador. Se cuentan sobre la lista FILTRADA (§56.2): con
     // Campaña = T&T muestran los activos y retirados de T&T, y así con cualquier filtro, rango de fechas o
     // búsqueda. Sin filtros es el total. En la vista del admin no cuenta la ficha placeholder.
-    const esActivo = (e) => ['activo', 'periodo_prueba', 'suspendido'].includes(e.estado_contrato_nombre);
+    // Inhabilitado (§80) sigue vigente hasta que se registre su retiro.
+    const esActivo = (e) => ['activo', 'periodo_prueba', 'suspendido', 'inhabilitado'].includes(e.estado_contrato_nombre);
     const esRetirado = (e) => ['retirado', 'inactivo'].includes(e.estado_contrato_nombre);
     const empleadosReales = soloLectura ? empleados.filter(e => e.numero_identificacion !== '0123456789') : empleados;
     const totalRetirados = filteredEmpleados.filter(esRetirado).length;
@@ -551,8 +558,8 @@ const AgentManagement = ({ soloLectura = false, consultaRrhh = false }) => {
                                             <button className="ai-icon-btn" aria-label="Ver perfil" onClick={() => abrirPerfil(empleado.id)}><Eye size={16} strokeWidth={1.75} /></button>
                                             {!soloLectura && (
                                                 <>
-                                                    <button className="ai-icon-btn" aria-label="Editar empleado" onClick={() => handleEditEmpleado(empleado)}><Edit3 size={16} strokeWidth={1.75} /></button>
-                                                    <button className="ai-icon-btn ai-icon-btn--danger" aria-label="Eliminar empleado" onClick={() => setEmpleadoAEliminar(empleado)}><Trash2 size={16} strokeWidth={1.75} /></button>
+                                                    <button className="ai-icon-btn" aria-label="Editar empleado" onClick={() => handleEditEmpleado(empleado)} disabled={!!bloqueoEdicion(empleado)} title={bloqueoEdicion(empleado) || undefined}><Edit3 size={16} strokeWidth={1.75} /></button>
+                                                    <button className="ai-icon-btn ai-icon-btn--danger" aria-label="Eliminar empleado" onClick={() => setEmpleadoAEliminar(empleado)} disabled={!!bloqueoEdicion(empleado)} title={bloqueoEdicion(empleado) || undefined}><Trash2 size={16} strokeWidth={1.75} /></button>
                                                 </>
                                             )}
                                         </div>
@@ -626,10 +633,10 @@ const AgentManagement = ({ soloLectura = false, consultaRrhh = false }) => {
                                                     </button>
                                                     {!soloLectura && (
                                                         <>
-                                                            <button className="ai-icon-btn" aria-label="Editar empleado" title="Editar empleado" onClick={() => handleEditEmpleado(empleado)}>
+                                                            <button className="ai-icon-btn" aria-label="Editar empleado" title={bloqueoEdicion(empleado) || 'Editar empleado'} onClick={() => handleEditEmpleado(empleado)} disabled={!!bloqueoEdicion(empleado)}>
                                                                 <Edit3 size={16} strokeWidth={1.75} />
                                                             </button>
-                                                            <button className="ai-icon-btn ai-icon-btn--danger" aria-label="Eliminar empleado" title="Eliminar empleado" onClick={() => setEmpleadoAEliminar(empleado)}>
+                                                            <button className="ai-icon-btn ai-icon-btn--danger" aria-label="Eliminar empleado" title={bloqueoEdicion(empleado) || 'Eliminar empleado'} onClick={() => setEmpleadoAEliminar(empleado)} disabled={!!bloqueoEdicion(empleado)}>
                                                                 <Trash2 size={16} strokeWidth={1.75} />
                                                             </button>
                                                         </>
@@ -667,6 +674,7 @@ const AgentManagement = ({ soloLectura = false, consultaRrhh = false }) => {
                     tabInicial={perfilTabInicial}
                     soloLectura={soloLectura}
                     onDocumentosCambio={fetchEmpleados}
+                    onInhabilitado={fetchEmpleados}
                     onEditar={(empleado) => {
                         setPerfilEmpleadoId(null);
                         handleEditEmpleado(empleado);

@@ -4,11 +4,12 @@ import DocumentosHydra from './contratacionHydra/DocumentosHydra';
 import DocumentosEmpleado from './DocumentosEmpleado';
 import ExpedienteEmpleado from './ExpedienteEmpleado';
 import { formatearFecha } from '../utils/fecha';
+import { useAuth } from '../context/AuthContext';
 import { nombrePropio, iniciales, formatearTelefono, primeraMayuscula } from '../utils/formatoRRHH';
 import {
     X, CreditCard, Mail, Phone, Briefcase, Wallet, Package, MapPin,
     HeartPulse, Landmark, UserPlus2, Syringe, Shirt, KeyRound,
-    ArrowLeftRight, Edit3, Loader2, AlertCircle, Calendar, User, Users, Droplet, FileText, UserX
+    ArrowLeftRight, Edit3, Loader2, AlertCircle, Calendar, User, Users, Droplet, FileText, UserX, Ban, Undo2
 } from 'lucide-react';
 
 const formatMoneda = (valor) => {
@@ -54,7 +55,8 @@ const TABS_SOLO_LECTURA = ['Información', 'Activos', TAB_DOCUMENTOS];
 
 // `tabInicial`: con qué pestaña abre (al crear un empleado se abre en Documentos para cargarlos).
 // `soloLectura`: el admin solo consulta — sin editar, retirar, traspasar ni gestionar documentos.
-const EmpleadoDrawer = ({ isOpen, onClose, empleadoId, onEditar, onRetiro, onTraspaso, tabInicial = 'Información', onDocumentosCambio, soloLectura = false }) => {
+// `onInhabilitado`: después de inhabilitar (backend recursoshumanos §80), para que la lista recargue el estado.
+const EmpleadoDrawer = ({ isOpen, onClose, empleadoId, onEditar, onRetiro, onTraspaso, onInhabilitado, tabInicial = 'Información', onDocumentosCambio, soloLectura = false }) => {
     const [tab, setTab] = useState(tabInicial);
     const [empleado, setEmpleado] = useState(null);
     const [catalogos, setCatalogos] = useState(null);
@@ -68,10 +70,20 @@ const EmpleadoDrawer = ({ isOpen, onClose, empleadoId, onEditar, onRetiro, onTra
     const [documentos, setDocumentos] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    // Inhabilitar (§80): confirmación en el mismo pie del detalle, sin diálogo del navegador.
+    const [confirmarInhabilitar, setConfirmarInhabilitar] = useState(false);
+    const [inhabilitando, setInhabilitando] = useState(false);
+    const [avisoInhabilitar, setAvisoInhabilitar] = useState(null);
+    // Quitar el inhabilitado por error (§82): solo financiera, como reactivar un retiro.
+    const { isFinanciera } = useAuth();
+    const [confirmarQuitar, setConfirmarQuitar] = useState(false);
 
     useEffect(() => {
         if (!isOpen || !empleadoId) return;
         setTab(tabInicial);
+        setConfirmarInhabilitar(false);
+        setConfirmarQuitar(false);
+        setAvisoInhabilitar(null);
         let cancelado = false;
 
         const cargar = async () => {
@@ -148,8 +160,47 @@ const EmpleadoDrawer = ({ isOpen, onClose, empleadoId, onEditar, onRetiro, onTra
     const cat = catalogos || {};
 
     const estado = empleado?.estado_contrato_nombre;
-    const estadoClase = estado === 'activo' ? 'ai-badge--success' : ['retirado', 'inactivo'].includes(estado) ? 'ai-badge--danger' : 'ai-badge--warning';
-    const puedeTraspasar = !!contrato?.idcontrato && !['retirado', 'inactivo'].includes(estado);
+    const estadoClase = estado === 'activo' ? 'ai-badge--success' : ['retirado', 'inactivo', 'inhabilitado'].includes(estado) ? 'ai-badge--danger' : 'ai-badge--warning';
+    // Inhabilitado (§80): próximo a retirarse. Su ficha no se edita ni se traspasa: solo se registra su retiro.
+    const inhabilitado = estado === 'inhabilitado';
+    // Retirado (§81): solo consulta. No se edita ni se suben documentos; financiera lo reactiva desde "Ver retiro".
+    const retirado = ['retirado', 'inactivo'].includes(estado);
+    const MSG_RETIRADO = 'Empleado retirado: su información solo se puede consultar';
+    const puedeTraspasar = !!contrato?.idcontrato && !['retirado', 'inactivo', 'inhabilitado'].includes(estado);
+    const puedeInhabilitar = !!contrato?.idcontrato && !retiro && !['retirado', 'inactivo', 'inhabilitado'].includes(estado);
+    const MSG_INHABILITADO = 'Empleado inhabilitado: solo se puede registrar su retiro';
+    const inhabilitar = async () => {
+        setInhabilitando(true);
+        setAvisoInhabilitar(null);
+        try {
+            const { data } = await userCompanyService.inhabilitar(empleadoId);
+            const { data: actualizado } = await api.get(`/users-company/${empleadoId}`);
+            setEmpleado(actualizado.empleado);
+            setConfirmarInhabilitar(false);
+            setAvisoInhabilitar({ tipo: 'ok', texto: data?.message || 'Empleado inhabilitado' });
+            onInhabilitado?.();
+        } catch (err) {
+            setAvisoInhabilitar({ tipo: 'error', texto: err.response?.data?.message || 'No se pudo inhabilitar al empleado' });
+        } finally {
+            setInhabilitando(false);
+        }
+    };
+    const quitarInhabilitado = async () => {
+        setInhabilitando(true);
+        setAvisoInhabilitar(null);
+        try {
+            const { data } = await userCompanyService.quitarInhabilitado(empleadoId);
+            const { data: actualizado } = await api.get(`/users-company/${empleadoId}`);
+            setEmpleado(actualizado.empleado);
+            setConfirmarQuitar(false);
+            setAvisoInhabilitar({ tipo: 'ok', texto: data?.message || 'Se quitó el inhabilitado' });
+            onInhabilitado?.();
+        } catch (err) {
+            setAvisoInhabilitar({ tipo: 'error', texto: err.response?.data?.message || 'No se pudo quitar el inhabilitado' });
+        } finally {
+            setInhabilitando(false);
+        }
+    };
     // Un documento está si se cargó su PDF o si su carpeta del expediente (2.DOCUMENTOS / 3.CONTRATO) tiene
     // archivos (`completo`, del backend). El aviso nombra los que faltan; si no falta ninguno, no sale.
     const documentosFaltantes = (documentos || []).filter(d => !(d.completo ?? d.cargado)).map(d => d.nombre);
@@ -203,6 +254,42 @@ const EmpleadoDrawer = ({ isOpen, onClose, empleadoId, onEditar, onRetiro, onTra
                         </div>
                     ) : tab === 'Información' ? (
                         <div>
+                            {retirado && (
+                                <div className="ai-row" style={{ gap: 10, alignItems: 'flex-start', padding: '10px 12px', marginBottom: 4, borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', background: 'var(--surface-2, #f1f4f9)', fontSize: 13 }}>
+                                    <UserX size={18} strokeWidth={1.75} style={{ color: 'var(--danger)', flexShrink: 0, marginTop: 1 }} />
+                                    <div><strong>Retirado.</strong> Su información y sus documentos solo se consultan: no se editan.</div>
+                                </div>
+                            )}
+                            {inhabilitado && (
+                                <div className="ai-row" style={{ gap: 10, alignItems: 'flex-start', padding: '10px 12px', marginBottom: 4, borderRadius: 'var(--radius-md)', border: '1px solid var(--danger)', background: 'color-mix(in srgb, var(--danger) 8%, transparent)', fontSize: 13 }}>
+                                    <Ban size={18} strokeWidth={1.75} style={{ color: 'var(--danger)', flexShrink: 0, marginTop: 1 }} />
+                                    <div>
+                                        <strong>Inhabilitado{contrato?.inhabilitado_en ? ` desde el ${new Date(contrato.inhabilitado_en).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' })}` : ''}.</strong>{' '}
+                                        Pendiente por paz y salvo. Su ficha ya no se edita: registra su retiro para pasarlo a retirado.
+                                        {!soloLectura && isFinanciera && (
+                                            <div style={{ marginTop: 8 }}>
+                                                {!confirmarQuitar ? (
+                                                    <button type="button" className="ai-btn ai-btn--secondary" onClick={() => { setAvisoInhabilitar(null); setConfirmarQuitar(true); }}
+                                                        title="Si se inhabilitó por error: vuelve al estado que tenía y se avisa a sus jefes">
+                                                        <Undo2 size={16} strokeWidth={1.75} /> Quitar inhabilitado
+                                                    </button>
+                                                ) : (
+                                                    <div>
+                                                        <div style={{ marginBottom: 6 }}>¿Quitar el inhabilitado? Vuelve al estado que tenía y a su coordinador, jefe y director les llega que se canceló el paz y salvo.</div>
+                                                        <div className="ai-row" style={{ gap: 8 }}>
+                                                            <button type="button" className="ai-btn ai-btn--secondary" onClick={() => setConfirmarQuitar(false)} disabled={inhabilitando}>Cancelar</button>
+                                                            <button type="button" className="ai-btn ai-btn--primary" onClick={quitarInhabilitado} disabled={inhabilitando}>
+                                                                {inhabilitando ? <Loader2 size={16} className="animate-spin" /> : <Undo2 size={16} strokeWidth={1.75} />}
+                                                                Sí, quitar
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
                             <Overline>Datos personales</Overline>
                             <Dl icon={CreditCard} etiqueta="Identificación" valor={`${empleado.tipo_identificacion_codigo || ''} ${empleado.numero_identificacion}`.trim()} />
                             {empleado.numero_identificacion_secundaria && (
@@ -370,9 +457,9 @@ const EmpleadoDrawer = ({ isOpen, onClose, empleadoId, onEditar, onRetiro, onTra
                     ) : tab === TAB_DOCUMENTOS ? (
                         <div className="ai-stack" style={{ gap: 16 }}>
                             {/* Expediente documental (migración 097): carpetas 1.SELECCION … 6.NOVEDADES. */}
-                            <ExpedienteEmpleado empleadoId={empleadoId} soloLectura={soloLectura} onCambio={recargarDocumentos} />
+                            <ExpedienteEmpleado empleadoId={empleadoId} soloLectura={soloLectura || retirado} onCambio={recargarDocumentos} />
                             {documentos
-                                ? <DocumentosEmpleado empleadoId={empleadoId} documentos={documentos} soloLectura={soloLectura} onCambio={(nuevos) => { setDocumentos(nuevos); onDocumentosCambio?.(); }} />
+                                ? <DocumentosEmpleado empleadoId={empleadoId} documentos={documentos} soloLectura={soloLectura || retirado} onCambio={(nuevos) => { setDocumentos(nuevos); onDocumentosCambio?.(); }} />
                                 : <p className="ai-muted" style={{ fontSize: 14 }}>No se pudieron cargar los documentos del empleado.</p>}
                             {documentosHydra && (
                                 <div>
@@ -422,23 +509,59 @@ const EmpleadoDrawer = ({ isOpen, onClose, empleadoId, onEditar, onRetiro, onTra
                     )}
                 </div>
 
+                {!soloLectura && confirmarInhabilitar && (
+                    <div style={{ padding: '12px 24px', borderTop: '1px solid var(--border)', background: 'color-mix(in srgb, var(--danger) 6%, transparent)', fontSize: 13 }}>
+                        <p style={{ margin: '0 0 10px' }}>
+                            <strong>¿Inhabilitar a {nombrePropio(empleado?.nombre_completo || '')}?</strong> Queda pendiente por paz y salvo y se le avisa a su
+                            coordinador, su jefe y su director. Desde ese momento no se podrá editar su información ni traspasarlo: solo registrar su retiro.
+                        </p>
+                        <div className="ai-row" style={{ gap: 8, justifyContent: 'flex-end' }}>
+                            <button type="button" className="ai-btn ai-btn--secondary" onClick={() => setConfirmarInhabilitar(false)} disabled={inhabilitando}>Cancelar</button>
+                            <button type="button" className="ai-btn ai-btn--danger" onClick={inhabilitar} disabled={inhabilitando}
+                                style={{ background: 'var(--danger)', color: '#fff', borderColor: 'var(--danger)' }}>
+                                {inhabilitando ? <Loader2 size={16} className="animate-spin" /> : <Ban size={16} strokeWidth={1.75} />}
+                                Sí, inhabilitar
+                            </button>
+                        </div>
+                    </div>
+                )}
+
+                {!soloLectura && avisoInhabilitar && (
+                    <p role="status" style={{ margin: 0, padding: '8px 24px', fontSize: 13, color: avisoInhabilitar.tipo === 'ok' ? 'var(--success)' : 'var(--danger)' }}>
+                        {avisoInhabilitar.texto}
+                    </p>
+                )}
+
                 {!soloLectura && (
-                    <div className="ai-modal-foot">
+                    // Con Inhabilitar son 4 botones: en 520px no caben en una fila y se salían del panel.
+                    <div className="ai-modal-foot" style={{ flexWrap: 'wrap', rowGap: 8 }}>
                         <button
                             type="button"
                             className="ai-btn ai-btn--secondary"
                             onClick={() => onTraspaso?.(empleadoId)}
                             disabled={!puedeTraspasar}
-                            title={empleado && !puedeTraspasar ? 'Solo se traspasa a un empleado con contrato vigente' : undefined}
+                            title={inhabilitado ? MSG_INHABILITADO : empleado && !puedeTraspasar ? 'Solo se traspasa a un empleado con contrato vigente' : undefined}
                         >
                             <ArrowLeftRight size={16} strokeWidth={1.75} />
                             Traspasar
+                        </button>
+                        <button
+                            type="button"
+                            className="ai-btn ai-btn--secondary"
+                            onClick={() => { setAvisoInhabilitar(null); setConfirmarInhabilitar(true); }}
+                            disabled={!puedeInhabilitar || confirmarInhabilitar}
+                            title={inhabilitado ? 'Ya está inhabilitado, pendiente por paz y salvo' : empleado && !puedeInhabilitar ? 'Solo se inhabilita a un empleado con contrato vigente' : 'Próximo a retirarse: avisa a su coordinador, jefe y director'}
+                            style={puedeInhabilitar ? { color: 'var(--danger)' } : undefined}
+                        >
+                            <Ban size={16} strokeWidth={1.75} />
+                            {inhabilitado ? 'Inhabilitado' : 'Inhabilitar'}
                         </button>
                         <button type="button" className="ai-btn ai-btn--secondary" onClick={() => onRetiro?.(empleadoId)} disabled={!empleado}>
                             <UserX size={16} strokeWidth={1.75} />
                             {retiro ? 'Ver retiro' : 'Registrar retiro'}
                         </button>
-                        <button type="button" className="ai-btn ai-btn--primary" onClick={() => onEditar?.(empleado)} disabled={!empleado}>
+                        <button type="button" className="ai-btn ai-btn--primary" onClick={() => onEditar?.(empleado)} disabled={!empleado || inhabilitado || retirado}
+                            title={inhabilitado ? MSG_INHABILITADO : retirado ? MSG_RETIRADO : undefined}>
                             <Edit3 size={16} strokeWidth={1.75} />
                             Editar
                         </button>

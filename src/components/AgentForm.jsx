@@ -853,7 +853,7 @@ const AgentForm = ({ isOpen, onClose, agente = null, onSuccess }) => {
                                     {/* Al crear, el backend deja el contrato en "activo" por defecto (ver
                                         `estadoContratoActivo()` en UserCompany.js) si no se manda este campo --
                                         por eso solo se expone al editar un empleado ya existente. */}
-                                    {agente && selectField('Estado del contrato', 'estado_contrato_id', contrato.estado_contrato_id, onChange(setContrato), catalogos.estados_contrato)}
+                                    {agente && selectField('Estado del contrato', 'estado_contrato_id', contrato.estado_contrato_id, onChange(setContrato), (catalogos.estados_contrato || []).filter((o) => o.nombre !== 'inhabilitado'))}
                                     {selectField('Jefe inmediato', 'jefe_inmediato_id', contrato.jefe_inmediato_id, onChange(setContrato), jefesInmediatosOpciones, { render: o => o.nombre_completo, sugerido: esSugerido('jefe_inmediato_id'), otros: otrosJefes(jefesInmediatosOpciones) })}
                                     {selectField('Jefe de área', 'jefe_area_id', contrato.jefe_area_id, onChange(setContrato), jefesAreaOpciones, { render: o => o.nombre_completo, sugerido: esSugerido('jefe_area_id'), otros: otrosJefes(jefesAreaOpciones) })}
                                     {selectField('Director de área', 'director_area_id', contrato.director_area_id, onChange(setContrato), directoresAreaOpciones, { render: o => o.nombre_completo, sugerido: esSugerido('director_area_id'), otros: otrosJefes(directoresAreaOpciones) })}

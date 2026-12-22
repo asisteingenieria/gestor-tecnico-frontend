@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight, CalendarDays } from 'lucide-react';
 import { nombrePropio } from '../../utils/formatoRRHH';
+import ChipInhabilitado from './ChipInhabilitado';
 import { tardeExacto } from '../../utils/llegadaAsistencia';
 import { textoNovedadAprobada } from '../../utils/novedadesAsistencia';
 import { semanasDelMes, CATEGORIAS_DIA, estadisticaDias, diasDeSemana } from '../../utils/historicoSemanas';
@@ -317,7 +318,10 @@ const FilaPersona = ({ e, semanas, abiertas, hoy, anchoPastilla, banda, sub, hre
                     <span className="hist-avatar" aria-hidden="true">{iniciales(e.nombre)}</span>
                     <span className="hist-nombre-txt">
                         <span className="hist-nombre" style={{ display: 'block' }}>{nombrePropio(e.nombre)}</span>
-                        {sub && <span className="hist-sub" style={{ display: 'block' }}>{sub}</span>}
+                        {/* El nombre se corta con "…" en la columna: el distintivo de inhabilitado (§80) va en la segunda línea. */}
+                        {sub
+                            ? <span className="hist-sub" style={{ display: 'block' }}><ChipInhabilitado id={e.users_company_id} inicio />{sub}</span>
+                            : <ChipInhabilitado id={e.users_company_id} inicio />}
                     </span>
                 </button>
             </td>
