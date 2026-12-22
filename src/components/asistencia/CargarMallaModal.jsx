@@ -54,11 +54,11 @@ const turnoTexto = (h) => (h.es_descanso
 
 // Reglas de la semana de la malla (backend asistencia.md §160). Las mismas van en la hoja Instrucciones de la plantilla.
 const REGLAS_MALLA = [
-    ['Máximo 42 h', 'Por semana (lunes a domingo, sin el almuerzo) máximo 42 horas ordinarias. Si son menos, también carga.'],
+    ['42 h por semana', 'Por semana (lunes a domingo, sin el almuerzo) 42 horas ordinarias, ni más ni menos. Solo una semana con algún festivo puede tener menos de 42.'],
     ['Caso 1 · Sin descanso', 'Trabaja de lunes a domingo: las 42 h se cuentan de lunes a sábado y todo el domingo es extra dominical al 115 %.'],
     ['Caso 2 · Descansa el domingo', 'Las 42 h se cuentan de lunes a sábado.'],
     ['Caso 3 · Descansa entre semana', 'Descansa cualquier día y trabaja el domingo: el domingo cuenta dentro de las 42 h y se paga al 90 %.'],
-    ['Festivos', 'Sus horas cuentan dentro de las 42 h, pero no es obligatorio trabajarlos. Si se trabajan, se pagan con el recargo festivo. Un festivo sin horas cuenta como descanso.']
+    ['Festivos', 'Sus horas cuentan dentro de las 42 h, pero no es obligatorio trabajarlos: la semana con festivo puede quedar en menos de 42 h. Si se trabajan, se pagan con el recargo festivo. Un festivo sin horas cuenta como descanso.']
 ];
 
 function ReglasMalla({ abiertas, onToggle }) {
@@ -224,7 +224,7 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
         ? `Aplicar ${r?.a_aplicar ?? 0} horarios${diasPasados ? ` y recalcular ${diasPasados} días pasados` : ''}`
         : `Recalcular ${diasPasados} días pasados`;
     const TABS = vista ? [
-        ...(desajustes.length > 0 ? [{ id: 'semanas', label: 'Se pasan de 42 h', total: desajustes.length }] : []),
+        ...(desajustes.length > 0 ? [{ id: 'semanas', label: 'No cumplen 42 h', total: desajustes.length }] : []),
         ...(verificacion ? [{ id: 'verificacion', label: 'Verificación días pasados', total: diasPasados }] : []),
         { id: 'aplicar', label: textos.equipo, total: personas.length },
         { id: 'omitidos', label: 'Omitidos', total: vista.omitidos.length },
@@ -337,9 +337,9 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
                                     <AlertTriangle size={18} style={{ color: 'var(--danger)', flexShrink: 0, marginTop: 1 }} />
                                     <div>
                                         <strong>No se puede cargar la malla.</strong> {new Set(desajustes.map((d) => d.users_company_id)).size} {textos.deEquipo} no
-                                        {new Set(desajustes.map((d) => d.users_company_id)).size === 1 ? ' cumple' : ' cumplen'} el máximo de 42 horas semanales.
+                                        {new Set(desajustes.map((d) => d.users_company_id)).size === 1 ? ' cumple' : ' cumplen'} las 42 horas semanales (menos de 42 solo en una semana con festivo).
                                         Sin descanso en la semana, las 42 h se cuentan de lunes a sábado (el domingo va aparte al 115 %); con descanso entre semana,
-                                        el domingo trabajado cuenta dentro de las 42 h. Corrige las filas de la pestaña "Se pasan de 42 h" y vuelve a subir el archivo.
+                                        el domingo trabajado cuenta dentro de las 42 h. Corrige las filas de la pestaña "No cumplen 42 h" y vuelve a subir el archivo.
                                         No se cargó nada.
                                     </div>
                                 </div>
@@ -541,7 +541,7 @@ const CargarMallaModal = ({ onClose, onAplicada, servicio = SERVICIO_JEFE, texto
                 <div className="ai-modal-foot">
                     <button type="button" className="ai-btn ai-btn--secondary" onClick={onClose} disabled={aplicando}>Cancelar</button>
                     <button type="button" className="ai-btn ai-btn--primary" onClick={aplicar} disabled={!vista || !puedeAplicar || !hayQueAplicar || aplicando || cargando}
-                        title={vista && !puedeAplicar ? 'Hay personas que se pasan de las 42 h semanales' : undefined}>
+                        title={vista && !puedeAplicar ? 'Hay personas que no cumplen las 42 h semanales' : undefined}>
                         {aplicando ? (diasPasados ? 'Aplicando y recalculando…' : 'Aplicando…') : textoAplicar}
                     </button>
                 </div>
