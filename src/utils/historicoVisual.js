@@ -68,7 +68,7 @@ function estadoBase(dia) {
     }
     if (dia.estado === 'novedad') {
         const n = novedadCorta(dia.novedad?.tipo);
-        return { estilo: 'novedad', ...n, label: `Novedad RRHH${dia.novedad?.tipo ? ` · ${dia.novedad.tipo}` : ''}` };
+        return { estilo: 'novedad', ...n, label: `Novedad RRHH${dia.novedad?.tipo ? ` · ${dia.novedad.tipo}` : ''}${dia.proxima ? ' · programada' : ''}` };
     }
     if (dia.estado === 'descanso') {
         return dia.libre
@@ -139,9 +139,14 @@ export const GRAVEDAD = ['ausente', 'tarde', 'novedad', 'puntual', 'descanso', '
 export function resumenSemanaCerrada(dias, hoy, futura) {
     const est = estadisticaDias(dias, hoy);
     if (futura) {
-        return est.programados > 0
-            ? { estilo: 'cambio', lineas: [`${est.programados} prog.`], est }
-            : { estilo: 'suave', lineas: ['·'], est };
+        if (est.programados > 0) return { estilo: 'cambio', lineas: [`${est.programados} prog.`], est };
+        if (est.novedades_proximas > 0) {
+            // Semana que viene con novedades de RRHH (§166): "5 vac." si son del mismo tipo, si no "5 nov.".
+            const tipos = new Set(dias.filter((d) => d.fecha > hoy && d.estado === 'novedad').map((d) => novedadCorta(d.novedad?.tipo).abreviado));
+            const abrev = tipos.size === 1 ? [...tipos][0].toLowerCase() : 'nov.';
+            return { estilo: 'novedad', lineas: [`${est.novedades_proximas} ${abrev}`], est };
+        }
+        return { estilo: 'suave', lineas: ['·'], est };
     }
     if (est.ausente > 0 && est.tarde > 0) return { estilo: 'ausente', lineas: [`${est.ausente} aus.`, `${est.tarde} tarde`], est };
     const id = GRAVEDAD.find((c) => est[c] > 0);
