@@ -61,11 +61,13 @@ export function estadisticaDias(dias, hoy) {
     const r = {
         ...Object.fromEntries(CATEGORIAS_DIA.map((c) => [c.id, 0])),
         dias_trabajados: 0, minutos_trabajados: 0, minutos_extra: 0, minutos_tarde: 0, segundos_tarde: 0,
-        cambios_turno: 0, programados: 0
+        cambios_turno: 0, programados: 0, novedades_proximas: 0
     };
     for (const d of dias) {
         if (d.fecha > hoy) {
             if (d.novedad_asistencia) r.programados += 1;
+            // Novedad de RRHH que viene (vacaciones de la próxima semana, §166): se ve, no cuenta.
+            if (d.estado === 'novedad') r.novedades_proximas += 1;
             continue;
         }
         const categoria = categoriaDia(d);

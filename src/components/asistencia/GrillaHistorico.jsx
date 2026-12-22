@@ -326,7 +326,9 @@ const FilaPersona = ({ e, semanas, abiertas, hoy, anchoPastilla, banda, sub, hre
                     const futura = s.lunes > hoy;
                     const r = resumenSemanaCerrada(diasDeSemana(e, s), hoy, futura);
                     const desglose = futura
-                        ? (r.est.programados ? `${r.est.programados} día${r.est.programados === 1 ? '' : 's'} con novedad aprobada` : 'todavía no llega')
+                        ? ([r.est.programados ? `${r.est.programados} día${r.est.programados === 1 ? '' : 's'} con novedad aprobada` : null,
+                            r.est.novedades_proximas ? `${r.est.novedades_proximas} día${r.est.novedades_proximas === 1 ? '' : 's'} con novedad de RRHH programada` : null]
+                            .filter(Boolean).join(', ') || 'todavía no llega')
                         : (CATEGORIAS_DIA.filter((c) => r.est[c.id] > 0).map((c) => `${r.est[c.id]} ${c.label.toLowerCase()}`).join(', ') || 'sin días registrados');
                     // Resaltando: la semana cerrada se resalta si tiene días de ese estado en el mes y muestra cuántos (igual que el chip).
                     const enSemana = resaltar ? diasDeSemana(e, s).filter((d) => s.enMes.includes(d.fecha) && d.fecha <= hoy && coincideResaltado(d, resaltar)).length : 0;
@@ -348,7 +350,7 @@ const FilaPersona = ({ e, semanas, abiertas, hoy, anchoPastilla, banda, sub, hre
                     const visual = estadoVisual(celda);
                     const texto = tituloDia(e, f, celda, visual, tituloExtra ? tituloExtra(e, f) : '');
                     const clases = ['hist-est', `hist-est--${visual.estilo}`, visual.conCambio ? 'hist-est--con-cambio' : '',
-                        visual.estilo === 'turno' && visual.tarde ? 'hist-est--turno-tarde' : '',
+                        visual.estilo === 'turno' && visual.tarde ? 'hist-est--turno-tarde' : '', celda?.proxima ? 'hist-est--proxima' : '',
                         resaltar && f <= hoy && coincideResaltado(celda, resaltar) ? 'hist-est--resaltado' : ''].filter(Boolean).join(' ');
                     const lineas = lineasDia(visual, anchoPastilla);
                     return (

@@ -104,6 +104,8 @@
 .hist-est--tarde { background: var(--hist-tarde-bg); color: var(--hist-tarde-fg); }
 .hist-est--ausente { background: var(--hist-ausente-bg); color: var(--hist-ausente-fg); }
 .hist-est--novedad { background: var(--hist-novedad-bg); color: var(--hist-novedad-fg); }
+/* Novedad de RRHH que todavía no llega (§166): igual, más suave y con borde punteado. */
+.hist-est--proxima { opacity: .7; outline: 1px dashed currentColor; outline-offset: -3px; }
 .hist-est--descanso { background: repeating-linear-gradient(45deg, var(--hist-descanso-a) 0 5px, var(--hist-descanso-b) 5px 10px); color: var(--hist-descanso-fg); }
 .hist-est--libre { background: repeating-linear-gradient(-45deg, var(--hist-libre-a) 0 5px, var(--hist-libre-b) 5px 10px); color: var(--hist-libre-fg); }
 .hist-est--cambio { background: repeating-linear-gradient(45deg, var(--hist-cambio-a) 0 5px, var(--hist-cambio-b) 5px 10px); color: var(--hist-cambio-fg); }
