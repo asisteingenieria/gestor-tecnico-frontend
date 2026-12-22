@@ -42,7 +42,7 @@ const Tramos = ({ tramos }) => (tramos?.length > 0 ? (
 
 // ---------------------------------------------------------------------------------------------
 // Modal del jefe: pide horas extra para una o varias personas de su equipo, en la misma franja.
-const ModalSolicitud = ({ onCerrar, onEnviada, autoaprobada = false }) => {
+export const ModalSolicitud = ({ onCerrar, onEnviada, autoaprobada = false }) => {
     const [equipo, setEquipo] = useState(null);
     const [seleccion, setSeleccion] = useState([]);
     const [busqueda, setBusqueda] = useState('');
@@ -205,8 +205,10 @@ const ModalSolicitud = ({ onCerrar, onEnviada, autoaprobada = false }) => {
 // Las pendientes del flujo anterior (las pidió el empleado) siguen en la bandeja de su jefe.
 // `vistaEquipo` (asistencia.md §147): el coordinador, desde Equipo → Horas extra, ve en solo consulta las horas extra de
 // su equipo y su centro de costo (las mismas personas de Hoy), con quién las pidió y quién las aprueba.
-const HorasExtra = ({ vistaEquipo = false }) => {
-    const { isDirectorOperaciones } = useAuth();
+// `incrustada`: dentro de la vista de horas extra (§170), pestaña "Por aprobar y mi equipo".
+const HorasExtra = ({ vistaEquipo = false, incrustada = false }) => {
+    const { isDirectorOperaciones, user } = useAuth();
+    const miFicha = Number(user?.users_company_id ?? user?.usersCompanyId ?? 0);
     // Con nombre del empleado en cada fila: el jefe y el coordinador en su vista de equipo.
     const deEquipo = isDirectorOperaciones || vistaEquipo;
     const [delCentro, setDelCentro] = useState([]);
@@ -340,12 +342,27 @@ const HorasExtra = ({ vistaEquipo = false }) => {
     };
 
     const confirmarRechazo = async (id) => {
+        // El motivo es obligatorio (§170): el jefe lo ve en su solicitud.
+        if (!comentarioRechazo.trim()) { setMensaje('Escribe el motivo del rechazo'); return; }
         setProcesando(id);
         try {
-            await asistenciaService.rechazarHoraExtra(id, { comentario: comentarioRechazo.trim() || undefined });
+            await asistenciaService.rechazarHoraExtra(id, { comentario: comentarioRechazo.trim() });
             await terminar('Horas extra rechazadas.');
         } catch (err) {
             setMensaje(err.response?.data?.message || 'No se pudo rechazar');
+        } finally {
+            setProcesando(null);
+        }
+    };
+
+    // El jefe cancela una que pidió y sigue pendiente (§170).
+    const cancelar = async (id) => {
+        setProcesando(id);
+        try {
+            await asistenciaService.cancelarHoraExtra(id);
+            await terminar('Solicitud cancelada.');
+        } catch (err) {
+            setMensaje(err.response?.data?.message || 'No se pudo cancelar');
         } finally {
             setProcesando(null);
         }
@@ -420,8 +437,8 @@ const HorasExtra = ({ vistaEquipo = false }) => {
                     )}
                     {rechazandoId === h.idhora_extra && (
                         <div className="ai-row" style={{ marginTop: 8 }}>
-                            <input type="text" autoFocus className="ai-input" placeholder="Motivo (opcional)" value={comentarioRechazo} onChange={(e) => setComentarioRechazo(e.target.value)} />
-                            <button type="button" className="ai-btn ai-btn--sm ai-btn--danger" onClick={() => confirmarRechazo(h.idhora_extra)} disabled={procesando === h.idhora_extra}>Confirmar</button>
+                            <input type="text" autoFocus className="ai-input" placeholder="Motivo del rechazo (obligatorio)" aria-required="true" value={comentarioRechazo} onChange={(e) => setComentarioRechazo(e.target.value)} />
+                            <button type="button" className="ai-btn ai-btn--sm ai-btn--danger" onClick={() => confirmarRechazo(h.idhora_extra)} disabled={procesando === h.idhora_extra || !comentarioRechazo.trim()}>Confirmar</button>
                             <button type="button" className="ai-btn ai-btn--sm ai-btn--secondary" onClick={() => setRechazandoId(null)}>Cancelar</button>
                         </div>
                     )}
@@ -432,16 +449,25 @@ const HorasExtra = ({ vistaEquipo = false }) => {
                         <button type="button" className="ai-btn ai-btn--sm ai-btn--secondary" onClick={() => abrirAjuste(h)}>Ajustar</button>
                         <button type="button" className="ai-btn ai-btn--sm ai-btn--primary" onClick={() => aprobar(h.idhora_extra)} disabled={procesando === h.idhora_extra}><Check size={14} strokeWidth={1.75} /> Aprobar</button>
                     </div>
-                ) : (!enBandeja && <Pastilla color={CATEGORIAS[categoriaDe(h)]?.color || TONO.neutro} punto>{CATEGORIAS[categoriaDe(h)]?.singular || h.estado}</Pastilla>)}
+                ) : (!enBandeja && (
+                    <div className="ai-row" style={{ flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' }}>
+                        <Pastilla color={CATEGORIAS[categoriaDe(h)]?.color || TONO.neutro} punto>{CATEGORIAS[categoriaDe(h)]?.singular || h.estado}</Pastilla>
+                        {tab === 'mias' && h.estado === 'pendiente' && miFicha > 0 && Number(h.solicitante_users_company_id) === miFicha && (
+                            <button type="button" className="ai-btn ai-btn--sm ai-btn--secondary" onClick={() => cancelar(h.idhora_extra)} disabled={procesando === h.idhora_extra}>
+                                <X size={14} strokeWidth={1.75} /> Cancelar
+                            </button>
+                        )}
+                    </div>
+                ))}
             </div>
         );
     };
 
     return (
-        <div className="ai-content">
+        <div className={incrustada ? undefined : 'ai-content'}>
             <EncabezadoVista
-                icono={Clock3}
-                titulo="Horas extra"
+                icono={incrustada ? undefined : Clock3}
+                titulo={incrustada ? 'Por aprobar y mi equipo' : 'Horas extra'}
                 subtitulo={vistaEquipo ? `Tu equipo y tu centro de costo · las piden los jefes y las aprueba su director · solo consulta` : isDirectorOperaciones ? (autoaprobada ? 'Las solicitas para tu equipo y quedan aprobadas al enviarlas' : 'Las solicitas para tu equipo y las aprueba tu director') : 'Las solicita tu jefe y las aprueba su director'}
             >
                 {vistaEquipo && <SelectorVistaEquipo />}

@@ -446,9 +446,21 @@ export const asistenciaService = {
     getEquipoHorasExtra: () => api.get('/asistencia/horas-extra/equipo'),
     aprobarHorasExtraVarias: (data) => api.put('/asistencia/horas-extra/aprobar-varias', data),
     rechazarHoraExtra: (id, data) => api.put(`/asistencia/horas-extra/${id}/rechazar`, data),
+    // El jefe cancela la que pidió mientras siga pendiente (§170).
+    cancelarHoraExtra: (id) => api.put(`/asistencia/horas-extra/${id}/cancelar`),
 
     // Reporte mensual de horas extras del jefe: solo lectura, se llena solo (asistencia.md §32).
     getReporteHorasExtra: (periodo) => api.get('/asistencia/reporte-horas-extra', { params: { periodo } })
+};
+
+// Vista de horas extra (backend asistencia.md §170): una sola vista para todos los roles. El servidor decide el
+// alcance y si hay dinero; los filtros van como listas separadas por coma.
+export const vistaHorasExtraService = {
+    getResumen: (params, config = {}) => api.get('/asistencia/horas-extra/vista/resumen', { params, ...config }),
+    getGrupos: (params, config = {}) => api.get('/asistencia/horas-extra/vista/grupos', { params, ...config }),
+    getEmpleados: (params, config = {}) => api.get('/asistencia/horas-extra/vista/empleados', { params, ...config }),
+    getEmpleado: (id, params) => api.get(`/asistencia/horas-extra/vista/empleado/${id}`, { params }),
+    exportar: (params) => api.get('/asistencia/horas-extra/vista/excel', { params, responseType: 'blob', timeout: 120000 })
 };
 
 // Cambios de turno (asistencia.md §50): el coordinador los pide para cualquier empleado y el jefe que

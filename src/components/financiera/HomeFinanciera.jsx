@@ -367,7 +367,7 @@ const Tablero = ({ datos, c }) => {
                     <Tarjeta
                         titulo="Costo de horas extra" icono={Clock3}
                         subtitulo={`Últimos 6 meses${enCurso ? ' · el mes en curso, más claro' : ''}`}
-                        fuente="Horas extra aprobadas × valor hora (salario ÷ 240) × factor de ley por clase."
+                        fuente="Horas extra aprobadas × valor hora (salario ÷ 210 desde el 15-jul-2026) × factor por clase, como la liquidación de nómina."
                         vacio={tendencia.every((t) => !t.dinero_extra) && 'No hay horas extra aprobadas en estos meses.'}
                         tabla={{
                             columnas: ['Mes', 'Costo', 'Horas'],

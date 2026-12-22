@@ -67,10 +67,16 @@ export const diaMes = (fecha) => (fecha ? `${fecha.slice(8, 10)}/${fecha.slice(5
 export function textoCumplimiento(h) {
     const estado = CUMPLIMIENTO[h.estado]?.label || h.estado;
     const partes = [estado];
-    if (h.estado === 'parcial') partes.push(`${formatearMinutos(h.minutos_cumplidos)} de ${formatearMinutos(h.minutos_aprobados)}`);
-    else partes.push(formatearMinutos(h.minutos_aprobados));
+    const pagados = h.minutos_pagados ?? h.minutos_cumplidos;
+    if (h.estado === 'parcial' || (h.estado === 'cumplio' && h.minutos_cumplidos < h.minutos_aprobados)) {
+        partes.push(`${formatearMinutos(h.minutos_cumplidos)} de ${formatearMinutos(h.minutos_aprobados)}`);
+        partes.push(`se paga ${formatearMinutos(pagados)}`);
+    } else if (h.estado === 'no_cumplio' && h.minutos_cumplidos > 0) {
+        partes.push(`${formatearMinutos(h.minutos_cumplidos)} de ${formatearMinutos(h.minutos_aprobados)}, no alcanza el mínimo: no se paga`);
+    } else partes.push(formatearMinutos(h.minutos_aprobados));
     if ((h.estado === 'parcial' || h.estado === 'no_cumplio' || h.estado === 'cumplio') && h.ultimo_registro) {
-        partes.push(`último registro ${h.ultimo_registro}`);
+        const origen = { molinete: 'molinete', asislock: 'AsisLock', empleado: 'portal', intranet: 'intranet', director: 'ajuste del jefe' }[h.ultimo_origen];
+        partes.push(`último registro ${h.ultimo_registro}${origen ? ` (${origen})` : ''}`);
     }
     if (h.estado === 'no_cumplio' && !h.ultimo_registro) partes.push('sin registros ese día');
     return partes.join(' · ');
