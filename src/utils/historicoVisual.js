@@ -61,6 +61,8 @@ export function estadoVisual(dia) {
 
 function estadoBase(dia) {
     if (!dia) return { estilo: 'vacio', completo: '—', abreviado: '—', label: 'Sin jornada' };
+    // Antes de su fecha de ingreso (backend §167): todavía no trabajaba aquí; no es "sin horario".
+    if (dia.estado === 'antes_ingreso') return { estilo: 'ingreso', completo: 'No vinculado', abreviado: 'No vinc.', minimo: 'N/V', label: 'Todavía no había ingresado' };
     if (dia.estado === 'programado') {
         // Día que viene con una novedad de asistencia aprobada.
         if (dia.novedad_asistencia?.tipo === 'libre') return { estilo: 'libre', completo: 'Libre', abreviado: 'Libre', label: 'Libre aprobado' };
@@ -138,6 +140,8 @@ export const GRAVEDAD = ['ausente', 'tarde', 'novedad', 'puntual', 'descanso', '
  */
 export function resumenSemanaCerrada(dias, hoy, futura) {
     const est = estadisticaDias(dias, hoy);
+    // Semana entera antes de su ingreso (§167).
+    if (dias.length > 0 && dias.every((d) => d.estado === 'antes_ingreso')) return { estilo: 'ingreso', lineas: ['No vinc.'], est };
     if (futura) {
         if (est.programados > 0) return { estilo: 'cambio', lineas: [`${est.programados} prog.`], est };
         if (est.novedades_proximas > 0) {

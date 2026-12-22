@@ -58,6 +58,7 @@ const TODOS = [
     { estilo: 'puntual', conCambio: true, texto: 'Puntual', label: 'Trabajado con un cambio de turno aprobado (borde azul)' },
     { estilo: 'turno', texto: 'En turno', label: 'Hoy, trabajando; la barra dice cómo llegó (verde o ámbar, "▲" si tarde)' },
     { estilo: 'pendiente', texto: 'Sin cerrar', label: 'Jornada sin cerrar' },
+    { estilo: 'ingreso', texto: 'No vinc.', label: 'Antes de su fecha de ingreso: todavía no trabajaba aquí' },
     { estilo: 'vacio', texto: '—', label: 'Sin jornada' }
 ];
 
