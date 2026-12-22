@@ -46,19 +46,18 @@ import MiJornada from './components/asistencia/MiJornada';
 import MiHorario from './components/asistencia/MiHorario';
 import MiTrazabilidad from './components/asistencia/MiTrazabilidad';
 import MisEstadisticas from './components/asistencia/MisEstadisticas';
-import HorasExtra from './components/asistencia/HorasExtra';
 import EquipoAsistencia from './components/asistencia/EquipoAsistencia';
 import MonitorEquipo from './components/asistencia/MonitorEquipo';
 import EquipoMensual from './components/asistencia/EquipoMensual';
 import TrazabilidadEmpleado from './components/asistencia/TrazabilidadEmpleado';
 import GestionHorarios from './components/asistencia/GestionHorarios';
-import ReporteHorasExtra from './components/asistencia/ReporteHorasExtra';
 import CambiosTurno from './components/asistencia/CambiosTurno';
 import NovedadesEquipo from './components/asistencia/NovedadesEquipo';
 import RetirosEquipo from './components/asistencia/RetirosEquipo';
 import PersonalEquipo from './components/asistencia/PersonalEquipo';
 import CoordinadoresEquipo from './components/asistencia/CoordinadoresEquipo';
-import ReportesHorasExtra from './components/financiera/ReportesHorasExtra';
+// Vista única de horas extra para todos los roles (backend asistencia.md §170).
+import VistaHorasExtra from './components/horasExtra/VistaHorasExtra';
 import AsistenciaMensualFinanciera from './components/financiera/AsistenciaMensual';
 import HorariosWorkforce from './components/workforce/HorariosWorkforce';
 import EstadoBiometrico from './components/workforce/EstadoBiometrico';
@@ -636,7 +635,7 @@ function App() {
               <Route path="recursos-humanos/contratacion-hydra" element={<ContratacionHydraRoute><ContratacionHydra /></ContratacionHydraRoute>} />
               <Route path="recursos-humanos/contratacion-hydra/:id" element={<ContratacionHydraRoute><LoteHydra /></ContratacionHydraRoute>} />
               <Route path="recursos-humanos/home" element={<HomeFinancieraRoute><HomeFinanciera /></HomeFinancieraRoute>} />
-              <Route path="recursos-humanos/reportes-horas-extra" element={<FinancieraRoute><ReportesHorasExtra /></FinancieraRoute>} />
+              <Route path="recursos-humanos/reportes-horas-extra" element={<FinancieraRoute><VistaHorasExtra /></FinancieraRoute>} />
               <Route path="recursos-humanos/asistencia-mensual" element={<FinancieraRoute><AsistenciaMensualFinanciera /></FinancieraRoute>} />
               {/* Tablero en vivo de la jornada de hoy de toda la empresa (asistencia.md §47). */}
               <Route path="recursos-humanos/asistencia-en-vivo" element={<FinancieraRoute><EquipoAsistencia financiera /></FinancieraRoute>} />
@@ -655,7 +654,7 @@ function App() {
               <Route path="workforce/asistencia/trazabilidad/:empleadoId" element={<WorkforceRoute><TrazabilidadEmpleado financiera /></WorkforceRoute>} />
               <Route path="workforce/horarios" element={<WorkforceRoute><HorariosWorkforce /></WorkforceRoute>} />
               <Route path="workforce/biometrico" element={<WorkforceRoute><EstadoBiometrico /></WorkforceRoute>} />
-              <Route path="workforce/horas-extra" element={<WorkforceRoute><ReportesHorasExtra /></WorkforceRoute>} />
+              <Route path="workforce/horas-extra" element={<WorkforceRoute><VistaHorasExtra /></WorkforceRoute>} />
               <Route path="workforce/novedades-asistencia" element={<WorkforceRoute><CambiosTurno financiera /></WorkforceRoute>} />
 
               {/* Rutas de técnico de inventario */}
@@ -674,14 +673,14 @@ function App() {
               <Route path="asistencia/horario" element={<EmpleadoRoute><MiHorario /></EmpleadoRoute>} />
               <Route path="asistencia/trazabilidad" element={<EmpleadoRoute><MiTrazabilidad /></EmpleadoRoute>} />
               <Route path="asistencia/estadisticas" element={<EmpleadoRoute><MisEstadisticas /></EmpleadoRoute>} />
-              <Route path="asistencia/horas-extra" element={<EmpleadoRoute><HorasExtra /></EmpleadoRoute>} />
+              <Route path="asistencia/horas-extra" element={<EmpleadoRoute><VistaHorasExtra /></EmpleadoRoute>} />
               {/* Coordinadores: piden cambios de turno (asistencia.md §50). */}
               <Route path="asistencia/cambios-turno" element={<EmpleadoRoute><CambiosTurno /></EmpleadoRoute>} />
               {/* Coordinadores (jefe inmediato): consulta de su equipo, sin gestión (asistencia.md §57); "Hoy" es el monitor tipo planta telefónica (§60). */}
               <Route path="asistencia/equipo" element={<EmpleadoRoute><MonitorEquipo /></EmpleadoRoute>} />
               <Route path="asistencia/equipo/mes" element={<EmpleadoRoute><EquipoMensual /></EmpleadoRoute>} />
               <Route path="asistencia/equipo/horarios" element={<EmpleadoRoute><GestionHorarios vistaEquipo /></EmpleadoRoute>} />
-              <Route path="asistencia/equipo/horas-extra" element={<EmpleadoRoute><HorasExtra vistaEquipo /></EmpleadoRoute>} />
+              <Route path="asistencia/equipo/horas-extra" element={<EmpleadoRoute><VistaHorasExtra vistaEquipo /></EmpleadoRoute>} />
               <Route path="asistencia/equipo/novedades" element={<EmpleadoRoute><NovedadesEquipo vistaEquipo /></EmpleadoRoute>} />
               <Route path="asistencia/equipo/vacaciones" element={<EmpleadoRoute><PasivoVacacional vistaEquipo /></EmpleadoRoute>} />
               {/* Retiros de Claro: solo el jefe que gestiona, en /operaciones (§61). */}
@@ -699,9 +698,9 @@ function App() {
               <Route path="operaciones/equipo/mes" element={<DirectorOperacionesRoute><EquipoMensual /></DirectorOperacionesRoute>} />
               <Route path="operaciones/equipo/:empleadoId/trazabilidad" element={<DirectorOperacionesRoute><TrazabilidadEmpleado /></DirectorOperacionesRoute>} />
               <Route path="operaciones/horarios" element={<DirectorOperacionesRoute><GestionHorarios /></DirectorOperacionesRoute>} />
-              <Route path="operaciones/horas-extra" element={<DirectorOperacionesRoute><HorasExtra /></DirectorOperacionesRoute>} />
+              <Route path="operaciones/horas-extra" element={<DirectorOperacionesRoute><VistaHorasExtra tabInicial="solicitudes" /></DirectorOperacionesRoute>} />
               <Route path="operaciones/cambios-turno" element={<DirectorOperacionesRoute><CambiosTurno /></DirectorOperacionesRoute>} />
-              <Route path="operaciones/reporte-horas-extra" element={<DirectorOperacionesRoute><ReporteHorasExtra /></DirectorOperacionesRoute>} />
+              <Route path="operaciones/reporte-horas-extra" element={<DirectorOperacionesRoute><VistaHorasExtra /></DirectorOperacionesRoute>} />
               <Route path="operaciones/equipo/novedades" element={<DirectorOperacionesRoute><NovedadesEquipo vistaEquipo /></DirectorOperacionesRoute>} />
               <Route path="operaciones/equipo/vacaciones" element={<DirectorOperacionesRoute><PasivoVacacional vistaEquipo /></DirectorOperacionesRoute>} />
               <Route path="operaciones/equipo/retiros" element={<DirectorOperacionesRoute><RetirosEquipo vistaEquipo /></DirectorOperacionesRoute>} />
