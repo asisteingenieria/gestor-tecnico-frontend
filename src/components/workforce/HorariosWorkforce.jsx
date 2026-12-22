@@ -5,6 +5,7 @@ import CargarMallaModal from '../asistencia/CargarMallaModal';
 import ModalSinHorario from '../asistencia/ModalSinHorario';
 import { ModalVerificacion } from './VerificacionDias';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
+import ChipInhabilitado from '../asistencia/ChipInhabilitado';
 import { guardarRespuesta, mensajeDeErrorBlob } from '../../utils/descargaExcel';
 import { autoresDeHorarios, textoSubidoPor, detalleSubidoPor, textoDebeSubir } from '../../utils/subidoPor';
 import { EncabezadoVista, Mosaicos, Mosaico, BarraFiltros, CampoBusqueda, PanelVista, Pastilla, CargandoVista, TONO } from '../ui';
@@ -467,6 +468,7 @@ const HorariosWorkforce = () => {
                                                 <tr key={e.users_company_id}>
                                                     <td style={{ fontWeight: 600 }}>
                                                         {nombrePropio(e.nombre_propio)}
+                                                        <ChipInhabilitado id={e.users_company_id} />
                                                         <div className="ai-muted" style={{ fontSize: 11, fontWeight: 400 }}>CC {e.numero_identificacion}{e.cargo ? ` · ${primeraMayuscula(e.cargo)}` : ''}</div>
                                                         {(() => {
                                                             // Quién subió los horarios de esta persona en la semana (§157).

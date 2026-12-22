@@ -11,6 +11,7 @@ const ESTADOS = [
     { valor: 'activo', etiqueta: 'Activos' },
     { valor: 'periodo_prueba', etiqueta: 'Periodo de prueba' },
     { valor: 'suspendido', etiqueta: 'Suspendidos' },
+    { valor: 'inhabilitado', etiqueta: 'Inhabilitados' },
     { valor: 'inactivo', etiqueta: 'Inactivos' },
     { valor: 'retirado', etiqueta: 'Retirados' }
 ];

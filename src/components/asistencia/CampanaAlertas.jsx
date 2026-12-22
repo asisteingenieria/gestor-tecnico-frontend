@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { asistenciaService } from '../../services/api';
 import { escucharAsistencia } from '../../utils/socketAsistencia';
-import { Bell, BellRing, CalendarClock, CheckCheck, Clock3, UserMinus } from 'lucide-react';
+import { Ban, Bell, BellRing, CalendarClock, CheckCheck, Clock3, UserCheck, UserMinus } from 'lucide-react';
 
 // Las alertas de traspasos traen una fecha (DATE); las notificaciones, un instante.
 const fmtDia = (v) => (v ? new Date(v).toLocaleDateString('es-CO', { timeZone: 'UTC' }) : '');
@@ -39,7 +39,10 @@ const CampanaAlertas = ({ rutaCambiosTurno, rutaHorasExtra, rutaRetiros }) => {
                         key: `n${n.idnotificacion_asistencia}`, origen: 'asistencia', id: n.idnotificacion_asistencia, mensaje: n.mensaje,
                         cuando: fmtInstante(n.creada_en), orden: n.creada_en, leida_en: n.leida_en,
                         // retiro_empleado: RRHH retiró a alguien de Claro del equipo → registrar el retiro en la Red Maestra (§59).
-                        Icono: n.tipo === 'retiro_empleado' ? UserMinus : n.hora_extra_id ? Clock3 : CalendarClock,
+                        // empleado_inhabilitado: RRHH lo inhabilitó, queda pendiente por paz y salvo (recursoshumanos §80).
+                        // inhabilitacion_cancelada: financiera quitó el inhabilitado, era un error (§82).
+                        Icono: n.tipo === 'retiro_empleado' ? UserMinus : n.tipo === 'empleado_inhabilitado' ? Ban
+                            : n.tipo === 'inhabilitacion_cancelada' ? UserCheck : n.hora_extra_id ? Clock3 : CalendarClock,
                         ruta: n.tipo === 'retiro_empleado' ? rutaRetiros
                             : n.solicitud_cambio_turno_id ? rutaCambiosTurno : n.hora_extra_id ? rutaHorasExtra : null
                     }))

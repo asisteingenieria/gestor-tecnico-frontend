@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { asistenciaService } from '../../services/api';
 import { primeraMayuscula } from '../../utils/formatoRRHH';
+import ChipInhabilitado from './ChipInhabilitado';
 import { escucharAsistencia } from '../../utils/socketAsistencia';
 import SelectorVistaEquipo from './SelectorVistaEquipo';
 import FiltroCampaniaEquipo from './FiltroCampaniaEquipo';
@@ -222,6 +223,7 @@ const MonitorEquipo = () => {
                                         <AvatarVista />
                                         {(emp.nombre || '').toUpperCase()}
                                         <NovedadChip novedad={emp.novedad} />
+                                        <ChipInhabilitado id={emp.users_company_id} />
                                     </span>
                                 </td>
                                 <td className="ai-monitor-centro">{textoHorario(emp.turno)}</td>

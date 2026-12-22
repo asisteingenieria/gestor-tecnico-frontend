@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api, { userCompanyService } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { X, Save, UserX, RotateCcw, Loader2, AlertTriangle } from 'lucide-react';
 
 const fecha = (v) => (v ? String(v).substring(0, 10) : '');
@@ -22,6 +23,8 @@ const FORM_VACIO = {
 // realmente hacen falta: fecha de retiro, fecha última conexión, tipo/motivo de
 // retiro, justificación, entrega de equipo y fecha de certificación laboral.
 const RetiroModal = ({ isOpen, onClose, empleadoId, onSuccess }) => {
+    // Reactivar (borrar el retiro) es solo de financiera (§81); RRHH ve el retiro y puede corregir sus datos.
+    const { isFinanciera } = useAuth();
     const [empleado, setEmpleado] = useState(null);
     const [catalogos, setCatalogos] = useState({ tipos_retiro: [], modalidades: [], empleados: [] });
     const [retiroExistente, setRetiroExistente] = useState(null);
@@ -233,7 +236,7 @@ const RetiroModal = ({ isOpen, onClose, empleadoId, onSuccess }) => {
                                 </div>
                             </div>
 
-                            {retiroExistente && (
+                            {retiroExistente && isFinanciera && (
                                 <div className="ai-card" style={{ padding: 14, marginTop: 18, background: 'var(--warning-soft)', borderColor: 'transparent' }}>
                                     {!confirmarReactivar ? (
                                         <button type="button" className="ai-btn ai-btn--secondary" onClick={() => setConfirmarReactivar(true)}>

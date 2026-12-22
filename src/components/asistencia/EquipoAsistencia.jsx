@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { asistenciaService, financieraService } from '../../services/api';
 import { nombrePropio, primeraMayuscula } from '../../utils/formatoRRHH';
+import ChipInhabilitado from './ChipInhabilitado';
 import { formatearDuracion, formatearHora12 } from '../../utils/tiempoAsistencia';
 import { descargarCsv } from '../../utils/csv';
 import { BadgeIngreso } from './IngresoAsislock';
@@ -434,6 +435,7 @@ const EquipoAsistencia = ({ financiera = false }) => {
                                                 {(emp.nombre || '').toUpperCase()}
                                             </Link>
                                             <NovedadChip novedad={emp.novedad} />
+                                            <ChipInhabilitado id={emp.users_company_id} />
                                             <span className="ai-monitor-sub">{primeraMayuscula(emp.cargo || '')} · CC {emp.cedula}</span>
                                         </span>
                                     </span>
