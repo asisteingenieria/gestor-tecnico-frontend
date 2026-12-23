@@ -10,6 +10,8 @@ import { Archive, Loader2, Search, Upload, Eye, AlertTriangle, CheckCircle2, Clo
  * Bajas de la Red Maestra (§74): el histórico de bajas de meses anteriores, al día según el último Excel de bajas
  * ("BAJAS PLANTILLA RM ASISTE") tal cual, con la acción en la RM de cada fila (hecha, en trámite, falta), más los
  * retiros de Claro de meses anteriores que el Excel todavía no trae. Los retiros del mes en curso van en Retiros.
+ * Desde §74.8 solo llegan aquí los retiros con el requerimiento de retiro FINALIZADA (y los que no se gestionan); los
+ * demás, de cualquier mes, siguen en Retiros con sus filas del Excel.
  */
 
 const PAGE_SIZES = [25, 50, 100];
@@ -99,7 +101,7 @@ const BajasRedMaestra = ({ onAbrir, version }) => {
                     {cargue
                         ? <>Al día según el Excel <strong>{cargue.archivo || 'de bajas'}</strong>, cargado el {fechaHora(cargue.cargado_en)}{cargue.cargado_por ? ` por ${cargue.cargado_por}` : ''} ({cargue.filas} filas).</>
                         : 'Todavía no se ha cargado el Excel de bajas.'}
-                    {' '}La FECHA DE ENVIO del Excel es la fecha de retiro en la Red Maestra. Los retiros de este mes que todavía necesitan algo en la RM están en la pestaña Retiros.
+                    {' '}La FECHA DE ENVIO del Excel es la fecha de retiro en la Red Maestra. Los retiros que todavía no tienen el requerimiento de retiro FINALIZADA siguen en la pestaña Retiros y pasan aquí al finalizarse.
                 </p>
                 <button type="button" className="ai-btn ai-btn--secondary" onClick={() => setMostrarCargue(true)}>
                     <Upload size={16} strokeWidth={1.75} /> Cargar Excel de bajas
