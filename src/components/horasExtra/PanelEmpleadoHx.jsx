@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X, Info, CalendarDays } from 'lucide-react';
 import { vistaHorasExtraService } from '../../services/api';
-import { CLASES, fmtH, fmtNum, fmtPesos, fmtPct, fmtMin, fmtDia, fmtInstante, nombrePeriodo, iniciales, claseCampania, errorDe, textoOrigen, textoCumplimientoHx } from './formatoHx';
+import { CLASES, fmtH, fmtNum, fmtPesos, fmtPct, fmtMin, fmtDia, fmtInstante, nombrePeriodo, iniciales, claseCampania, errorDe, textoOrigen, textoCumplimientoHx, esDelTipo, lunesDe } from './formatoHx';
 import { BadgeEstado, Tramos, ErrorBloque, Esqueleto } from './piezasHx';
 
 // Panel del empleado de la vista de horas extra (§170): su mes por clase y la línea de tiempo de cada solicitud y de
@@ -12,6 +12,7 @@ const nombre = (t) => (t ? String(t) : '—');
 const Linea = ({ l }) => {
     const franja = l.hora_inicio && l.hora_fin ? `${String(l.hora_inicio).slice(0, 5)}–${String(l.hora_fin).slice(0, 5)}` : null;
     const esMalla = l.tipo === 'malla';
+    if (l.tipo === 'turno') return <LineaTurno l={l} franja={franja} />;
     const ocurrida = ['cumplida', 'parcial', 'no_cumplida'].includes(l.estado);
     return (
         <article className="hx-linea">
@@ -56,6 +57,57 @@ const Linea = ({ l }) => {
     );
 };
 
+// Un día de turno con noche (§173): la franja nocturna, lo que se paga y la marcación.
+const LineaTurno = ({ l, franja }) => (
+    <article className="hx-linea">
+        <div className="hx-linea-head">
+            <span>{fmtDia(l.fecha)}{franja && <span className="hx-muted" style={{ fontWeight: 500 }}> · turno {franja}</span>}
+                {l.noche_desde && <span className="hx-muted" style={{ fontWeight: 500 }}> · noche desde las {l.noche_desde}</span>}
+                {l.tipo_dia && l.tipo_dia !== 'ordinario' && <span className="hx-muted" style={{ fontWeight: 500 }}> · {l.tipo_dia}</span>}</span>
+            <BadgeEstado estado={l.estado} />
+        </div>
+        <div className="hx-linea-body">
+            <Tramos tramos={l.pagados} />
+            <div className="hx-muted">
+                {fmtMin(l.minutos_rn)} de noche trabajadas de {fmtMin(l.minutos_programados)} programadas
+                {(l.entrada || l.ultimo_registro) && <div>Llegó {l.entrada || '—'} · último registro {l.ultimo_registro || '—'}{l.ultimo_origen ? ` (${textoOrigen(l.ultimo_origen)})` : ''}</div>}
+            </div>
+        </div>
+    </article>
+);
+
+// Los días de turno nocturno van agrupados por semana, para no llenar la línea de tiempo; se abren con un clic.
+function conSemanas(lineas) {
+    const salida = [];
+    const semanas = new Map();
+    for (const l of lineas) {
+        if (l.tipo !== 'turno') {
+            salida.push(l);
+            continue;
+        }
+        const lunes = lunesDe(l.fecha);
+        if (!semanas.has(lunes)) {
+            const s = { clave: `sem-${lunes}`, semana: lunes, lineas: [] };
+            semanas.set(lunes, s);
+            salida.push(s);
+        }
+        semanas.get(lunes).lineas.push(l);
+    }
+    return salida;
+}
+
+const SemanaTurno = ({ s }) => (
+    <details className="hx-linea">
+        <summary className="hx-linea-head" style={{ cursor: 'pointer' }}>
+            <span>Semana del {fmtDia(s.semana)} · turno nocturno · {s.lineas.length} {s.lineas.length === 1 ? 'día' : 'días'}</span>
+            <b>RN {fmtMin(s.lineas.reduce((a, l) => a + (l.minutos_rn || 0), 0))}</b>
+        </summary>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+            {s.lineas.map((l) => <Linea key={l.clave} l={l} />)}
+        </div>
+    </details>
+);
+
 /** Contenido del panel: lo usa el panel lateral y la vista del empleado (que solo se ve a sí mismo). */
 export const ContenidoEmpleado = ({ id, params, sinCabecera = false, onDatos }) => {
     const [datos, setDatos] = useState(null);
@@ -83,7 +135,7 @@ export const ContenidoEmpleado = ({ id, params, sinCabecera = false, onDatos }) 
         );
     }
     const { empleado: e, resumen: r, por_clase: porClase, lineas, con_dinero: conDinero } = datos;
-    const visibles = lineas.filter((l) => tipo === 'todas' || (tipo === 'malla' ? l.tipo === 'malla' : l.tipo === 'solicitada'));
+    const visibles = conSemanas(lineas.filter((l) => esDelTipo(l, tipo)));
     return (
         <>
             {!sinCabecera && null}
@@ -128,15 +180,15 @@ export const ContenidoEmpleado = ({ id, params, sinCabecera = false, onDatos }) 
                 )}
                 {lineas.length > 0 && <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <div className="hx-sec-tit">
-                        <span>Línea de tiempo · horas extra y malla</span>
+                        <span>Línea de tiempo</span>
                         <div className="hx-seg" role="group" aria-label="Qué mostrar" style={{ height: 32 }}>
-                            {[['todas', 'Todas'], ['solicitadas', 'Solicitadas'], ['malla', 'Malla']].map(([v, t]) => (
+                            {[['todas', 'Todas'], ['solicitadas', 'Solicitadas'], ['malla', 'Malla'], ['turno', 'Noche']].map(([v, t]) => (
                                 <button key={v} type="button" aria-pressed={tipo === v} onClick={() => setTipo(v)}>{t}</button>
                             ))}
                         </div>
                     </div>
                     {visibles.length === 0 ? <p className="hx-muted" style={{ fontSize: 13 }}>Nada que mostrar con este filtro.</p>
-                        : visibles.map((l) => <Linea key={l.clave} l={l} />)}
+                        : visibles.map((l) => (l.semana ? <SemanaTurno key={l.clave} s={l} /> : <Linea key={l.clave} l={l} />))}
                 </section>}
             </div>
         </>

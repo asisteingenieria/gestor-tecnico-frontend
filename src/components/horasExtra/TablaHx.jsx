@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { ChevronRight, ChevronDown, ChevronLeft, ListTree, Info, ChevronsUpDown, Columns, Building2, Plus, FileText } from 'lucide-react';
 import { vistaHorasExtraService } from '../../services/api';
-import { CLASES, AGRUPAR, fmtNum, fmtPesos, fmtPct, fmtMin, fmtDia, iniciales, claseCampania, textoTarifa, errorDe, textoOrigen, textoCumplimientoHx } from './formatoHx';
+import { CLASES, AGRUPAR, fmtNum, fmtPesos, fmtPct, fmtMin, fmtDia, iniciales, claseCampania, textoTarifa, errorDe, textoOrigen, textoCumplimientoHx, esDelTipo } from './formatoHx';
 import { BadgeEstado, Tramos, Tip, BotonMenu, ErrorBloque, Esqueleto } from './piezasHx';
 
 // Tabla agrupada de la vista de horas extra (§170): grupos ya sumados por el servidor, paginados; las personas de un
@@ -19,6 +19,7 @@ const Cumplimiento = ({ pct }) => (
 
 function textoCumplimiento(l) {
     if (l.tipo === 'malla') return `${fmtMin((l.pagados || []).reduce((a, t) => a + t.minutos, 0))} pagadas`;
+    if (l.tipo === 'turno') return `${fmtMin(l.minutos_rn)} de ${fmtMin(l.minutos_programados)} de noche`;
     return textoCumplimientoHx(l);
 }
 function textoMarcacion(l) {
@@ -58,7 +59,7 @@ function useCargas(params) {
         setDetalles((d) => ({ ...d, [id]: { cargando: true } }));
         try {
             const { data } = await vistaHorasExtraService.getEmpleado(id, { periodo: params.periodo, desde: params.desde, hasta: params.hasta });
-            const lineas = data.lineas.filter((l) => (!params.tipo || params.tipo === 'todas' || (params.tipo === 'malla' ? l.tipo === 'malla' : l.tipo === 'solicitada'))
+            const lineas = data.lineas.filter((l) => esDelTipo(l, params.tipo)
                 && (!params.estados || params.estados.split(',').includes(l.estado)));
             setDetalles((d) => ({ ...d, [id]: { lineas } }));
         } catch (e) {
@@ -134,7 +135,7 @@ const TablaHx = ({ datos, error, onReintentar, params, agrupar, onAgrupar, conDi
                                             <tr key={l.clave}>
                                                 <td className="hx-dl">{fmtDia(l.fecha)}</td>
                                                 <td className="hx-dl">{l.hora_inicio && l.hora_fin ? `${String(l.hora_inicio).slice(0, 5)}–${String(l.hora_fin).slice(0, 5)}` : '—'}</td>
-                                                <td className="hx-dl">{l.estado === 'pendiente' && !l.tramos?.length ? <span className="hx-muted">Se clasifican al aprobarla</span> : <Tramos tramos={l.tipo === 'malla' || ['cumplida', 'parcial'].includes(l.estado) ? (l.pagados?.length ? l.pagados : l.tramos) : l.tramos} />}</td>
+                                                <td className="hx-dl">{l.estado === 'pendiente' && !l.tramos?.length ? <span className="hx-muted">Se clasifican al aprobarla</span> : <Tramos tramos={l.tipo === 'malla' || l.tipo === 'turno' || ['cumplida', 'parcial'].includes(l.estado) ? (l.pagados?.length ? l.pagados : l.tramos) : l.tramos} />}</td>
                                                 <td className="hx-dl"><BadgeEstado estado={l.estado} /></td>
                                                 <td className="hx-dl">{textoCumplimiento(l)}</td>
                                                 <td className="hx-dl hx-muted">{textoMarcacion(l)}</td>

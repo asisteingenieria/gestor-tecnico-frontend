@@ -1,19 +1,22 @@
 // Vista de horas extra (backend asistencia.md §170): rótulos, estados y formatos. Los % de pago NO van aquí: llegan del
 // servidor (cambian con la ley por fechas) y se muestran en el tooltip y la leyenda.
-import { Clock, CalendarClock, Check, CircleDashed, X, Ban, MinusCircle, Sun } from 'lucide-react';
+import { Clock, CalendarClock, Check, CircleDashed, X, Ban, MinusCircle, Sun, Moon } from 'lucide-react';
 
-// Las 5 clases, en este orden y con estos colores (horas-extra.css, .hx-c-<clase>).
+// Las 5 clases y la extra nocturna dominical o festiva (HEN-F, §173), en este orden y con estos colores (horas-extra.css, .hx-c-<clase>).
 export const CLASES = [
     { clase: 'recargo_nocturno', corto: 'RN', nombre: 'Recargo nocturno' },
     { clase: 'extras_diurnas', corto: 'HED', nombre: 'Extra diurna' },
     { clase: 'extras_nocturnas', corto: 'HEN', nombre: 'Extra nocturna' },
     { clase: 'dominicales_festivas', corto: 'D-F', nombre: 'Dominical / festivo' },
-    { clase: 'extras_dominicales_festivas', corto: 'HED-F', nombre: 'Extra dominical / festiva' }
+    { clase: 'extras_dominicales_festivas', corto: 'HED-F', nombre: 'Extra dominical / festiva' },
+    { clase: 'extras_nocturnas_dominicales_festivas', corto: 'HEN-F', nombre: 'Extra nocturna dominical / festiva' }
 ];
 export const CLASE = Object.fromEntries(CLASES.map((c) => [c.clase, c]));
 
 export const ESTADOS_HE = ['pendiente', 'por_cumplir', 'cumplida', 'parcial', 'no_cumplida', 'rechazada', 'cancelada'];
 export const ESTADOS_DOM = ['domingo_cumplido', 'domingo_no_cumplido'];
+// Recargo nocturno del turno ordinario (§173): el día con noche trabajada dentro del turno de la malla.
+export const ESTADOS_TURNO = ['turno_nocturno'];
 export const ESTADO = {
     pendiente: { label: 'Pendiente', icono: Clock },
     por_cumplir: { label: 'Por cumplir', icono: CalendarClock },
@@ -23,8 +26,20 @@ export const ESTADO = {
     rechazada: { label: 'Rechazada', icono: Ban },
     cancelada: { label: 'Cancelada', icono: MinusCircle },
     domingo_cumplido: { label: 'Domingo cumplido', icono: Sun },
-    domingo_no_cumplido: { label: 'Domingo no cumplido', icono: Sun }
+    domingo_no_cumplido: { label: 'Domingo no cumplido', icono: Sun },
+    turno_nocturno: { label: 'Recargo nocturno', icono: Moon }
 };
+
+// Tipo de la fila (filtro "Tipo" de la vista y del panel).
+export const TIPOS_HX = [['solicitadas', 'Solicitadas'], ['malla', 'Malla dom./fest.'], ['turno', 'Turno nocturno'], ['todas', 'Todas']];
+export const esDelTipo = (l, tipo) => !tipo || tipo === 'todas' || (tipo === 'solicitadas' ? l.tipo === 'solicitada' : l.tipo === tipo);
+
+/** Lunes ('YYYY-MM-DD') de la semana de una fecha. */
+export function lunesDe(fecha) {
+    const d = new Date(`${String(fecha).slice(0, 10)}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return d.toISOString().slice(0, 10);
+}
 
 export const AGRUPAR = [
     { id: 'campania', label: 'Campaña' },

@@ -12,7 +12,7 @@ import { escucharAsistencia } from '../../utils/socketAsistencia';
 import HorasExtra, { ModalSolicitud } from '../asistencia/HorasExtra';
 import HorasExtraExcelModal from '../asistencia/HorasExtraExcelModal';
 import SelectorVistaEquipo from '../asistencia/SelectorVistaEquipo';
-import { CLASES, ESTADO, ESTADOS_HE, ESTADOS_DOM, fmtNum, fmtPesos, fmtPct, fmtDia, nombrePeriodo, periodoActual, errorDe } from './formatoHx';
+import { CLASES, ESTADO, ESTADOS_HE, ESTADOS_DOM, ESTADOS_TURNO, TIPOS_HX, fmtNum, fmtPesos, fmtPct, fmtDia, nombrePeriodo, periodoActual, errorDe } from './formatoHx';
 import { MultiSelect, BotonMenu, ErrorBloque, Esqueleto } from './piezasHx';
 import GraficosHx from './GraficosHx';
 import TablaHx from './TablaHx';
@@ -171,7 +171,7 @@ const VistaHorasExtra = ({ tabInicial = 'resumen', vistaEquipo = false }) => {
         f.jefe ? { k: 'jefe', label: 'Jefe', valor: nombreDe(opciones.jefes, f.jefe) } : null,
         ...estadosSel.map((id) => ({ k: 'estados', id, label: 'Estado', valor: ESTADO[id]?.label || id })),
         ...lista(f.clases).map((id) => ({ k: 'clases', id, label: 'Clase', valor: CLASES.find((c) => c.clase === id)?.corto || id })),
-        f.tipo && f.tipo !== 'todas' ? { k: 'tipo', label: 'Tipo', valor: f.tipo === 'malla' ? 'Malla dom./fest.' : 'Solicitadas' } : null,
+        f.tipo && f.tipo !== 'todas' ? { k: 'tipo', label: 'Tipo', valor: (TIPOS_HX.find(([v]) => v === f.tipo) || [])[1] || f.tipo } : null,
         f.q ? { k: 'q', label: 'Buscar', valor: f.q } : null,
         f.costo_min || f.costo_max ? { k: ['costo_min', 'costo_max'], label: 'Costo', valor: `${f.costo_min ? fmtPesos(f.costo_min) : '0'} – ${f.costo_max ? fmtPesos(f.costo_max) : 'sin tope'}` } : null,
         f.sin_salario ? { k: 'sin_salario', label: 'Solo', valor: 'sin salario registrado' } : null
@@ -273,6 +273,11 @@ const VistaHorasExtra = ({ tabInicial = 'resumen', vistaEquipo = false }) => {
                 <span className="hx-estados-l">Domingos y festivos de malla</span>
                 {ESTADOS_DOM.map(chipEstado)}
             </>}
+            {!(f.tipo === 'solicitadas' || f.tipo === 'malla') && <>
+                <span className="hx-estados-sep" aria-hidden="true" />
+                <span className="hx-estados-l">Turno nocturno</span>
+                {ESTADOS_TURNO.map(chipEstado)}
+            </>}
         </div>
     );
 
@@ -298,13 +303,13 @@ const VistaHorasExtra = ({ tabInicial = 'resumen', vistaEquipo = false }) => {
                         opciones={opciones.jefes.map((j) => ({ ...j, detalle: j.roles.map((r) => ({ coordinador: 'coord.', jefe_area: 'jefe área', director: 'director' }[r])).join(' · ') }))} />
                 </>}
                 <MultiSelect id="hx-f-estado" etiqueta="Estado" todas="Todos" buscar={false} valor={estadosSel} onChange={(v) => poner({ estados: v })}
-                    opciones={[...ESTADOS_HE, ...ESTADOS_DOM].map((e) => ({ id: e, nombre: ESTADO[e].label, detalle: resumen?.por_estado?.[e]?.cantidad ?? '' }))} />
+                    opciones={[...ESTADOS_HE, ...ESTADOS_DOM, ...ESTADOS_TURNO].map((e) => ({ id: e, nombre: ESTADO[e].label, detalle: resumen?.por_estado?.[e]?.cantidad ?? '' }))} />
                 {!propio && <>
                     <MultiSelect id="hx-f-clase" etiqueta="Clase de hora" todas="Todas (RN, HED…)" buscar={false} valor={lista(f.clases)} onChange={(v) => poner({ clases: v })}
                         opciones={CLASES.map((c) => ({ id: c.clase, nombre: `${c.corto} · ${c.nombre}` }))} />
-                    <div className="hx-campo" style={{ gridColumn: 'span 2' }}><span id="hx-f-tipo">Tipo</span>
+                    <div className="hx-campo" style={{ gridColumn: 'span 3' }}><span id="hx-f-tipo">Tipo</span>
                         <div className="hx-seg" role="group" aria-labelledby="hx-f-tipo">
-                            {[['solicitadas', 'Solicitadas'], ['malla', 'Malla dom./fest.'], ['todas', 'Todas']].map(([v, t]) => (
+                            {TIPOS_HX.map(([v, t]) => (
                                 <button key={v} type="button" aria-pressed={(f.tipo || 'todas') === v} onClick={() => poner({ tipo: v === 'todas' ? '' : v })}>{t}</button>
                             ))}
                         </div>
