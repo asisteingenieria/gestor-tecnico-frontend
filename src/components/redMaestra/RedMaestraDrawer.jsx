@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { redMaestraService } from '../../services/api';
 import { formatearFecha } from '../../utils/fecha';
-import { hoyBogota } from './redMaestraUtils';
+import { hoyBogota, GESTION_RM_AYUDA } from './redMaestraUtils';
 import { X, Save, Plus, Edit3, Trash2, Loader2 } from 'lucide-react';
 
 /**
@@ -24,10 +24,10 @@ const fichaDe = (e) => ({
     estado_rm_id: e.estado_rm_id || ''
 });
 
-const SelectOpcion = ({ etiqueta, campo, valor, opciones, onChange }) => (
+const SelectOpcion = ({ etiqueta, campo, valor, opciones, onChange, disabled }) => (
     <div className="ai-field">
         <label className="ai-label">{etiqueta}</label>
-        <select className="ai-input" value={valor} onChange={(e) => onChange(e.target.value)}>
+        <select className="ai-input" value={valor} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
             <option value="">— Sin dato —</option>
             {opcionesDe(opciones, campo, valor).map((o) => (
                 <option key={o.id} value={o.id}>{o.valor}{o.activo ? '' : ' (desactivada)'}</option>
@@ -97,6 +97,8 @@ const RedMaestraDrawer = ({ empleadoId, opciones, onClose, onGuardado }) => {
     }, [onClose]);
 
     const cambiado = empleado && JSON.stringify(ficha) !== JSON.stringify(fichaDe(empleado));
+    // NUNCA / FRAUDE (§74.6): se consulta, pero solo se pueden corregir las novedades.
+    const bloqueado = empleado?.gestion_rm === 'no_gestionable';
 
     const guardarFicha = async () => {
         try {
@@ -184,6 +186,14 @@ const RedMaestraDrawer = ({ empleadoId, opciones, onClose, onGuardado }) => {
                         <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}><Loader2 size={24} className="animate-spin" /></div>
                     ) : empleado && (
                         <>
+                            {empleado.gestion_rm && (
+                                <div className={`ai-badge ${bloqueado ? 'ai-badge--warning' : 'ai-badge--info'}`}
+                                    style={{ height: 'auto', padding: '10px 14px', whiteSpace: 'normal', display: 'block' }}>
+                                    <strong>{bloqueado ? 'No se gestiona en la Red Maestra.' : 'Escalado a especialista.'}</strong>{' '}
+                                    {GESTION_RM_AYUDA[empleado.gestion_rm]}
+                                    {bloqueado && ' Si la observación fue un error, corrígela en Novedades.'}
+                                </div>
+                            )}
                             <section className="ai-panel">
                                 <div className="ai-panel-head"><h3 className="ai-panel-title">Del personal registrado</h3></div>
                                 <div className="ai-panel-body" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14 }}>
@@ -207,18 +217,18 @@ const RedMaestraDrawer = ({ empleadoId, opciones, onClose, onGuardado }) => {
                                         <div className="ai-row" style={{ gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
                                             <div className="ai-field" style={{ flex: '0 0 180px' }}>
                                                 <label className="ai-label">Retiro Red Maestra</label>
-                                                <input type="date" className="ai-input" value={fechaRm} min={empleado.fecha_ingreso || undefined} max={hoyBogota()}
+                                                <input type="date" className="ai-input" value={fechaRm} min={empleado.fecha_ingreso || undefined} max={hoyBogota()} disabled={bloqueado}
                                                     onChange={(e) => setFechaRm(e.target.value)} />
                                             </div>
                                             <button className="ai-btn ai-btn--secondary ai-btn--sm" onClick={guardarRetiroRm}
-                                                disabled={guardandoRm || fechaRm === (empleado.fecha_retiro_rm || '')}>
+                                                disabled={bloqueado || guardandoRm || fechaRm === (empleado.fecha_retiro_rm || '')}>
                                                 {guardandoRm ? 'Guardando…' : 'Guardar fecha'}
                                             </button>
                                         </div>
                                         <span className="ai-help">
                                             {empleado.fecha_retiro_rm
                                                 ? `Registrado${empleado.retiro_rm_registrado_por ? ` por ${empleado.retiro_rm_registrado_por}` : ''}`
-                                                : 'Pendiente: el jefe del agente lo registra desde su portal (Equipo → Retiros) o tú aquí.'}
+                                                : (bloqueado ? 'No se registra: no se gestiona en la Red Maestra.' : 'Pendiente: el jefe del agente lo registra desde su portal (Equipo → Retiros) o tú aquí.')}
                                         </span>
                                     </div>
                                 </section>
@@ -235,23 +245,23 @@ const RedMaestraDrawer = ({ empleadoId, opciones, onClose, onGuardado }) => {
                                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
                                         <div className="ai-field">
                                             <label className="ai-label">Sede RM</label>
-                                            <input className="ai-input" value={ficha.sede_rm} maxLength={120} placeholder="ASISTE ING"
+                                            <input className="ai-input" value={ficha.sede_rm} maxLength={120} placeholder="ASISTE ING" disabled={bloqueado}
                                                 onChange={(e) => setFicha({ ...ficha, sede_rm: e.target.value })} />
                                         </div>
                                         <div className="ai-field">
                                             <label className="ai-label">Campaña RM</label>
-                                            <input className="ai-input" value={ficha.campania_rm} maxLength={120} placeholder="T&T INBOUND"
+                                            <input className="ai-input" value={ficha.campania_rm} maxLength={120} placeholder="T&T INBOUND" disabled={bloqueado}
                                                 onChange={(e) => setFicha({ ...ficha, campania_rm: e.target.value })} />
                                         </div>
                                         <div className="ai-field">
                                             <label className="ai-label">Estado agente RM</label>
-                                            <input className="ai-input" value={ficha.estado_agente_rm} maxLength={40} placeholder="ACTIVO"
+                                            <input className="ai-input" value={ficha.estado_agente_rm} maxLength={40} placeholder="ACTIVO" disabled={bloqueado}
                                                 onChange={(e) => setFicha({ ...ficha, estado_agente_rm: e.target.value })} />
                                         </div>
                                     </div>
                                     <div className="ai-form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-                                        <SelectOpcion etiqueta="Cargo RM" campo="cargo_rm" valor={ficha.cargo_rm_id} opciones={opciones} onChange={(v) => setFicha({ ...ficha, cargo_rm_id: v })} />
-                                        <SelectOpcion etiqueta="Estado RM" campo="estado_rm" valor={ficha.estado_rm_id} opciones={opciones} onChange={(v) => setFicha({ ...ficha, estado_rm_id: v })} />
+                                        <SelectOpcion etiqueta="Cargo RM" campo="cargo_rm" valor={ficha.cargo_rm_id} opciones={opciones} disabled={bloqueado} onChange={(v) => setFicha({ ...ficha, cargo_rm_id: v })} />
+                                        <SelectOpcion etiqueta="Estado RM" campo="estado_rm" valor={ficha.estado_rm_id} opciones={opciones} disabled={bloqueado} onChange={(v) => setFicha({ ...ficha, estado_rm_id: v })} />
                                     </div>
                                     <div className="ai-field">
                                         <label className="ai-label">Novedades</label>
@@ -281,7 +291,7 @@ const RedMaestraDrawer = ({ empleadoId, opciones, onClose, onGuardado }) => {
                             <section className="ai-panel">
                                 <div className="ai-panel-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                     <h3 className="ai-panel-title">Requerimientos ({empleado.requerimientos.length})</h3>
-                                    {!reqForm && (
+                                    {!reqForm && !bloqueado && (
                                         <button className="ai-btn ai-btn--secondary ai-btn--sm" onClick={() => setReqForm({ ...REQ_VACIO })}>
                                             <Plus size={14} strokeWidth={1.75} /> Agregar
                                         </button>
@@ -338,7 +348,7 @@ const RedMaestraDrawer = ({ empleadoId, opciones, onClose, onGuardado }) => {
                                                     <button className="ai-btn ai-btn--danger ai-btn--sm" onClick={() => eliminarReq(q.id)}>Eliminar</button>
                                                     <button className="ai-btn ai-btn--ghost ai-btn--sm" onClick={() => setAEliminar(null)}>No</button>
                                                 </div>
-                                            ) : (
+                                            ) : !bloqueado && (
                                                 <div className="ai-row-actions">
                                                     <button className="ai-icon-btn" aria-label="Editar requerimiento" onClick={() => editarReq(q)}><Edit3 size={15} strokeWidth={1.75} /></button>
                                                     <button className="ai-icon-btn ai-icon-btn--danger" aria-label="Eliminar requerimiento" onClick={() => setAEliminar(q.id)}><Trash2 size={15} strokeWidth={1.75} /></button>

@@ -96,7 +96,7 @@ const RetirosRedMaestra = ({ onAbrir, version, onCambio }) => {
                 <div style={{ flexBasis: '100%', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <span style={{ font: '600 14px var(--font-sans)', color: 'var(--ink)' }}>Retiros de {mesEnCurso()}</span>
                     <span className="ai-help">· solo los que necesitan algo en la RM; los hechos y los de meses anteriores están en Bajas ·</span>
-                    {Object.entries(ACCIONES_RM).filter(([v]) => v === 'falta' || v === 'en_tramite').map(([v, a]) => (
+                    {Object.entries(ACCIONES_RM).filter(([v]) => v === 'falta' || v === 'en_tramite' || (['especialista', 'no_gestionable'].includes(v) && porAccion(v) > 0)).map(([v, a]) => (
                         <button key={v} type="button" onClick={() => setFAccion(fAccion === v ? '' : v)} aria-pressed={fAccion === v}
                             className={`ai-badge ${a.clase}`} style={{ cursor: 'pointer', border: fAccion === v ? '2px solid currentColor' : undefined }}>
                             {a.texto}: {porAccion(v)}
