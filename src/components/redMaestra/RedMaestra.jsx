@@ -6,8 +6,10 @@ import IngresosRedMaestra from './IngresosRedMaestra';
 import RetirosRedMaestra from './RetirosRedMaestra';
 import FechasJefesRedMaestra from './FechasJefesRedMaestra';
 import BajasRedMaestra from './BajasRedMaestra';
-import { plano } from './redMaestraUtils';
-import { Network, Search, Download, RefreshCw, UserCheck, UserX, HelpCircle, Clock, Headphones, Eye, AlertTriangle } from 'lucide-react';
+import AccionRM from './AccionRM';
+import CargueRedMaestraModal from './CargueRedMaestraModal';
+import { plano, GESTION_RM_AYUDA } from './redMaestraUtils';
+import { Network, Search, Download, Upload, RefreshCw, UserCheck, UserX, HelpCircle, Clock, Headphones, Eye, AlertTriangle } from 'lucide-react';
 
 /**
  * Red Maestra (RM) de Claro — solo el admin del Gestor (backend: claude/modulo recursoshumanos.md §52).
@@ -104,6 +106,7 @@ const RedMaestra = () => {
     const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
 
     const [abierto, setAbierto] = useState(null); // users_company_id del panel
+    const [mostrarCargue, setMostrarCargue] = useState(false); // actualización masiva con la plantilla RM (§74.7)
 
     const cargar = async ({ silencioso = false } = {}) => {
         try {
@@ -215,6 +218,10 @@ const RedMaestra = () => {
                     <div className="ai-row">
                         <button onClick={() => cargar({ silencioso: true })} className="ai-btn ai-btn--secondary" disabled={refrescando} title="Actualizar la lista">
                             <RefreshCw size={16} strokeWidth={1.75} className={refrescando ? 'animate-spin' : ''} />
+                        </button>
+                        <button onClick={() => setMostrarCargue(true)} className="ai-btn ai-btn--secondary"
+                            title="Actualiza la Red Maestra con la plantilla RM. El Excel de bajas se carga en la pestaña Bajas">
+                            <Upload size={16} strokeWidth={1.75} /> Actualizar desde Excel
                         </button>
                         <button onClick={descargar} className="ai-btn ai-btn--primary" disabled={descargando}>
                             <Download size={16} strokeWidth={1.75} /> {descargando ? 'Descargando…' : `Descargar Excel${fEstadoAgente ? ` (${ESTADOS_AGENTE[fEstadoAgente]})` : ''}`}
@@ -384,7 +391,12 @@ const RedMaestra = () => {
                                                         ? <span className={`ai-badge ${estadoAgente === 'ACTIVO' ? 'ai-badge--success' : 'ai-badge--neutral'}`}>{estadoAgente}</span>
                                                         : '—'}
                                                 </td>
-                                                <td><span className={`ai-badge ${est.clase}`}><span className="ai-dot" />{est.texto}</span></td>
+                                                <td>
+                                                    <span className={`ai-badge ${est.clase}`}><span className="ai-dot" />{est.texto}</span>
+                                                    {r.gestion_rm && (
+                                                        <div style={{ marginTop: 4 }}><AccionRM accion={r.gestion_rm} titulo={GESTION_RM_AYUDA[r.gestion_rm]} /></div>
+                                                    )}
+                                                </td>
                                                 <td className="ai-num">
                                                     {r.req_numero || (tieneReq ? 'Sin número' : '—')}
                                                     {tieneReq && (
@@ -434,6 +446,12 @@ const RedMaestra = () => {
                     opciones={opciones}
                     onClose={() => setAbierto(null)}
                     onGuardado={alGuardar}
+                />
+            )}
+            {mostrarCargue && (
+                <CargueRedMaestraModal
+                    onClose={() => setMostrarCargue(false)}
+                    onCargado={alGuardar}
                 />
             )}
         </div>

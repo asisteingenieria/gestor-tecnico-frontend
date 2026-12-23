@@ -3,8 +3,8 @@ import { redMaestraService } from '../../services/api';
 import Pagination from '../Pagination';
 import AccionRM from './AccionRM';
 import CargueBajasModal from './CargueBajasModal';
-import { ACCIONES_RM, fechaDMA, plano } from './redMaestraUtils';
-import { Archive, Loader2, Search, Upload, Eye, AlertTriangle, CheckCircle2, Clock, Database } from 'lucide-react';
+import { ACCIONES_RM, GESTION_RM_AYUDA, fechaDMA, plano } from './redMaestraUtils';
+import { Archive, Loader2, Search, Upload, Eye, AlertTriangle, CheckCircle2, Clock, Database, UserCog, Ban } from 'lucide-react';
 
 /**
  * Bajas de la Red Maestra (§74): el histórico de bajas de meses anteriores, al día según el último Excel de bajas
@@ -72,6 +72,8 @@ const BajasRedMaestra = ({ onAbrir, version }) => {
         en_tramite: datos.filas.filter((f) => f.accion_rm === 'en_tramite').length,
         hecha: datos.filas.filter((f) => f.accion_rm === 'hecha').length,
         historico: datos.filas.filter((f) => f.accion_rm === 'historico').length,
+        especialista: datos.filas.filter((f) => f.accion_rm === 'especialista').length,
+        no_gestionable: datos.filas.filter((f) => f.accion_rm === 'no_gestionable').length,
         gestor: datos.filas.filter((f) => f.origen === ORIGEN.GESTOR).length
     }), [datos.filas]);
 
@@ -115,6 +117,10 @@ const BajasRedMaestra = ({ onAbrir, version }) => {
                     activo={fAccion === 'hecha'} onClick={() => alternar(setFAccion, fAccion, 'hecha')} />
                 <Kpi icono={<Archive size={18} strokeWidth={1.75} />} etiqueta="Histórico sin ficha en RRHH" valor={kpis.historico}
                     activo={fAccion === 'historico'} onClick={() => alternar(setFAccion, fAccion, 'historico')} />
+                <Kpi icono={<UserCog size={18} strokeWidth={1.75} />} etiqueta="Pymes: escalado a especialista" valor={kpis.especialista}
+                    activo={fAccion === 'especialista'} onClick={() => alternar(setFAccion, fAccion, 'especialista')} />
+                <Kpi icono={<Ban size={18} strokeWidth={1.75} />} etiqueta="No se gestionan (NUNCA / FRAUDE)" valor={kpis.no_gestionable}
+                    activo={fAccion === 'no_gestionable'} onClick={() => alternar(setFAccion, fAccion, 'no_gestionable')} />
                 <Kpi icono={<Database size={18} strokeWidth={1.75} />} etiqueta="Retiros que no están en el Excel" valor={kpis.gestor}
                     color={kpis.gestor ? 'var(--danger)' : undefined}
                     activo={fOrigen === ORIGEN.GESTOR} onClick={() => alternar(setFOrigen, fOrigen, ORIGEN.GESTOR)} />
@@ -196,7 +202,7 @@ const BajasRedMaestra = ({ onAbrir, version }) => {
                                             {f.estado_rq || '—'}
                                             {f.observacion && <div className="ai-person-sub">{f.observacion}</div>}
                                         </td>
-                                        <td><AccionRM accion={f.accion_rm} titulo={f.accion_rm === 'historico' ? 'Sin ficha en RRHH: solo histórico, no se le agrega nada en la Red Maestra' : undefined} /></td>
+                                        <td><AccionRM accion={f.accion_rm} titulo={f.accion_rm === 'historico' ? 'Sin ficha en RRHH: solo histórico, no se le agrega nada en la Red Maestra' : GESTION_RM_AYUDA[f.accion_rm]} /></td>
                                         <td>
                                             {f.users_company_id ? (
                                                 <button className="ai-icon-btn" aria-label="Ver la Red Maestra del agente" title="Ver la Red Maestra del agente"
