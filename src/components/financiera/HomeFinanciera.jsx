@@ -33,7 +33,8 @@ const CLASES = {
     extras_diurnas: 'Extra diurna',
     extras_nocturnas: 'Extra nocturna',
     dominicales_festivas: 'Dominical / festivo',
-    extras_dominicales_festivas: 'Extra dominical / festiva'
+    extras_dominicales_festivas: 'Extra dominical / festiva',
+    extras_nocturnas_dominicales_festivas: 'Extra nocturna dominical / festiva'
 };
 
 const REFRESCO_MS = 2 * 60 * 1000;

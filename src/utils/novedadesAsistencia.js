@@ -68,7 +68,8 @@ const CLASE_HORA_EXTRA = {
     extras_diurnas: 'Extra diurna',
     extras_nocturnas: 'Extra nocturna',
     dominicales_festivas: 'Dominical / festivo 90 %',
-    extras_dominicales_festivas: 'Extra dominical / festiva 115 %'
+    extras_dominicales_festivas: 'Extra dominical / festiva 115 %',
+    extras_nocturnas_dominicales_festivas: 'Extra nocturna dominical / festiva 165 %'
 };
 
 /** 90 → "1 h 30 min"; 120 → "2 h"; 45 → "45 min". */

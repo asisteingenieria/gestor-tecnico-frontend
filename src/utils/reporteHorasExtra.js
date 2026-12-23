@@ -7,7 +7,8 @@ export const CLASES_HORAS = [
     { campo: 'extras_diurnas', label: 'Extras diurnas', corto: 'Ext. diurnas' },
     { campo: 'extras_nocturnas', label: 'Extras nocturnas', corto: 'Ext. noct.' },
     { campo: 'dominicales_festivas', label: 'Dominicales / festivas (90%)', corto: 'Dom./fest. 90%' },
-    { campo: 'extras_dominicales_festivas', label: 'Extras dominicales / festivas (115%)', corto: 'Ext. dom. 115%' }
+    { campo: 'extras_dominicales_festivas', label: 'Extras dominicales / festivas (115%)', corto: 'Ext. dom. 115%' },
+    { campo: 'extras_nocturnas_dominicales_festivas', label: 'Extra nocturna dominical / festiva (165%)', corto: 'Ext. noct. dom. 165%' }
 ];
 
 // Opciones de clase para cuando el jefe ajusta la clasificación al aprobar, o asigna una hora extra
