@@ -2,11 +2,12 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { redMaestraService } from '../../services/api';
 import { formatearFecha } from '../../utils/fecha';
 import { UserMinus, Loader2, Search, Check } from 'lucide-react';
-import { documentoRM, plano, hoyBogota, fechaDMA, mesEnCurso, ACCIONES_RM } from './redMaestraUtils';
+import { documentoRM, plano, hoyBogota, fechaDMA, ACCIONES_RM } from './redMaestraUtils';
 import AccionRM from './AccionRM';
 
 /**
- * Retirados de Claro del MES EN CURSO (§74; los de meses anteriores están en la pestaña Bajas) con su acción en la
+ * Retirados de Claro (agentes) que todavía no tienen el requerimiento de retiro FINALIZADA, de cualquier mes (§74.8):
+ * al finalizarse pasan a la pestaña Bajas. Antes (§74) eran solo los del mes en curso. Con su acción en la
  * Red Maestra (hecha / en trámite / falta, cruzando la RM del Gestor y el Excel de bajas) y la fecha de su retiro en
  * la RM, que registra el jefe autorizado desde su portal (Equipo → Retiros) o el admin aquí (solo T&T).
  * Backend: claude/modulo recursoshumanos.md §53 y §74, asistencia.md §59.
@@ -64,8 +65,8 @@ const RetirosRedMaestra = ({ onAbrir, version, onCambio }) => {
     const cargar = useCallback(async ({ silencioso = false } = {}) => {
         try {
             if (!silencioso) setLoading(true);
-            // Solo los retiros del mes en curso (§74).
-            const { data } = await redMaestraService.retiros({ mes: 'actual' });
+            // Los que no están finalizados, de cualquier mes (§74.8).
+            const { data } = await redMaestraService.retiros({ pendientes: 1 });
             setDatos(data.data || []);
             setError('');
         } catch (err) {
@@ -94,8 +95,8 @@ const RetirosRedMaestra = ({ onAbrir, version, onCambio }) => {
         <div className="ai-card">
             <div className="ai-toolbar" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
                 <div style={{ flexBasis: '100%', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <span style={{ font: '600 14px var(--font-sans)', color: 'var(--ink)' }}>Retiros de {mesEnCurso()}</span>
-                    <span className="ai-help">· solo los que necesitan algo en la RM; los hechos y los de meses anteriores están en Bajas ·</span>
+                    <span style={{ font: '600 14px var(--font-sans)', color: 'var(--ink)' }}>Retiros sin finalizar en la RM</span>
+                    <span className="ai-help">· pasan a Bajas cuando su requerimiento de retiro queda FINALIZADA ·</span>
                     {Object.entries(ACCIONES_RM).filter(([v]) => v === 'falta' || v === 'en_tramite' || (['especialista', 'no_gestionable'].includes(v) && porAccion(v) > 0)).map(([v, a]) => (
                         <button key={v} type="button" onClick={() => setFAccion(fAccion === v ? '' : v)} aria-pressed={fAccion === v}
                             className={`ai-badge ${a.clase}`} style={{ cursor: 'pointer', border: fAccion === v ? '2px solid currentColor' : undefined }}>
@@ -127,7 +128,7 @@ const RetirosRedMaestra = ({ onAbrir, version, onCambio }) => {
                 <div style={{ textAlign: 'center', padding: '48px 16px' }}>
                     <UserMinus size={40} strokeWidth={1.5} style={{ color: 'var(--ink-subtle)', margin: '0 auto 12px' }} />
                     <p style={{ font: '600 14px var(--font-sans)', color: 'var(--ink)' }}>
-                        {soloPendientes || fAccion ? 'No hay retiros del mes que coincidan con los filtros' : 'No hay retiros de este mes pendientes en la Red Maestra'}
+                        {soloPendientes || fAccion ? 'No hay retiros que coincidan con los filtros' : 'No hay retiros sin finalizar en la Red Maestra'}
                     </p>
                 </div>
             ) : (

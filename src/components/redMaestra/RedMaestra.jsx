@@ -118,7 +118,8 @@ const RedMaestra = () => {
             setOpciones(ops.data.data || []);
             // La alerta es por retiros de AGENTES de Claro del mes en curso sin acción en la RM (§74); los de meses
             // anteriores se ven en Bajas.
-            setRetirosPendientes((retiros.data.data || []).filter((r) => r.mes_en_curso && r.accion_rm === 'falta' && r.tipo_personal === 'agente').length);
+            // Desde §74.8: los retiros sin finalizar de cualquier mes, como la pestaña Retiros.
+            setRetirosPendientes((retiros.data.data || []).filter((r) => !r.finalizado && r.accion_rm === 'falta' && r.tipo_personal === 'agente').length);
             setIngresosPendientes((ingresos.data.data || []).filter((r) => r.accion_rm === 'falta').length);
             setFechasDeJefes((retiros.data.data || []).filter((r) => r.registrado_por_jefe).length);
             setVersion((v) => v + 1);
@@ -245,7 +246,7 @@ const RedMaestra = () => {
                         Nuevos ingresos {ingresosPendientes > 0 && <span className="ai-count is-alert" title="Agentes vigentes sin acción de ingreso en la Red Maestra">{ingresosPendientes}</span>}
                     </button>
                     <button type="button" role="tab" className={`ai-tab${pestana === PESTANAS.RETIROS ? ' is-active' : ''}`} onClick={() => setPestana(PESTANAS.RETIROS)}>
-                        Retiros {retirosPendientes > 0 && <span className="ai-count is-alert" title="Retiros del mes sin acción en la Red Maestra">{retirosPendientes}</span>}
+                        Retiros {retirosPendientes > 0 && <span className="ai-count is-alert" title="Retiros sin acción en la Red Maestra">{retirosPendientes}</span>}
                     </button>
                     <button type="button" role="tab" className={`ai-tab${pestana === PESTANAS.BAJAS ? ' is-active' : ''}`} onClick={() => setPestana(PESTANAS.BAJAS)}>
                         Bajas
@@ -288,7 +289,7 @@ const RedMaestra = () => {
                     <div role="alert" className="ai-row" style={{ gap: 10, padding: '10px 14px', borderRadius: 10, background: 'var(--danger-soft, #fdecec)', color: 'var(--danger)', border: '1px solid var(--danger)' }}>
                         <AlertTriangle size={18} strokeWidth={1.75} />
                         <span style={{ flex: 1, fontSize: 13 }}>
-                            {retirosPendientes === 1 ? 'Hay 1 agente de Claro retirado este mes' : `Hay ${retirosPendientes} agentes de Claro retirados este mes`} sin acción en la Red Maestra (sin requerimiento de retiro ni INACTIVO RM).
+                            {retirosPendientes === 1 ? 'Hay 1 agente de Claro retirado' : `Hay ${retirosPendientes} agentes de Claro retirados`} sin acción en la Red Maestra (sin requerimiento de retiro).
                         </span>
                         <button type="button" className="ai-btn ai-btn--secondary ai-btn--sm" onClick={() => setPestana(PESTANAS.RETIROS)}>Ver retiros</button>
                     </div>
