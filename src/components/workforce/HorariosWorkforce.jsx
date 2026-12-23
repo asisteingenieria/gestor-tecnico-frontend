@@ -111,6 +111,9 @@ const HorariosWorkforce = () => {
     const [centroMalla, setCentroMalla] = useState('');
     const [personasMalla, setPersonasMalla] = useState({ cargando: false, lista: [], error: null });
     const [modalExcel, setModalExcel] = useState(false);
+    // Malla de todas las campañas (§175): la misma plantilla de "Cargar malla", con todo el personal vigente.
+    const [modalMallaTodas, setModalMallaTodas] = useState(false);
+    const [mallaTodas, setMallaTodas] = useState({ desde: '', hasta: '' });
     // Sin horario (§70): filtro de la grilla y vista de todas las campañas con quién no tiene horario.
     const [soloSinHorario, setSoloSinHorario] = useState(false);
     const [modalSin, setModalSin] = useState(false);
@@ -394,6 +397,27 @@ const HorariosWorkforce = () => {
         }
     };
 
+    const abrirMallaTodas = () => {
+        const desde = dias[0] < desdeMinimo ? desdeMinimo : dias[0];
+        setMallaTodas({ desde, hasta: dias[6] < desde ? desde : dias[6] });
+        setErrorModal(null);
+        setModalMallaTodas(true);
+    };
+    const descargarMallaTodas = async (ev) => {
+        ev.preventDefault();
+        setDescargando(true);
+        setErrorModal(null);
+        try {
+            const respuesta = await workforceHorarioService.descargarPlantillaMalla({ desde: mallaTodas.desde, hasta: mallaTodas.hasta });
+            guardarRespuesta(respuesta, `malla_todas_las_campanias_${mallaTodas.desde}_a_${mallaTodas.hasta}.xlsx`);
+            setModalMallaTodas(false);
+        } catch (err) {
+            setErrorModal(await mensajeDeErrorBlob(err, 'No se pudo descargar la malla de todas las campañas'));
+        } finally {
+            setDescargando(false);
+        }
+    };
+
     return (
         <div className="ai-scope">
             <div className="ai-content">
@@ -403,6 +427,9 @@ const HorariosWorkforce = () => {
                     </button>
                     <button type="button" className="ai-monitor-btn" onClick={abrirExcel} disabled={!campaniaId}>
                         <Download size={15} strokeWidth={2} /> Descargar Excel
+                    </button>
+                    <button type="button" className="ai-monitor-btn" onClick={abrirMallaTodas} disabled={!campanias.length}>
+                        <Download size={15} strokeWidth={2} /> Mallas de todas las campañas
                     </button>
                     <button type="button" className="ai-monitor-btn" onClick={abrirMalla} disabled={!campaniaId}>
                         <FileSpreadsheet size={15} strokeWidth={2} /> Cargar malla (Excel)
@@ -687,6 +714,42 @@ const HorariosWorkforce = () => {
                                 </div>
                                 <div className="ai-modal-foot">
                                     <button type="button" className="ai-btn ai-btn--secondary" onClick={() => setModalExcel(false)} disabled={descargando}>Cancelar</button>
+                                    <button type="submit" className="ai-btn ai-btn--primary" disabled={descargando}>
+                                        {descargando ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} {descargando ? 'Generando…' : 'Descargar'}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )}
+
+                {modalMallaTodas && (
+                    <div className="ai-overlay" onClick={() => !descargando && setModalMallaTodas(false)}>
+                        <div className="ai-modal ai-modal--sm" onClick={(ev) => ev.stopPropagation()}>
+                            <div className="ai-modal-head">
+                                <span className="ai-modal-icon"><FileSpreadsheet size={20} strokeWidth={1.75} /></span>
+                                <div>
+                                    <h3 className="ai-modal-title">Mallas de todas las campañas</h3>
+                                    <p className="ai-modal-sub">La plantilla de la malla con todo el personal vigente de todas las campañas y los turnos que ya tienen. Se puede filtrar por centro de costo en Excel y volver a cargar con "Cargar malla". Máximo {MAX_DIAS_ATRAS} días, desde hace {MAX_DIAS_ATRAS} días.</p>
+                                </div>
+                                <button type="button" className="ai-icon-btn" onClick={() => setModalMallaTodas(false)} disabled={descargando} aria-label="Cerrar"><X size={18} strokeWidth={1.75} /></button>
+                            </div>
+                            <form onSubmit={descargarMallaTodas}>
+                                <div className="ai-modal-body ai-stack">
+                                    <div className="ai-form-grid">
+                                        <div className="ai-field">
+                                            <label className="ai-label">Desde <em>*</em></label>
+                                            <input type="date" required className="ai-input" value={mallaTodas.desde} min={desdeMinimo} onChange={(e) => setMallaTodas({ ...mallaTodas, desde: e.target.value })} />
+                                        </div>
+                                        <div className="ai-field">
+                                            <label className="ai-label">Hasta <em>*</em></label>
+                                            <input type="date" required className="ai-input" value={mallaTodas.hasta} min={mallaTodas.desde || desdeMinimo} max={mallaTodas.desde ? sumarDias(mallaTodas.desde, MAX_DIAS_ATRAS - 1) : undefined} onChange={(e) => setMallaTodas({ ...mallaTodas, hasta: e.target.value })} />
+                                        </div>
+                                    </div>
+                                    {errorModal && <p style={{ color: 'var(--danger)', fontSize: 13 }}>{errorModal}</p>}
+                                </div>
+                                <div className="ai-modal-foot">
+                                    <button type="button" className="ai-btn ai-btn--secondary" onClick={() => setModalMallaTodas(false)} disabled={descargando}>Cancelar</button>
                                     <button type="submit" className="ai-btn ai-btn--primary" disabled={descargando}>
                                         {descargando ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} {descargando ? 'Generando…' : 'Descargar'}
                                     </button>
