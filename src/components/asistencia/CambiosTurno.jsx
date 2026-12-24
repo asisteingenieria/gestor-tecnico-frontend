@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarClock, CalendarOff, ArrowLeftRight, Check, X, Plus, Search, ArrowRight, Clock3, CheckCircle2, XCircle, Inbox, Send, ListChecks, Download, Loader2, Building2 } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarClock, CalendarOff, ArrowLeftRight, Check, X, Plus, Search, ArrowRight, Clock3, CheckCircle2, XCircle, Inbox, Send, ListChecks, Download, Loader2, Building2, Users } from 'lucide-react';
 import { guardarRespuesta, mensajeDeErrorBlob } from '../../utils/descargaExcel';
 import { cambioTurnoService, asistenciaService } from '../../services/api';
 import { escucharAsistencia } from '../../utils/socketAsistencia';
@@ -16,6 +16,7 @@ import { normalizarNombre } from '../../utils/catalogosRRHH';
 // - quien pide: solo el coordinador, por su gente directa y por cualquiera de su centro de costo (backend §101); ve "Mis solicitudes". El agente no pide;
 // - quien aprueba: el jefe de operaciones que gestiona al empleado; no pide.
 //   "Por aprobar": aprueba —el horario se reemplaza solo; el libre deja el día como libre— o rechaza con motivo;
+// - el director (backend §176): ve toda la traza de su árbol en "Todo mi equipo" y lo que registra queda aprobado;
 // - financiera (`financiera`): todas las solicitudes y su estado, solo lectura, con descarga en Excel. Workforce
 //   (recursoshumanos §65) entra por esta misma vista.
 // Cada tarjeta lleva la traza: cuándo se envió y cuándo y quién la resolvió. Se recarga sola con el aviso
@@ -150,7 +151,7 @@ const SelectorEmpleado = ({ empleados, valor, onCambiar, etiqueta, placeholder }
                         </div>
                         <div style={{ fontSize: 12, marginTop: 2 }}>
                             {seleccionado.autoaprobada
-                                ? <span style={{ color: 'var(--success)' }}>La gestionas tú: queda aprobada al enviarla y el horario cambia de una vez</span>
+                                ? <span style={{ color: 'var(--success)' }}>{seleccionado.jefe ? `La gestiona ${nombrePropio(seleccionado.jefe)}, pero la registras tú` : 'La gestionas tú'}: queda aprobada al enviarla y el horario cambia de una vez</span>
                                 : seleccionado.gestor_id
                                 ? <>La solicitud le llega a <strong>{nombrePropio(seleccionado.gestor)}</strong></>
                                 : <span style={{ color: 'var(--danger)' }}>No hay en RRHH un jefe que apruebe esta solicitud: pide que lo asignen en la ficha</span>}
@@ -254,7 +255,7 @@ const SelectorVarios = ({ empleados, valor, onCambiar }) => {
             {valor.length > 0 && (
                 <p className="ai-help" style={{ margin: '6px 0 0' }}>
                     {aprobadores.length > 0 && <>Le llega a <strong>{aprobadores.join(', ')}</strong> para aprobar. </>}
-                    {propias > 0 && <span style={{ color: 'var(--success)' }}>{propias === elegidos.length ? 'Las gestionas tú: quedan aprobadas al enviarlas. ' : `${propias} las gestionas tú y quedan aprobadas. `}</span>}
+                    {propias > 0 && <span style={{ color: 'var(--success)' }}>{propias === elegidos.length ? 'Quedan aprobadas al enviarlas y los horarios cambian de una vez. ' : `${propias} quedan aprobadas al enviarlas. `}</span>}
                     {sinJefe.length > 0 && <span style={{ color: 'var(--danger)' }}>{sinJefe.map((e) => nombrePropio(e.nombre)).join(', ')} no {sinJefe.length === 1 ? 'tiene' : 'tienen'} en RRHH un jefe que apruebe: quítalos o pide que lo asignen.</span>}
                 </p>
             )}
@@ -643,6 +644,8 @@ const CambiosTurno = ({ financiera = false }) => {
     const [centro, setCentro] = useState([]);
     const [verCentro, setVerCentro] = useState(false);
     const [coordinador, setCoordinador] = useState('');
+    // Director (§176): todas las novedades de su árbol, las pidiera y aprobara quien fuera. Solo consulta.
+    const [arbol, setArbol] = useState([]);
     const [filtro, setFiltro] = useState(financiera ? '' : 'pendiente');
     const [busqueda, setBusqueda] = useState('');
     const [tipo, setTipo] = useState('');
@@ -666,6 +669,7 @@ const CambiosTurno = ({ financiera = false }) => {
         }
     };
 
+    const tabElegida = useRef(false);
     const cargar = useCallback(async () => {
         try {
             if (financiera) {
@@ -676,19 +680,27 @@ const CambiosTurno = ({ financiera = false }) => {
             const { data: p } = await cambioTurnoService.getPermisos();
             setPermisos(p);
             const aprueba = p.puede_aprobar || p.puede_aprobar_novedades;
-            setTab((t) => t || (aprueba ? 'bandeja' : 'mias'));
             // ver_campania = coordinador con centro de costo (§101): ve las de su centro.
             const pe = await asistenciaService.getPermisosEquipo().then((r) => r.data).catch(() => ({}));
             const conCentro = Boolean(pe.ver_campania);
-            const [b, m, c] = await Promise.all([
+            const [b, m, c, a] = await Promise.all([
                 aprueba ? cambioTurnoService.getBandeja() : Promise.resolve({ data: [] }),
                 p.puede_solicitar ? cambioTurnoService.getMias() : Promise.resolve({ data: [] }),
-                conCentro ? cambioTurnoService.getDelCentro() : Promise.resolve({ data: [] })
+                conCentro ? cambioTurnoService.getDelCentro() : Promise.resolve({ data: [] }),
+                p.ver_arbol ? cambioTurnoService.getDelArbol() : Promise.resolve({ data: [] })
             ]);
             setBandeja(b.data);
             setMias(m.data);
             setCentro(c.data);
             setVerCentro(conCentro);
+            setArbol(a.data);
+            // El director sin nada por aprobar entra directo a la traza de su equipo, en todos los estados.
+            const directoAlArbol = p.ver_arbol && !b.data.some((s) => s.estado === 'pendiente');
+            if (!tabElegida.current) {
+                tabElegida.current = true;
+                setTab(directoAlArbol ? 'arbol' : aprueba ? 'bandeja' : 'mias');
+                if (directoAlArbol) setFiltro('');
+            }
         } catch (err) {
             setMensaje(err.response?.data?.message || 'No se pudieron cargar las solicitudes');
         } finally {
@@ -699,13 +711,18 @@ const CambiosTurno = ({ financiera = false }) => {
     useEffect(() => { cargar(); }, [cargar]);
     useEffect(() => escucharAsistencia('asistencia:notificacion', cargar), [cargar]);
 
-    // En "Mi centro de costo", el filtro por coordinador va antes de los mosaicos para que cuenten lo de ese coordinador.
+    // En "Mi centro de costo" y "Todo mi equipo", el filtro por coordinador va antes de los mosaicos para que cuenten lo de ese coordinador.
     const fuente = useMemo(() => {
-        if (tab === 'centro') return centro.filter((s) => !coordinador || s.solicitante === coordinador);
+        if (tab === 'centro' || tab === 'arbol') return (tab === 'centro' ? centro : arbol).filter((s) => !coordinador || s.solicitante === coordinador);
         return tab === 'bandeja' ? bandeja : tab === 'mias' ? mias : todas;
-    }, [tab, centro, coordinador, bandeja, mias, todas]);
-    const coordinadores = useMemo(() => [...new Set(centro.map((s) => s.solicitante).filter(Boolean))]
-        .sort((a, b) => a.localeCompare(b, 'es')), [centro]);
+    }, [tab, centro, arbol, coordinador, bandeja, mias, todas]);
+    const coordinadores = useMemo(() => [...new Set((tab === 'arbol' ? arbol : centro).map((s) => s.solicitante).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'es')), [tab, arbol, centro]);
+    const elegirTab = (id) => {
+        setTab(id);
+        setCoordinador('');
+        if (id === 'arbol') setFiltro('');
+    };
     const visibles = useMemo(() => {
         const q = normalizarNombre(busqueda);
         return fuente.filter((s) => (!filtro || s.estado === filtro) && (!tipo || s.tipo === tipo) && (!q || [s.solicitante, s.aprobador, ...s.dias.map((d) => d.empleado)]
@@ -744,7 +761,8 @@ const CambiosTurno = ({ financiera = false }) => {
     const tabs = [
         ...(permisos?.puede_aprobar || permisos?.puede_aprobar_novedades ? [{ id: 'bandeja', label: 'Por aprobar', icono: Inbox, count: bandeja.filter((s) => s.estado === 'pendiente').length }] : []),
         ...(permisos?.puede_solicitar ? [{ id: 'mias', label: 'Mis solicitudes', icono: Send, count: mias.filter((s) => s.estado === 'pendiente').length }] : []),
-        ...(verCentro ? [{ id: 'centro', label: 'Mi centro de costo', icono: Building2, count: centro.filter((s) => s.estado === 'pendiente').length }] : [])
+        ...(verCentro ? [{ id: 'centro', label: 'Mi centro de costo', icono: Building2, count: centro.filter((s) => s.estado === 'pendiente').length }] : []),
+        ...(permisos?.ver_arbol ? [{ id: 'arbol', label: 'Todo mi equipo', icono: Users, count: arbol.length }] : [])
     ];
     const cuenta = (e) => fuente.filter((s) => s.estado === e).length;
     const filtrarEstado = (e) => setFiltro((actual) => (actual === e ? '' : e));
@@ -756,7 +774,7 @@ const CambiosTurno = ({ financiera = false }) => {
                 titulo="Novedades de asistencia"
                 subtitulo={financiera
                     ? 'Cambios de turno y libres: quién los pidió, cuándo y la respuesta de su jefe'
-                    : 'Cambio de turno y libre · los pide el coordinador y los aprueba el jefe de operaciones; los que sube el jefe quedan aprobados'}
+                    : 'Cambio de turno y libre · los pide el coordinador y los aprueba el jefe de operaciones; los que sube el jefe o el director quedan aprobados'}
             >
                 {financiera && (
                     <button type="button" className="ai-monitor-btn" onClick={descargarExcel} disabled={descargando}
@@ -797,9 +815,9 @@ const CambiosTurno = ({ financiera = false }) => {
                             <option value="">Todos los tipos</option>
                             {Object.entries(TIPO_LABEL).map(([valor, texto]) => <option key={valor} value={valor}>{texto}</option>)}
                         </select>
-                        {tab === 'centro' && (
-                            <select className="ai-input ai-monitor-select" value={coordinador} onChange={(e) => setCoordinador(e.target.value)} aria-label="Coordinador que la pidió">
-                                <option value="">Todos los coordinadores ({coordinadores.length})</option>
+                        {(tab === 'centro' || tab === 'arbol') && (
+                            <select className="ai-input ai-monitor-select" value={coordinador} onChange={(e) => setCoordinador(e.target.value)} aria-label="Quién la pidió">
+                                <option value="">{tab === 'arbol' ? 'Pedidas por todos' : 'Todos los coordinadores'} ({coordinadores.length})</option>
                                 {coordinadores.map((c) => <option key={c} value={c}>Pedidas por {nombrePropio(c)}</option>)}
                             </select>
                         )}
@@ -807,8 +825,8 @@ const CambiosTurno = ({ financiera = false }) => {
                             <div className="ai-seg" role="tablist" aria-label="Bandeja">
                                 {tabs.map((t) => (
                                     <span key={t.id} role="tab" tabIndex={0} aria-selected={tab === t.id} className={tab === t.id ? 'is-active' : ''}
-                                        style={{ cursor: 'pointer' }} onClick={() => setTab(t.id)}
-                                        onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') setTab(t.id); }}>
+                                        style={{ cursor: 'pointer' }} onClick={() => elegirTab(t.id)}
+                                        onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') elegirTab(t.id); }}>
                                         <t.icono size={14} strokeWidth={1.9} /> {t.label} <span className="ai-count">{t.count}</span>
                                     </span>
                                 ))}

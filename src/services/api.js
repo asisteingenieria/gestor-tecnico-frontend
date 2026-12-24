@@ -474,6 +474,8 @@ export const cambioTurnoService = {
     getMias: () => api.get('/asistencia/cambios-turno/mias'),
     // Las de su centro de costo, solo consulta (§147).
     getDelCentro: () => api.get('/asistencia/cambios-turno/centro'),
+    // Toda la traza del árbol del director, solo consulta (§176).
+    getDelArbol: () => api.get('/asistencia/cambios-turno/arbol'),
     getBandeja: (params = {}) => api.get('/asistencia/cambios-turno/bandeja', { params }),
     aprobar: (id, data = {}) => api.put(`/asistencia/cambios-turno/${id}/aprobar`, data),
     aprobarVarias: (ids, comentario) => api.put('/asistencia/cambios-turno/aprobar-varias', { ids, comentario }, { timeout: 180000 }),
