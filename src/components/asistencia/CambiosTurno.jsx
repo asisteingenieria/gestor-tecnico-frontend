@@ -16,7 +16,7 @@ import { normalizarNombre } from '../../utils/catalogosRRHH';
 // - quien pide: solo el coordinador, por su gente directa y por cualquiera de su centro de costo (backend §101); ve "Mis solicitudes". El agente no pide;
 // - quien aprueba: el jefe de operaciones que gestiona al empleado; no pide.
 //   "Por aprobar": aprueba —el horario se reemplaza solo; el libre deja el día como libre— o rechaza con motivo;
-// - el director (backend §176): ve toda la traza de su árbol en "Todo mi equipo" y lo que registra queda aprobado;
+// - el director (backend §176): ve toda la traza de su árbol en "Todo mi equipo", aprueba o rechaza ahí las pendientes de sus jefes (§177) y lo que registra queda aprobado;
 // - financiera (`financiera`): todas las solicitudes y su estado, solo lectura, con descarga en Excel. Workforce
 //   (recursoshumanos §65) entra por esta misma vista.
 // Cada tarjeta lleva la traza: cuándo se envió y cuándo y quién la resolvió. Se recarga sola con el aviso
@@ -644,7 +644,8 @@ const CambiosTurno = ({ financiera = false }) => {
     const [centro, setCentro] = useState([]);
     const [verCentro, setVerCentro] = useState(false);
     const [coordinador, setCoordinador] = useState('');
-    // Director (§176): todas las novedades de su árbol, las pidiera y aprobara quien fuera. Solo consulta.
+    // Director (§176): todas las novedades de su árbol, las pidiera y aprobara quien fuera. Las pendientes de sus jefes
+    // también las aprueba o rechaza él (`puede_resolver`, §177).
     const [arbol, setArbol] = useState([]);
     const [filtro, setFiltro] = useState(financiera ? '' : 'pendiente');
     const [busqueda, setBusqueda] = useState('');
@@ -730,7 +731,8 @@ const CambiosTurno = ({ financiera = false }) => {
     }, [fuente, filtro, tipo, busqueda]);
 
     // Aprobar todas las pendientes que el jefe tiene en pantalla (§144), con confirmación.
-    const pendientesVisibles = tab === 'bandeja' ? visibles.filter((s) => s.estado === 'pendiente') : [];
+    const pendientesVisibles = tab === 'bandeja' ? visibles.filter((s) => s.estado === 'pendiente')
+        : tab === 'arbol' ? visibles.filter((s) => s.puede_resolver) : [];
     const [confirmarTodas, setConfirmarTodas] = useState(false);
     const [aprobandoTodas, setAprobandoTodas] = useState(false);
     useEffect(() => { setConfirmarTodas(false); }, [tab, filtro, tipo, busqueda]);
@@ -838,7 +840,7 @@ const CambiosTurno = ({ financiera = false }) => {
                         <div className="ai-row" style={{ gap: 8, justifyContent: 'flex-end', marginBottom: 10 }}>
                             {confirmarTodas ? (
                                 <>
-                                    <span style={{ fontSize: 13 }}>¿Aprobar las {pendientesVisibles.length} solicitudes pendientes que ves? Sus horarios cambian de una vez.</span>
+                                    <span style={{ fontSize: 13 }}>¿Aprobar las {pendientesVisibles.length} solicitudes pendientes que ves{tab === 'arbol' ? ', aunque le lleguen a otro jefe' : ''}? Sus horarios cambian de una vez.</span>
                                     <button type="button" className="ai-btn ai-btn--sm ai-btn--secondary" onClick={() => setConfirmarTodas(false)} disabled={aprobandoTodas}>Cancelar</button>
                                     <button type="button" className="ai-btn ai-btn--sm ai-btn--primary" onClick={aprobarTodas} disabled={aprobandoTodas}>
                                         {aprobandoTodas ? 'Aprobando…' : 'Sí, aprobar todas'}
@@ -856,7 +858,7 @@ const CambiosTurno = ({ financiera = false }) => {
                     ) : (
                         <div>
                             {visibles.map((s) => (
-                                <TarjetaSolicitud key={s.idsolicitud_cambio_turno} s={s} conAcciones={tab === 'bandeja'} onResuelta={resuelta} onError={(m) => { setAviso(null); setMensaje(m); }} />
+                                <TarjetaSolicitud key={s.idsolicitud_cambio_turno} s={s} conAcciones={tab === 'bandeja' || (tab === 'arbol' && Boolean(s.puede_resolver))} onResuelta={resuelta} onError={(m) => { setAviso(null); setMensaje(m); }} />
                             ))}
                         </div>
                     )}
