@@ -79,7 +79,7 @@ function claveCentro(id) { return id == null ? SIN_CENTRO : String(id); }
 function OpcionesPlantilla({ plantillas, centro }) {
     const opcion = (p, conCentro = false) => (
         <option key={p.idhorario_plantilla} value={p.idhorario_plantilla}>
-            {p.nombre}{conCentro && p.centro_costo ? ` (${p.centro_costo})` : ''} · {hhmm(p.hora_entrada)}–{hhmm(p.hora_salida)}
+            {p.nombre}{conCentro && p.centro_costo ? ` (${p.centro_costo})` : ''}{p.dueno ? ` · de ${nombrePropio(p.dueno)}` : ''} · {hhmm(p.hora_entrada)}–{hhmm(p.hora_salida)}
         </option>
     );
     if (!centro || centro === SIN_CENTRO) return plantillas.map((p) => opcion(p, true));
@@ -196,9 +196,10 @@ const GestionHorarios = ({ vistaEquipo = false }) => {
                 asistenciaService.getEquipo(vistaEquipo ? {} : paramsAlcance(alcance))
             ]);
             setPlantillas(rPlantillas.data);
-            // /equipo trae todo el árbol del director (§51); horarios solo asigna a su gente directa. El coordinador
+            // /equipo trae todo el árbol del director (§51); horarios solo asigna a quien gestiona:
+            // su gente y, el director, también la de sus jefes (`gestiona`, §178). El coordinador
             // ve a todos los de su vista de Equipo.
-            setEquipo(vistaEquipo ? rEquipo.data : rEquipo.data.filter((e) => e.directo !== false));
+            setEquipo(vistaEquipo ? rEquipo.data : rEquipo.data.filter((e) => (e.gestiona ?? e.directo) !== false));
             await cargarSemana(semanaInicio);
         } catch (err) {
             setMensaje({ tipo: 'error', texto: err.response?.data?.message || 'No se pudo cargar la información' });
@@ -647,6 +648,8 @@ const GestionHorarios = ({ vistaEquipo = false }) => {
                                         )}
                                     </div>
                                     {!soloLectura && <span style={{ alignSelf: 'flex-start' }}><Pastilla color={p.centro_costo ? TONO.info : TONO.suave}>{p.centro_costo || 'General'}</Pastilla></span>}
+                                    {/* Plantilla de uno de sus jefes, que el director también usa (§178). */}
+                                    {!soloLectura && p.dueno && <span className="ai-muted" style={{ fontSize: 12 }}>De {nombrePropio(p.dueno)}</span>}
                                     <span className="ai-muted" style={{ fontSize: 13 }}>{hhmm(p.hora_entrada)} – {hhmm(p.hora_salida)}{cruza ? ' (cruza medianoche)' : ''}</span>
                                     <div className="ai-shift-bar">
                                         <span style={{ left: `${(entradaMin / 1440) * 100}%`, width: `${(anchoMin / 1440) * 100}%`, background: c.ink }} />

@@ -103,14 +103,14 @@ const Kpi = ({ label, valor, tono }) => (
 // Textos del jefe (su equipo directo). Workforce (recursoshumanos §67) pasa los suyos: la plantilla sale de la campaña
 // y el centro de costo que eligió y la malla cubre a cualquier empleado vigente.
 const TEXTOS_JEFE = {
-    subtitulo: 'El Excel de la malla tal como lo exportas. Se aplica de hoy en adelante, solo a tu equipo directo, y reemplaza el turno que ya tuvieran esos días.',
+    subtitulo: 'El Excel de la malla tal como lo exportas. Se aplica de hoy en adelante, solo a la gente que gestionas, y reemplaza el turno que ya tuvieran esos días.',
     paso1: '1. Descarga la plantilla de tu equipo',
-    paso1Detalle: 'Trae la cédula, el nombre, el cargo y el centro de costo de cada persona de tu equipo directo, una fila por día.',
+    paso1Detalle: 'Trae la cédula, el nombre, el cargo y el centro de costo de cada persona que gestionas, una fila por día.',
     equipo: 'Tu equipo',
     deEquipo: 'de tu equipo',
-    sinDias: 'Ninguna persona de tu equipo directo tiene días de hoy en adelante en este archivo.',
+    sinDias: 'Ninguna persona que gestionas tiene días de hoy en adelante en este archivo.',
     todosDelEquipo: 'Todas las personas del archivo son de tu equipo.',
-    omitidos: 'Estas personas están en el archivo pero no se les asigna nada: no son de tu equipo directo o no tienen ficha en RRHH.',
+    omitidos: 'Estas personas están en el archivo pero no se les asigna nada: no las gestionas o no tienen ficha en RRHH.',
     noACargo: 'No está a tu cargo',
     notaPlantillas: 'Los turnos que no tengan plantilla se guardan como plantillas tuyas.',
     pasado: 'Días pasados (no se cargan)'
